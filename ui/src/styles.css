@@ -962,3 +962,25 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 /* Planned features: quieter, so the working tools come first. */
 .grp.planned { opacity: .5; }
 .grp.planned .rb span { font-size: 11px; }
+
+/* 0.6.2: the Python console, under the diagram. */
+.console { display: flex; flex-direction: column; background: var(--bg2); border-top: 1px solid var(--line); min-height: 0; }
+.console header { display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-bottom: 1px solid var(--line2); background: var(--panel); }
+.console header b { font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text2); }
+.console header .grow { flex: 1; }
+.console header button { padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); font-size: 11.5px; }
+.console header button.x, .console header button.help { border: 0; background: none; font-size: 14px; padding: 0 4px; }
+.console header button:disabled { opacity: .45; }
+.cbusy { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 11.5px; }
+.clog { flex: 1; overflow: auto; padding: 6px 10px; font: 12px/1.45 var(--mono); }
+.clog pre { margin: 0 0 2px; white-space: pre-wrap; word-break: break-word; font: inherit; }
+.clog .cin { color: var(--blue); }
+.clog .cout { color: var(--text); }
+.clog .cres { color: var(--text); font-weight: 500; }
+.clog .cerr { color: var(--err-fg); }
+.clog .cnote { color: var(--muted); font-family: var(--sans); }
+.cfig { margin: 4px 0 8px; max-width: 720px; }
+.cfig .u-title { font: 600 11.5px var(--sans); color: var(--text2); }
+.console .cinput { display: flex; align-items: flex-start; gap: 6px; padding: 5px 10px 7px; border-top: 1px solid var(--line2); }
+.console .prompt { font: 500 12px var(--mono); color: var(--blue); padding-top: 4px; }
+.ccode { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font: 12px/1.45 var(--mono); background: var(--bg2); color: var(--text); }

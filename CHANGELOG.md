@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.2 — 2026-12-03
+
+Scripting, step 1: **the Python console** (Model › Python Console). Type Python under the diagram, in the Python that comes with the app:
+
+- **`model` is the model in the window.** `model.vars["Kp"] = 3`, `model.set_param("PID", "P", 2)` and `model.settings(stop=5)` change it like any edit: the diagram and the Variables panel follow, and Undo takes it back. `r = model.run()` runs it and gives `r.t` and every signal as NumPy arrays. `model.sweep(...)` runs it once per value.
+- **Control commands:** `tf`, `ss`, `feedback`, `lqr`, `place`, `margin` and more, from python-control. `step(G)`, `bode(G)` and `plot(t, y)` draw their figures right in the console.
+- **numpy** is there as `np`. The last expression's value is shown, as in any Python prompt. Errors point to your line.
+- Enter runs a command; Shift+Enter starts a new line; ↑ and ↓ recall earlier commands.
+- **The console runs in its own process,** so a long or stuck command never freezes the window. **Stop** ends it, and the console then starts afresh.
+- Nothing is sent anywhere: it all runs on your computer.
+
+Next: scripts kept with the model, and a setup script that runs before every simulation (0.6.3).
+
 ## 0.6.1 — 2026-11-15
 
 **Easier to find your way.** The window is reorganised so every kind of tool has one home, and the tabs follow the work from left to right:

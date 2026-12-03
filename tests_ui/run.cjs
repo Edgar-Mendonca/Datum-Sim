@@ -67,12 +67,22 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "runs") return [{ id: 1, label: "Run 1 · 10:00:00" }, { id: 2, label: "Run 2 · 10:01:00" }];
           if (c === "run_series") return { t: f.series.t, y: a.names.map((_, k) => f.series.y[k] ?? f.series.y[0]) };
           if (c === "save_file") { window.__saved = a; return "/tmp/x"; }
+          // The Python console (0.6.2): output streams as events; the answer comes at the end.
+          if (c === "console_run") {
+            if (a.code === "slow") await new Promise(r => setTimeout(r, 800));
+            if (a.code.includes("print")) window.__emit("console-out", { out: "hello\n" });
+            if (a.code === "1/0") return { result: null, error: "ZeroDivisionError: division by zero", plots: [], changed: false };
+            if (a.code.startsWith("plot")) return { result: null, error: null, plots: [{ title: "T", xlabel: "x", ylabel: "", logx: false, x: [0, 1, 2], series: [{ name: "y1", y: [1, 4, 9] }] }], changed: false };
+            if (a.code.includes("model.vars")) return { result: null, error: null, plots: [], changed: true };
+            if (a.code === "slow") return { result: null, error: null, plots: [], changed: false };
+            return { result: a.code.includes("print") ? null : "2", error: null, plots: [], changed: false };
+          }
           if (c === "find") { const s = (a.q || "").toLowerCase(); return f.diagram.blocks.filter(b => s && (b.name.toLowerCase().includes(s) || b.kind.toLowerCase().includes(s))).map(b => ({ id: b.id, name: b.name, kind: b.kind, parent: 0, path: "" })); }
           if (c in m) return m[c];
           return null;
         },
       },
-      event: { listen: async (e, h) => { (handlers[e] ??= []).push(h); return () => {}; } },
+      event: { listen: async (e, h) => { (handlers[e] ??= []).push(h); return () => { handlers[e] = handlers[e].filter(x => x !== h); }; } },
     };
   }, fix);
   await p.goto(url);
@@ -392,7 +402,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     await p.waitForTimeout(60);
     for (const l of await p.$$eval(".ribbon .grp:not(.planned) .rb span, .ribbon .grp:not(.planned) label.chk", els => els.map(e => e.textContent.replace("▾", "").trim()))) (homes[l] ??= []).push(t);
   }
-  const want = { "Loop Analysis": "Analyze", "Bode": "Analyze", "PID Tuner": "Analyze", "Trim": "Analyze", "Spectrum": "Analyze", "Scopes": "Results", "Results": "Results", "Save as CSV": "Results", "Log all signals": "Results", "Live Tuning": "Simulate", "Parameter Sweep": "Simulate", "Engine Version": "Help", "Where Is…?": "Help", "Electrical": "Modules", "Robot Arm Example": "Modules" };
+  const want = { "Loop Analysis": "Analyze", "Bode": "Analyze", "PID Tuner": "Analyze", "Trim": "Analyze", "Spectrum": "Analyze", "Scopes": "Results", "Results": "Results", "Save as CSV": "Results", "Log all signals": "Results", "Live Tuning": "Simulate", "Parameter Sweep": "Simulate", "Engine Version": "Help", "Where Is…?": "Help", "Python Console": "Model", "Electrical": "Modules", "Robot Arm Example": "Modules" };
   const wrong = Object.entries(want).filter(([l, t]) => JSON.stringify(homes[l]) !== JSON.stringify([t])).map(([l]) => `${l}: ${homes[l]}`);
   check("each tool has one home tab", !wrong.length, wrong.join("; "));
   // Help › Where Is…?: a task opens its tab and lights up its button.
@@ -436,6 +446,38 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the File page groups examples by topic, and a chip filters them", heads.length === 4 && nphys === 6 && shown === nphys, `${JSON.stringify(heads)} ${shown}/${nphys}`);
   await p.click('.exchip:has-text("All")');
   await p.click(".bs aside .back");
+
+  // 11c. The Python console (0.6.2): Model › Python Console opens it under the diagram; Enter
+  // runs; results, printed text, errors and figures appear; a change to the model refreshes the
+  // window; ↑ recalls; Stop ends a running command.
+  await p.click('.tabs > button:text-is("Model")');
+  await p.click('.ribbon button:has-text("Python Console")');
+  await p.waitForTimeout(150);
+  check("the Python console opens under the diagram", !!(await p.$(".center .console")) && (await p.textContent(".console .cnote")).includes("model"));
+  check("opening the console puts the cursor in it", await p.evaluate(() => document.activeElement?.classList.contains("ccode")));
+  const say = async code => { await p.fill(".ccode", code); await p.press(".ccode", "Enter"); await p.waitForTimeout(150); };
+  await say("1+1");
+  check("Enter runs a command and shows its result", (await p.textContent(".clog pre.cin")).includes(">>> 1+1") && (await p.textContent(".clog pre.cres")) === "2");
+  await say("print('hello')");
+  check("printed text appears", (await p.textContent(".clog pre.cout")) === "hello\n");
+  await say("1/0");
+  check("an error appears in plain words", (await p.textContent(".clog pre.cerr")).includes("ZeroDivisionError"));
+  await say("plot([0, 1, 2], [1, 4, 9])");
+  check("a figure is drawn in the console", (await p.$$(".clog .cfig .uplot")).length === 1);
+  const nstate = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "state").length;
+  await say('model.vars["Kp"] = 3');
+  check("a change to the model from the console refreshes the window", (await p.evaluate(() => window.__calls)).filter(c => c[0] === "state").length === nstate + 1);
+  await p.press(".ccode", "ArrowUp");
+  check("↑ recalls the last command", (await p.inputValue(".ccode")) === 'model.vars["Kp"] = 3');
+  await p.fill(".ccode", "slow");
+  await p.press(".ccode", "Enter");
+  await p.waitForTimeout(150);
+  const stopOn = await p.isEnabled(".cstop");
+  await p.click(".cstop");
+  await p.waitForTimeout(900);
+  check("Stop is offered while a command runs, and stops it", stopOn && (await p.evaluate(() => window.__calls)).some(c => c[0] === "console_stop") && !(await p.isEnabled(".cstop")));
+  await p.click(".console header button.x");
+  check("the console closes", !(await p.$(".console")));
 
   // 12. Motors: glyphs, port names, and typical ratings that set every parameter in one edit (0.1.2).
   await p.evaluate(() => { window.__motor = true; document.querySelector(".tabs .file").click(); });

@@ -13,6 +13,7 @@ import { PlannedGroups, showPlanned, setShowPlanned } from "./planned";
 import { spectrumDialog } from "./drives";
 import { loopAnalysis, setPoint, trimDialog, opsDialog, pidTuner, driveTuner, liveOpen, setLiveOpen } from "./control";
 import { TASKS, goTo } from "./where";
+import { consoleOpen, setConsoleOpen } from "./console";
 
 const GH = "https://github.com/Edgar-Mendonca/Datum-Sim";
 
@@ -119,6 +120,7 @@ export const Ribbon = () => (
       <G l="Variables" h="vars"><B big i="var" l="Variables" run={C.vars} on={view() === "vars"} /></G>
       <G l="Arrange" h="arrange"><S><B i="align" l="Align Left" run={() => C.align("left")} /><B i="align" l="Align Top" run={() => C.align("top")} /><B i="align" l="Align Centres" run={() => C.align("middle")} /></S><S><B i="fit" l="Fit Diagram" run={C.fit} /><B i="grid" l={`Snap ${opts().snap ? "on" : "off"}`} on={opts().snap} run={() => setOpts({ ...opts(), snap: !opts().snap })} /><B i="search" l="Find" run={C.find} title="Find a block or a signal (Ctrl+F)" /></S></G>
       <G l="Examples" h="blocks"><B big i="open" l="Examples" dd={e => exampleMenu(e)} title="Worked examples, by topic" /></G>
+      <G l="Scripting" h="console"><B big i="py" l="Python Console" on={consoleOpen()} run={() => setConsoleOpen(!consoleOpen())} title="Type Python beside the diagram: the open model is ready as `model`" /></G>
       <PlannedGroups tab="model" />
     </Show>
     {/* Simulate: run it, and change it while it runs. */}

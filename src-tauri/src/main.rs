@@ -1,6 +1,7 @@
 //! Datum Sim desktop shell: owns the open model, files, options and recovery, runs simulations on
 //! a worker thread (streaming to the scopes), and talks to the window.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod console;
 mod control;
 mod py;
 mod runtime;
@@ -766,6 +767,53 @@ async fn engine(app: AppHandle, restart: bool) -> R<Value> {
     p.ask(&app, &json!({ "cmd": "ping" }), Duration::from_secs(60))
 }
 
+// ---------------------------------------------------------------- the Python console (0.6.2)
+
+/// Run code in the console. Printed text and figures stream to the window ("console-out",
+/// "console-plot"); the console's requests on `model` are answered on the open model: changes
+/// under the lock, as undoable edits; runs and reading on a copy, so a long run does not hold the
+/// window. The answer says whether the model changed, so the window refreshes.
+#[tauri::command]
+async fn console_run(app: AppHandle, code: String) -> R<Value> {
+    let con = app.state::<console::Console>();
+    let st = app.state::<St>();
+    let mut changed = false;
+    let mut plots = vec![];
+    let done = con.run(&app, &code, |l| match l {
+        console::Line::Out(v) => {
+            let _ = app.emit("console-out", &v);
+            None
+        }
+        console::Line::Plot(p) => {
+            let _ = app.emit("console-plot", &p);
+            plots.push(p);
+            None
+        }
+        console::Line::Model(mid, q) => {
+            let r = if datum_core::api::changes(&q) {
+                let mut a = st.lock();
+                let r = datum_core::api::app_request(&mut a.doc, &q);
+                changed |= r.is_ok();
+                r
+            } else {
+                let mut copy = st.lock().doc.clone();
+                datum_core::api::app_request(&mut copy, &q)
+            };
+            Some(match r {
+                Ok(v) => json!({ "mid": mid, "ok": true, "result": v }),
+                Err(e) => json!({ "mid": mid, "ok": false, "error": e }),
+            })
+        }
+    })?;
+    Ok(json!({ "result": done["result"], "error": done["error"], "plots": plots, "changed": changed }))
+}
+
+/// Stop the console's process (a running command ends; the next one starts afresh).
+#[tauri::command]
+fn console_stop(app: AppHandle) {
+    app.state::<console::Console>().stop();
+}
+
 // ---------------------------------------------------------------- options, recovery, recent
 
 fn options_file(app: &AppHandle) -> Option<PathBuf> {
@@ -935,6 +983,7 @@ fn main() {
             let m = fresh(&a, Model::new());
             app.manage(St(Mutex::new(App { doc: Doc::new(m), ..a })));
             app.manage(py::Engine(Mutex::new(py::Py::default())));
+            app.manage(console::Console::default());
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -960,7 +1009,7 @@ fn main() {
             run_pace,
             control::trim,
             state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, save, save_file,
-            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine,
+            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())

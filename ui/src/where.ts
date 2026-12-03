@@ -19,6 +19,7 @@ export const TASKS: Task[] = [
   t("Set model variables (Kp, R, L …)", "variables parameters workspace constants", "model", "Variables", "Variables"),
   t("Find a block or a signal", "search find locate", "model", "Arrange", "Find"),
   t("Tidy the diagram", "align arrange snap grid fit", "model", "Arrange", "Align Left"),
+  t("Type Python commands (variables, runs, control design)", "python console script code command line repl numpy control tf", "model", "Scripting", "Python Console"),
   t("Add a motor or a drive", "motor drive inverter pmsm induction dc", "modules", "Motors and Drives", "Motors"),
   t("Add a robot arm", "robot arm urdf joints manipulator", "modules", "Robotics", "Arms"),
   t("Draw a circuit (R, L, C, switches, diodes)", "electrical circuit resistor capacitor inductor diode switch converter", "modules", "Physical Parts", "Electrical"),

@@ -30,19 +30,20 @@ pub struct Py {
 
 pub struct Engine(pub Mutex<Py>);
 
-fn paths(app: &AppHandle) -> Result<(PathBuf, PathBuf), String> {
+/// The Python to use and one of the app's Python scripts (py/<name>).
+pub fn paths(app: &AppHandle, name: &str) -> Result<(PathBuf, PathBuf), String> {
     let res = app.path().resource_dir().ok();
     let python = match std::env::var_os("DATUM_PYTHON") {
         Some(p) => p.into(),
         None => crate::runtime::python(app)?.unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into()),
     };
-    let script = res.map(|r| r.join("py").join("worker.py")).filter(|p| p.exists()).unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../py/worker.py"));
+    let script = res.map(|r| r.join("py").join(name)).filter(|p| p.exists()).unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../py").join(name));
     Ok((python, script))
 }
 
 impl Py {
     fn start(&mut self, app: &AppHandle) -> Result<(), String> {
-        let (python, script) = paths(app)?;
+        let (python, script) = paths(app, "worker.py")?;
         let mut cmd = Command::new(&python);
         cmd.arg("-X").arg("utf8").arg(&script).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         #[cfg(windows)]

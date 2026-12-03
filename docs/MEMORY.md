@@ -43,6 +43,7 @@
 | `crates/core/src/rt.rs` | How each block runs (about 45 kinds, including the DC motor and the d–q PMSM), transfer function → state space, roots → polynomials; hands motor and drive kinds to `motors.rs` |
 | `crates/core/src/motors.rs` | The motor library (0.1.2): DC (sep. excited, shunt, series, compound), induction (cage, double cage, wound rotor; αβ frame, flux states), PMSM3, SynRM, wound-field synchronous with dampers, BLDC, stepper; Clarke/Park, three-phase source, inverter, PWM, encoder; typical-ratings presets from per-unit values |
 | `crates/core/src/physical.rs` | Physical parts (stage C, 0.5.1–0.6.0): `Network` (across/through nodes, rigid links merged by weighted union-find, capacitive groups as states, the rest by Newton with per-unknown convergence, diode modes settled each evaluation), `NetRt` (one block per network; feedthrough found by probing), the parts of every domain (`ports_of`, `signals_of`, `part`), `plan` and `build`. `compile.rs` `lift_physical` turns each network into a `PhysNet` flat and its parts into `PhysTap`s |
+| `py/console.py`, `src-tauri/src/console.rs`, `ui/src/console.tsx` | The Python console (0.6.2): its own Python process (not the analysis worker), JSON lines (code in; out, plot, model requests, done out); `model` is the Python API's Model with an engine the app answers through `datum_core::api::app_request` on the open model (changes under the lock as undoable edits, reads and runs on a copy); Stop kills the process |
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `crates/core/src/measure.rs` | Value at a time (probe, cursors) and step-response marks (10–90 % rise, peak, overshoot, 2 % settling) |
@@ -150,6 +151,7 @@
 | 0.1.4 | Zero-crossings count only strict sign changes (with the last non-zero sign kept) | A signal resting at zero made endless tiny steps |
 | 0.1.4 | Release order for the bigger build: 0.1.4 discrete + motor extras, 0.1.5 scopes + probe, 0.1.6 wires, 0.2.0 masks + My blocks; buses and algebraic loops move to 0.3 | The user: "as you please" (PLAN-0.2 §7) |
 | 0.1.3 | **Publisher "Datum"** in `tauri.conf.json` (`bundle.publisher`); copyright stays "© 2026 Edgar Mendonca". Discrete control, wires and scopes move to 0.1.4, 0.1.5 and 0.1.6 | The user's family-wide change (hub FAMILY §9); a patch release takes the next number |
+| 0.6.2 | The console runs in its own Python process; `model` is the Python API's Model answered by the app on the open model (same JSON requests as `serve`); open/new/save are refused there (File page); figures are drawn by the console (uPlot), not matplotlib | One protocol for scripts inside and outside the app; a stuck script cannot freeze the window; the installer stays small (PLAN-script §3) |
 | 0.6.1 | Two tabs for two questions: Analyze ("why does it behave so, and how to improve it": analysis points, loop and single-block linear analysis, trim, tuning, step specs, spectrum) and Results ("what came out, and where it goes": scopes, results, export, print); the Control tab's tools joined Analyze, Live Tuning went to Simulate | The user's idea (keep both Analyze and Results), with my recommendation to merge Control into Analyze so every Bode lives on one tab |
 | 0.5.3 | Diode modes are settled inside every evaluation (flip disagreeing diodes and re-solve, a few rounds), with continuous zero-crossing functions for the exact instants | Stepping with a stale mode dumped inductor energy through the off leakage (the buck converter read 5 % low) |
 | 0.5.6 | Network Newton: converged when every unknown's step is tiny against its own size | One tolerance from the largest unknown let 1e-4 m³/s flows stay wrong beside 1e7 Pa |
@@ -217,7 +219,8 @@
 | 0.5.7 | Examples: hbridge, buck, motorheat, press, robotjoint | ✅ |
 | 0.6.0 | Stage C milestone: record 2026-11-15-physical | ✅ |
 | 0.6.1 | Easy to find your way, first step: tabs Model · Simulate · Analyze · Results · Modules · View · Help (Control merged into Analyze), one home per tool, Modules by area, library families, examples by topic, Help › Where Is…? (`ui/src/where.ts`), Tell Me finds tasks | ✅ |
-| 0.6.2–0.7.0 | Stage S, scripting (`docs/PLAN-script.md`): console, scripts and setup scripts, build from code, Python block, `.m` parameter import | 🔜 |
+| 0.6.2 | Python console: `py/console.py` (own process), `src-tauri/src/console.rs`, `ui/src/console.tsx`; `api::app_request` answers its `model` on the open model | ✅ |
+| 0.6.3–0.7.0 | Stage S continued: scripts and setup scripts, build from code, Python block, `.m` parameter import | 🔜 |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -434,6 +437,25 @@
   - `ui/src/where.ts` (tasks, `goTo` with a flash) for Help › Where Is…? and Tell Me.
 - Checks: 13 new UI checks (one home per tool, Where Is, Tell Me, Modules → library group, grouped examples, families and folding), all passing. The real app showed every tab, the File page and Modules.
 - Scripting moved to 0.6.2–0.6.6.
+
+### 2026-12-03: Session 9 continued (0.6.2, the Python console)
+- The user: "go ahead with scripting 0.6.2".
+- A new cloud container: the code was intact at 0.6.1, but the scratch scripts and system packages were not.
+  - Reinstalled: npm ci, `py/requirements.txt`, libwebkit2gtk-4.1-dev and libgtk-3-dev, xdotool, ImageMagick.
+  - Recreated `check.sh`, `release.sh` and `bump.py` in the scratchpad.
+  - cargo-deny is not installed here; CI runs it.
+- Built:
+  - `api::changes` and `api::app_request` (core, tested);
+  - `py/console.py` (namespace with model, np, python-control commands, step/impulse/bode/plot drawn in the console, REPL-style last-expression results, tracebacks trimmed to the user's code);
+  - `console.rs` (process with pipes and child kept apart, so Stop can kill during a run);
+  - the `console_run` and `console_stop` commands;
+  - the panel under the diagram (Model › Scripting › Python Console), with Where Is…? and help.
+- Bug found in the real app and fixed: opening the console left focus on the ribbon button, so Enter closed it again. A UI check now fails without the fix.
+- Checks:
+  - Rust `app_requests_work_on_the_open_model`;
+  - `py/tests/test_console.py` (3 tests, driving console.py as the app does, with model requests answered by the real `datum-sim-cli serve`);
+  - 10 new UI checks;
+  - the real app: set zeta from the console (the Variables panel followed), ran and plotted, step of a second-order system (peak 1.163, exact for ζ = 0.5), an error shown.
 
 ## 5. Known limits and next steps
 

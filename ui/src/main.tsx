@@ -22,6 +22,7 @@ import { LibraryPanel, Inspector, LibGhost } from "./panels";
 import { Dock, ScopesPage, ResultsPage } from "./scope";
 import { Menu, Toast, Icon } from "./ui";
 import { LivePanel } from "./control";
+import { ConsolePanel } from "./console";
 import * as D from "./dialogs";
 
 const SIDE: ([View, string, string] | "-")[] = [
@@ -42,6 +43,7 @@ const ModelView = () => {
       <div class="center">
         <Canvas />
         <Show when={scopes().length}><div class="dsplit" onMouseDown={drag} /><div style={{ height: `${dockH()}px`, display: "flex" }}><Dock /></div></Show>
+        <ConsolePanel />
       </div>
       <Inspector />
     </div>

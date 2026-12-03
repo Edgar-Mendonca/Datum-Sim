@@ -26,7 +26,6 @@ export const FEATS: Feat[] = [
   // ---- Stage C: physical components (0.4.x → 0.5.0)
 
   // ---- Stage S: scripting, the Datum way (0.6.x → 0.7.0)
-  f("console", "model", "Scripting", "0.6.2", "Python Console", "py", "Type Python beside the diagram: the open model is ready as `model` (variables, run, results as arrays), with the control commands tf, step, bode and lqr.", [{ k: "text", l: ">>>", v: "model.vars['Kp'] = 3; r = model.run()" }]),
   f("scripts", "model", "Scripting", "0.6.3", "Scripts", "report", "Python scripts kept with the model; a setup script runs before every simulation, so variables can come from a calculation.", [{ k: "pick", l: "Setup script", what: "script" }, { k: "check", l: "Run before every simulation", on: true }]),
   f("buildcode", "model", "Scripting", "0.6.4", "Build from Code", "sub", "Add blocks and wires from Python, with undo like any edit."),
   f("pyblock", "model", "Logic", "0.6.5", "Python Block", "py", "A block whose behaviour is a Python function."),

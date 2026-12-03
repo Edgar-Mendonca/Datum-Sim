@@ -279,9 +279,51 @@ impl Session {
     }
 }
 
+/// Whether a request changes the model (the app applies it to the open model under its lock;
+/// the others may run on a copy, so a long run does not hold the window up).
+pub fn changes(q: &Value) -> bool {
+    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim"))
+}
+
+/// The Python console's requests on the app's open model (0.6.2): the same requests as `serve`,
+/// so `model` in the console is the Python API's Model. Changes go through the model's edits, so
+/// they show on the diagram and undo like any other. Requests that would replace or save the
+/// model belong to the window's File page.
+pub fn app_request(doc: &mut Doc, q: &Value) -> Result<Value, String> {
+    let cmd = q.get("cmd").and_then(Value::as_str).unwrap_or("");
+    if matches!(cmd, "open" | "new" | "save") {
+        return Err(format!("In the app, `model` is the model in the window: open, start and save models from the File page ('{cmd}' is for scripts run outside the app)."));
+    }
+    let path = doc.path.as_ref().map(PathBuf::from);
+    let mut s = Session { doc: std::mem::take(doc), path };
+    let r = s.handle(q);
+    *doc = s.doc;
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The console's model is the window's: a variable set from it is an undoable edit of the
+    /// open model; a run sees it; replacing or saving the model is refused with a reason.
+    #[test]
+    fn app_requests_work_on_the_open_model() {
+        let mut doc = Doc::new(examples::get("msd").unwrap());
+        assert!(changes(&json!({ "cmd": "set_var" })) && !changes(&json!({ "cmd": "run" })));
+        app_request(&mut doc, &json!({ "cmd": "set_var", "name": "zeta", "value": 1 })).unwrap();
+        assert_eq!(doc.m.vars.iter().find(|v| v.name == "zeta").unwrap().expr, "1");
+        assert!(doc.can_undo());
+        let r = app_request(&mut doc, &json!({ "cmd": "run", "points": 50 })).unwrap();
+        assert!(r["t"].as_array().unwrap().len() <= 50 && !r["signals"].as_array().unwrap().is_empty());
+        doc.undo();
+        assert_ne!(doc.m.vars.iter().find(|v| v.name == "zeta").unwrap().expr, "1");
+        for cmd in ["open", "new", "save"] {
+            let e = app_request(&mut doc, &json!({ "cmd": cmd, "path": "x.dsim" })).unwrap_err();
+            assert!(e.contains("File page"), "{e}");
+        }
+        assert!(doc.m.root.blocks.len() > 2, "the open model is still there");
+    }
 
     fn ask(s: &mut Session, q: Value) -> Value {
         let a: Value = serde_json::from_str(&s.answer(&q.to_string())).unwrap();

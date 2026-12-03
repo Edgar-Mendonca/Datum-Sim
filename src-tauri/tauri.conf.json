@@ -53,6 +53,7 @@
     ],
     "resources": {
       "../py/worker.py": "py/worker.py",
+      "../py/console.py": "py/console.py",
       "../py/datum_sim/*.py": "py/datum_sim/"
     },
     "windows": {

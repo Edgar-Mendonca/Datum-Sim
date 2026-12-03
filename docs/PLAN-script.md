@@ -1,6 +1,6 @@
 # Plan: scripting, the Datum way (stage S, 0.6.2 → 0.7.0)
 
-Written 2026-11-15 at 0.5.1; numbers moved by one on 2026-11-15, when 0.6.1 became the ease-of-use step. Status: **agreed in outline** (the user, 2026-11-15). The details below are my defaults; §6 lists what can still change before 0.6.2.
+Written 2026-11-15 at 0.5.1; numbers moved by one on 2026-11-15, when 0.6.1 became the ease-of-use step. Status: **agreed in outline** (the user, 2026-11-15); **0.6.2 built** (2026-12-03). The details below are my defaults; §6 lists what can still change before 0.6.2.
 
 ## 1. Why
 The app is built to be used with the mouse, and that stays true. Some users want to type a few lines:
