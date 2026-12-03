@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.6.3 — 2026-12-03
+
+Scripting, step 2: **scripts kept with the model, and the setup script.**
+
+- **Model › Scripts** opens the console panel's new Scripts tab. Write the steps you repeat (set gains, run, compare, plot) once, and **▶ Run** runs them in the console with `model`, `np` and the control commands ready.
+- Scripts are **saved in the model file**. Edits save as you type, and Undo works as for any edit. Double-click a script to rename it.
+- **The setup script** (+ Setup script, or the Setup tick) runs before every Run:
+  - It gets the model's variables as numbers. Give one a new value, for example `K, S, E = lqr(A, B, Q, R)` then `Kp = float(K[0, 0])`, and that run uses it; variables that depend on it follow.
+  - The model itself is not changed: the Variables panel keeps its values, and the console notes what the setup set.
+  - If it fails, the run stops, with the reason in the console and Issues.
+  - It runs before Run in the app only. Sweeps, analyses, the command line and the Python API use the model's own values; the model check says so.
+- **Security:** two libraries the window uses are updated for newly published advisories (url 2.5.9, cookie 0.18.3).
+
+Next: building models from code (0.6.4).
+
 ## 0.6.2 — 2026-12-03
 
 Scripting, step 1: **the Python console** (Model › Python Console). Type Python under the diagram, in the Python that comes with the app:

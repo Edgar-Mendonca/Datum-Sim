@@ -1,6 +1,6 @@
 # Plan: scripting, the Datum way (stage S, 0.6.2 → 0.7.0)
 
-Written 2026-11-15 at 0.5.1; numbers moved by one on 2026-11-15, when 0.6.1 became the ease-of-use step. Status: **agreed in outline** (the user, 2026-11-15); **0.6.2 built** (2026-12-03). The details below are my defaults; §6 lists what can still change before 0.6.2.
+Written 2026-11-15 at 0.5.1; numbers moved by one on 2026-11-15, when 0.6.1 became the ease-of-use step. Status: **agreed in outline** (the user, 2026-11-15); **0.6.2 and 0.6.3 built** (2026-12-03). In 0.6.3 the setup script returns values for the run instead of changing the model, and runs before Run only (not sweeps or analyses yet). The details below are my defaults; §6 lists what can still change before 0.6.2.
 
 ## 1. Why
 The app is built to be used with the mouse, and that stays true. Some users want to type a few lines:

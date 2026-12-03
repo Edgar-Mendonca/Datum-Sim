@@ -24,6 +24,21 @@ pub struct Model {
     /// Saved operating points (0.2.5): states and variable values where the model is at rest.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub ops: Vec<OpPoint>,
+    /// Python scripts kept with the model (0.6.3); at most one is the setup script, run before
+    /// every run in the app.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub scripts: Vec<Script>,
+}
+
+/// A Python script kept with the model (0.6.3).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Script {
+    pub name: String,
+    pub code: String,
+    /// The setup script: run before every run; the model variables it assigns are used for that
+    /// run (the model itself is not changed).
+    pub setup: bool,
 }
 
 /// An operating point found by trim (or taken from a run): to linearise around.

@@ -151,6 +151,7 @@
 | 0.1.4 | Zero-crossings count only strict sign changes (with the last non-zero sign kept) | A signal resting at zero made endless tiny steps |
 | 0.1.4 | Release order for the bigger build: 0.1.4 discrete + motor extras, 0.1.5 scopes + probe, 0.1.6 wires, 0.2.0 masks + My blocks; buses and algebraic loops move to 0.3 | The user: "as you please" (PLAN-0.2 §7) |
 | 0.1.3 | **Publisher "Datum"** in `tauri.conf.json` (`bundle.publisher`); copyright stays "© 2026 Edgar Mendonca". Discrete control, wires and scopes move to 0.1.4, 0.1.5 and 0.1.6 | The user's family-wide change (hub FAMILY §9); a patch release takes the next number |
+| 0.6.3 | The setup script runs in a fresh namespace seeded with the variables' values; the variables it gives new numeric values become overrides for that run only (the model is unchanged, no undo entry per run); it runs before Run in the app only (not sweeps, analyses, the CLI or the Python API, whose check warns) | A run must not edit the model; dependent variables follow the overrides because they are evaluated in order |
 | 0.6.2 | The console runs in its own Python process; `model` is the Python API's Model answered by the app on the open model (same JSON requests as `serve`); open/new/save are refused there (File page); figures are drawn by the console (uPlot), not matplotlib | One protocol for scripts inside and outside the app; a stuck script cannot freeze the window; the installer stays small (PLAN-script §3) |
 | 0.6.1 | Two tabs for two questions: Analyze ("why does it behave so, and how to improve it": analysis points, loop and single-block linear analysis, trim, tuning, step specs, spectrum) and Results ("what came out, and where it goes": scopes, results, export, print); the Control tab's tools joined Analyze, Live Tuning went to Simulate | The user's idea (keep both Analyze and Results), with my recommendation to merge Control into Analyze so every Bode lives on one tab |
 | 0.5.3 | Diode modes are settled inside every evaluation (flip disagreeing diodes and re-solve, a few rounds), with continuous zero-crossing functions for the exact instants | Stepping with a stale mode dumped inductor energy through the off leakage (the buck converter read 5 % low) |
@@ -220,7 +221,8 @@
 | 0.6.0 | Stage C milestone: record 2026-11-15-physical | ✅ |
 | 0.6.1 | Easy to find your way, first step: tabs Model · Simulate · Analyze · Results · Modules · View · Help (Control merged into Analyze), one home per tool, Modules by area, library families, examples by topic, Help › Where Is…? (`ui/src/where.ts`), Tell Me finds tasks | ✅ |
 | 0.6.2 | Python console: `py/console.py` (own process), `src-tauri/src/console.rs`, `ui/src/console.tsx`; `api::app_request` answers its `model` on the open model | ✅ |
-| 0.6.3–0.7.0 | Stage S continued: scripts and setup scripts, build from code, Python block, `.m` parameter import | 🔜 |
+| 0.6.3 | Scripts kept with the model (`Model.scripts`, `Op::SetScripts`), the console panel's Scripts tab, the setup script (`run_setup` before `run`, values as overrides for that run); url/cookie updated for two advisories | ✅ |
+| 0.6.4–0.7.0 | Stage S continued: build from code, Python block, `.m` parameter import | 🔜 |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -457,6 +459,24 @@
   - 10 new UI checks;
   - the real app: set zeta from the console (the Variables panel followed), ran and plotted, step of a second-order system (peak 1.163, exact for ζ = 0.5), an error shown.
 
+
+### 2026-12-03: Session 9 continued (CI advisories, 0.6.3 scripts)
+- The user: "check the CI failed and there is no update".
+  - The 0.6.2 release had been published at 12:04 UTC; the update was simply not there yet when they looked.
+  - CI's `deny` failed on two advisories published after 0.6.1 in Tauri's dependencies: url 2.5.8 (RUSTSEC-2026-0592) and cookie 0.18.2. Updated to url 2.5.9 and cookie 0.18.3; CI green (deaa342). They ship in 0.6.3.
+  - cargo-deny is now installed in this container.
+- The user: "go ahead with 0.6.3 scripts". Built:
+  - `Model.scripts` and `Script{name, code, setup}` (saved only when there are scripts), `Op::SetScripts` (unique names, at most one setup);
+  - the session check warns that setup runs in the app only;
+  - console.py `_setup` (fresh namespace with the tools and the variables' values; numeric changes to model variables become overrides; a type error for non-numbers; the traceback names `<setup script>`);
+  - `console_call` shared by `console_run` and the new `run_setup`; `run` takes `over`;
+  - the console panel's tabs, and a Scripts tab (list, rename by double-click, + New script, + Setup script, ▶ Run in the console, the Setup tick, Delete, edits saved after a second's pause and on blur, Tab inserts 4 spaces);
+  - `C.run` calls `run_setup` first, notes the values in the console, and stops with the error in the console and Issues.
+- Checks:
+  - Rust `scripts_are_kept_with_the_model`;
+  - Python `test_setup_script` (an LQR gain K = [1, √3] comes back as Kp and Kd);
+  - 7 new UI checks;
+  - the real app: a setup script set ζ = 0.05 for the run (lightly damped on the scope) while the model kept 0.2.
 ## 5. Known limits and next steps
 
 - The user ran 0.1.0 on Windows (installer, Python, printing, updater work). The 0.1.2 motor library has not yet been run on a Windows PC; CI builds and tests on Windows and macOS.

@@ -65,9 +65,9 @@ impl Console {
         }
     }
 
-    /// Run code, handing each line to `on` (which answers model requests through the writer it
-    /// gets); returns the "done" line.
-    pub fn run(&self, app: &AppHandle, code: &str, mut on: impl FnMut(Line) -> Option<Value>) -> Result<Value, String> {
+    /// Send a request ({"code"} or {"setup", "vars"}), handing each line to `on` (whose answer,
+    /// if any, goes back to the console); returns the "done" line.
+    pub fn run(&self, app: &AppHandle, req: Value, mut on: impl FnMut(Line) -> Option<Value>) -> Result<Value, String> {
         let mut io = self.io.lock().unwrap_or_else(|e| e.into_inner());
         if io.is_none() {
             *io = Some(self.start(app)?);
@@ -78,7 +78,9 @@ impl Console {
             *n
         };
         let w = io.as_mut().unwrap();
-        if writeln!(w.stdin, "{}", json!({ "id": id, "code": code })).and_then(|_| w.stdin.flush()).is_err() {
+        let mut req = req;
+        req["id"] = json!(id);
+        if writeln!(w.stdin, "{req}").and_then(|_| w.stdin.flush()).is_err() {
             *io = None;
             return Err("The console had stopped; run the command again to start a fresh one.".into());
         }

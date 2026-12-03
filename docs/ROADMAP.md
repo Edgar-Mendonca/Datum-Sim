@@ -48,7 +48,7 @@ First written 2026-11-07 after the comparison (`docs/COMPARISON.md`); **rewritte
 | R | 0.4.1 → 0.5.0 | Robotics: any arm, URDF, 3D view, IK, controllers, gripper, scheduler, pick and place | ✅ |
 | C | 0.5.1 → 0.6.0 | Physical parts: rotational, translational, electrical, thermal, motors on ports, hydraulics, examples | ✅ |
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
-| **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2 done) |
+| **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2 and 0.6.3 done) |
 | **U** | 0.7.1 → 0.8.0 | **Easy to find your way** | then |
 | D | 0.8.1 → 0.9.0 | Exchange with other tools | later |
 | E | 0.9.1 → 0.10.0 | Studies and logic | later |
@@ -83,7 +83,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | Release | What it adds |
 | --- | --- |
 | 0.6.2 ✅ | **Python console** in the window: the open model is ready to use (`model.vars`, `model.run()`, results as arrays); control commands (`tf`, `step`, `bode`, `lqr`) |
-| 0.6.3 | **Script editor** and **setup scripts** saved with the model, run before every simulation |
+| 0.6.3 ✅ | **Script editor** and **setup scripts** saved with the model, run before every simulation |
 | 0.6.4 | **Build models from code**: add blocks and wires from Python; scripting examples |
 | 0.6.5 | **Python block**: a block whose behaviour is a Python function |
 | 0.6.6 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |

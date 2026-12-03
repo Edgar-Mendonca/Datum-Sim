@@ -1,6 +1,7 @@
 // Commands: what the ribbon, menus, keys and Tell Me run.
 import { batch } from "solid-js";
-import { invoke, listen, Out, Started, Live, Done, ResultsInfo, Issue, Pt } from "./api";
+import { invoke, listen, Out, Started, Live, Done, ResultsInfo, Issue, Pt, num } from "./api";
+import { consoleNote } from "./console";
 import {
   out, setOut, act, call, sel, setSel, selBlocks, parent, refreshView, setBackstage, loadOut, toast, setView, View, setIssues, setRunning, running, setPaused, paused,
   setProgress, setResults, setChans, live, setLiveTick, scopes, setScopes, dview, setLastStatus, openDialog, enter, issues, openMenu, lib,
@@ -69,8 +70,29 @@ export const C = {
   // ---------- running ----------
   run: async () => {
     if (running()) return;
+    // The setup script (0.6.3) runs first; the variables it sets are used for this run only.
+    let over: Record<string, number> | undefined;
+    if (out()?.scripts?.some(s => s.setup)) {
+      setLastStatus("Running the setup script…");
+      try {
+        const r = await invoke<{ name: string; overrides: Record<string, number>; changed: boolean } | null>("run_setup");
+        if (r) {
+          over = r.overrides;
+          const set = Object.entries(over).map(([k, v]) => `${k} = ${num(v)}`).join(", ");
+          consoleNote(`Setup script '${r.name}' before the run: ${set || "no model variable changed"}.`);
+          if (r.changed) { setOut(await invoke<Out>("state")); refreshView(); }
+        }
+      } catch (e) {
+        const msg = String(e);
+        setIssues([{ id: 0, msg, warn: false }]);
+        setLastStatus("The setup script stopped the run");
+        consoleNote(msg);
+        toast(msg.split("\n")[0] + " See the console or Issues.");
+        return;
+      }
+    }
     try {
-      const st = await invoke<Started>("run");
+      const st = await invoke<Started>("run", { over });
       batch(() => {
         live.gen = st.gen; live.t = []; live.y = st.chans.map(() => []);
         setChans(st.chans); setResults(null); setRunning(true); setPaused(false); setProgress(0); setIssues(st.warnings);

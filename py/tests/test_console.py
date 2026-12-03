@@ -37,9 +37,10 @@ class Harness:
         self.engine.stdin.flush()
         return json.loads(self.engine.stdout.readline())
 
-    def run(self, code):
+    def run(self, code, setup_vars=None):
         self.n += 1
-        self.p.stdin.write(json.dumps({"id": self.n, "code": code}) + "\n")
+        q = {"id": self.n, "code": code} if setup_vars is None else {"id": self.n, "setup": code, "vars": setup_vars}
+        self.p.stdin.write(json.dumps(q) + "\n")
         self.p.stdin.flush()
         out, plots = "", []
         while True:
@@ -55,7 +56,7 @@ class Harness:
                 self.p.stdin.write(json.dumps({"mid": v["mid"], "ok": a["ok"], "result": a.get("result"), "error": a.get("error")}) + "\n")
                 self.p.stdin.flush()
             elif v.get("done"):
-                return {"out": out, "plots": plots, "result": v["result"], "error": v["error"]}
+                return {"out": out, "plots": plots, "result": v["result"], "error": v["error"], "overrides": v.get("overrides")}
 
     def assert_id(self, v):
         if v.get("id") != self.n:
@@ -107,6 +108,20 @@ class Console(unittest.TestCase):
         r = h.run("plot([0, 1, 2], [1, 4, 9], [0, 1, 2], labels=['sq', 'lin'], title='T')")
         self.assertEqual([s["name"] for s in r["plots"][0]["series"]], ["sq", "lin"])
         self.assertIn("x has 3 points", h.run("plot([0, 1, 2], [1, 2])")["error"])
+
+    def test_setup_script(self):
+        h = self.h
+        # The variables it changes come back as numbers; others, and its own names, do not.
+        r = h.run("K, S, E = lqr([[0, 1], [0, 0]], [[0], [1]], [[1, 0], [0, 1]], [[1]])\nKp = float(K[0, 0])\nKd = float(K[0, 1])\nhelper = 5\nm = m", {"Kp": 0.0, "Kd": 0.0, "m": 2.0})
+        self.assertIsNone(r["error"], r["error"])
+        self.assertEqual(set(r["overrides"]), {"Kp", "Kd"})
+        self.assertAlmostEqual(r["overrides"]["Kp"], 1.0, places=6)
+        self.assertAlmostEqual(r["overrides"]["Kd"], 3 ** 0.5, places=6)
+        self.assertIn("NameError", h.run("helper")["error"], "a setup script's names stay out of the console")
+        self.assertIn("must be a number", h.run("Kp = 'fast'", {"Kp": 1.0})["error"])
+        e = h.run("x = 1\nraise ValueError('bad gain')", {"Kp": 1.0})["error"]
+        self.assertIn("<setup script>", e)
+        self.assertIn("bad gain", e)
 
     @unittest.skipIf(CLI is None, "datum-sim-cli is not built")
     def test_model_is_the_open_model(self):

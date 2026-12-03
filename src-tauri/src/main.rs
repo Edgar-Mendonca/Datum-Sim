@@ -94,6 +94,7 @@ struct Out {
     vars: Vec<Var>,
     sim: SimSettings,
     ops: Vec<model::OpPoint>,
+    scripts: Vec<model::Script>,
     path: Option<String>,
     dirty: bool,
     undo: bool,
@@ -112,6 +113,7 @@ fn out(a: &App) -> Out {
         vars: m.vars.clone(),
         sim: m.sim.clone(),
         ops: m.ops.clone(),
+        scripts: m.scripts.clone(),
         path: a.doc.path.clone(),
         dirty: a.doc.dirty,
         undo: a.doc.can_undo(),
@@ -457,13 +459,14 @@ struct Started {
 /// Compile and start a run on a worker thread. Samples stream to the window as `sim-live`
 /// events (about 20 per second); `sim-done` ends it.
 #[tauri::command]
-fn run(app: AppHandle, st: State<St>) -> Result<Started, Vec<Issue>> {
+fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Result<Started, Vec<Issue>> {
     let mut a = st.lock();
     if a.run.running {
         return Err(vec![Issue { id: 0, msg: "A simulation is already running.".into(), warn: false }]);
     }
     let base = base_dir(&a);
-    let sim = compile::compile(&a.doc.m, base.as_deref(), &BTreeMap::new())?;
+    // The setup script's values (run_setup) for this run only.
+    let sim = compile::compile(&a.doc.m, base.as_deref(), &over.unwrap_or_default())?;
     a.run.gen += 1;
     let gen = a.run.gen;
     let ctl = Arc::new(Control::default());
@@ -775,11 +778,17 @@ async fn engine(app: AppHandle, restart: bool) -> R<Value> {
 /// window. The answer says whether the model changed, so the window refreshes.
 #[tauri::command]
 async fn console_run(app: AppHandle, code: String) -> R<Value> {
+    let (done, plots, changed) = console_call(&app, json!({ "code": code }))?;
+    Ok(json!({ "result": done["result"], "error": done["error"], "plots": plots, "changed": changed }))
+}
+
+/// One request to the console, answering its model requests: (done line, figures, changed).
+fn console_call(app: &AppHandle, req: Value) -> R<(Value, Vec<Value>, bool)> {
     let con = app.state::<console::Console>();
     let st = app.state::<St>();
     let mut changed = false;
     let mut plots = vec![];
-    let done = con.run(&app, &code, |l| match l {
+    let done = con.run(app, req, |l| match l {
         console::Line::Out(v) => {
             let _ = app.emit("console-out", &v);
             None
@@ -805,7 +814,25 @@ async fn console_run(app: AppHandle, code: String) -> R<Value> {
             })
         }
     })?;
-    Ok(json!({ "result": done["result"], "error": done["error"], "plots": plots, "changed": changed }))
+    Ok((done, plots, changed))
+}
+
+/// Run the model's setup script (0.6.3) before a run: the model variables it assigns, as
+/// overrides for that run (null when the model has none). Its error stops the run.
+#[tauri::command]
+async fn run_setup(app: AppHandle) -> R<Value> {
+    let (code, name, seeds) = {
+        let st = app.state::<St>();
+        let a = st.lock();
+        let Some(s) = a.doc.m.scripts.iter().find(|s| s.setup) else { return Ok(Value::Null) };
+        let seeds = compile::var_values(&a.doc.m).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; "))?;
+        (s.code.clone(), s.name.clone(), seeds)
+    };
+    let (done, plots, changed) = console_call(&app, json!({ "setup": code, "vars": seeds }))?;
+    if let Some(e) = done["error"].as_str() {
+        return Err(format!("The setup script '{name}' stopped the run:\n{e}"));
+    }
+    Ok(json!({ "name": name, "overrides": done["overrides"], "plots": plots, "changed": changed }))
 }
 
 /// Stop the console's process (a running command ends; the next one starts afresh).
@@ -1009,7 +1036,7 @@ fn main() {
             run_pace,
             control::trim,
             state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, save, save_file,
-            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
+            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop, run_setup,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())

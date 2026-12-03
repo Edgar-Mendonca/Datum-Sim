@@ -26,7 +26,6 @@ export const FEATS: Feat[] = [
   // ---- Stage C: physical components (0.4.x → 0.5.0)
 
   // ---- Stage S: scripting, the Datum way (0.6.x → 0.7.0)
-  f("scripts", "model", "Scripting", "0.6.3", "Scripts", "report", "Python scripts kept with the model; a setup script runs before every simulation, so variables can come from a calculation.", [{ k: "pick", l: "Setup script", what: "script" }, { k: "check", l: "Run before every simulation", on: true }]),
   f("buildcode", "model", "Scripting", "0.6.4", "Build from Code", "sub", "Add blocks and wires from Python, with undo like any edit."),
   f("pyblock", "model", "Logic", "0.6.5", "Python Block", "py", "A block whose behaviour is a Python function."),
   f("mimport", "model", "Exchange", "0.6.6", "Import Parameters (.m)", "import", "Read plain assignments (J = 0.01; wn = 2*pi*50;) from a parameter file into model variables. The file is read, never run.", [{ k: "pick", l: "Parameter file", what: "file" }]),

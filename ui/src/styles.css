@@ -984,3 +984,21 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .console .cinput { display: flex; align-items: flex-start; gap: 6px; padding: 5px 10px 7px; border-top: 1px solid var(--line2); }
 .console .prompt { font: 500 12px var(--mono); color: var(--blue); padding-top: 4px; }
 .ccode { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font: 12px/1.45 var(--mono); background: var(--bg2); color: var(--text); }
+
+/* 0.6.3: the console panel's tabs, and the Scripts tab. */
+.console header .ctab { border: 0; background: none; padding: 3px 10px; font: 600 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 2px solid transparent; border-radius: 0; }
+.console header .ctab.on { color: var(--text); border-bottom-color: var(--accent2); }
+.scripts { flex: 1; display: flex; min-height: 0; }
+.scripts aside { width: 180px; flex: none; display: flex; flex-direction: column; gap: 2px; padding: 6px; border-right: 1px solid var(--line2); overflow: auto; background: var(--panel); }
+.sitem { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 3px; text-align: left; font-size: 12px; }
+.sitem.on { background: var(--sel); }
+.sitem:hover:not(.on) { background: var(--pale); }
+.sname { width: 100%; font-size: 12px; padding: 3px 6px; }
+.snew { margin-top: 4px; padding: 4px 8px; text-align: left; color: var(--blue); font-size: 12px; }
+.sedit { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sbar { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-bottom: 1px solid var(--line2); }
+.sbar .grow { flex: 1; }
+.sbar button { padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); font-size: 11.5px; }
+.sbar .srun { border-color: var(--accent2); color: var(--blue); font-weight: 600; }
+.scode { flex: 1; resize: none; border: 0; padding: 8px 10px; font: 12px/1.5 var(--mono); background: var(--bg2); color: var(--text); tab-size: 4; outline: none; }
+.sempty { flex: 1; padding: 14px 18px; color: var(--text2); max-width: 640px; }

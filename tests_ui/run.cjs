@@ -61,6 +61,10 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
             if (window.__probeRun) { const pid = f.diagram.blocks.find(b => b.kind === "PID").id; return { ...f.started, gen, chans: [...f.started.chans, { sink: pid, port: 0, elem: 0, name: "PID", probe: true }] }; }
             return { ...f.started, gen };
           }
+          // Scripts (0.6.3): the model's scripts live in the mock's state.
+          if (c === "apply" && a.op?.SetScripts) { window.__scr = a.op.SetScripts.scripts; return { ...f.state, scripts: window.__scr, created: [] }; }
+          if (c === "state" && window.__scr) return { ...f.state, scripts: window.__scr };
+          if (c === "run_setup") { if (window.__setupFail) throw "The setup script 'Setup' stopped the run:\nValueError: bad gain"; return { name: "Setup", overrides: { Kp: 2 }, plots: [], changed: false }; }
           if (c === "apply") return { ...f.state, created: [999] };
           if (c === "value_at") return a.chans.map((_, k) => 0.5 + k);
           if (c === "step_marks") return { y0: 0, yf: 1, t10: 0.2, t90: 0.8, rise: 0.6, peak: 1.1, tpeak: 1.2, overshoot: 10, settle: 2.5 };
@@ -402,7 +406,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
     await p.waitForTimeout(60);
     for (const l of await p.$$eval(".ribbon .grp:not(.planned) .rb span, .ribbon .grp:not(.planned) label.chk", els => els.map(e => e.textContent.replace("▾", "").trim()))) (homes[l] ??= []).push(t);
   }
-  const want = { "Loop Analysis": "Analyze", "Bode": "Analyze", "PID Tuner": "Analyze", "Trim": "Analyze", "Spectrum": "Analyze", "Scopes": "Results", "Results": "Results", "Save as CSV": "Results", "Log all signals": "Results", "Live Tuning": "Simulate", "Parameter Sweep": "Simulate", "Engine Version": "Help", "Where Is…?": "Help", "Python Console": "Model", "Electrical": "Modules", "Robot Arm Example": "Modules" };
+  const want = { "Loop Analysis": "Analyze", "Bode": "Analyze", "PID Tuner": "Analyze", "Trim": "Analyze", "Spectrum": "Analyze", "Scopes": "Results", "Results": "Results", "Save as CSV": "Results", "Log all signals": "Results", "Live Tuning": "Simulate", "Parameter Sweep": "Simulate", "Engine Version": "Help", "Where Is…?": "Help", "Python Console": "Model", "Scripts": "Model", "Electrical": "Modules", "Robot Arm Example": "Modules" };
   const wrong = Object.entries(want).filter(([l, t]) => JSON.stringify(homes[l]) !== JSON.stringify([t])).map(([l]) => `${l}: ${homes[l]}`);
   check("each tool has one home tab", !wrong.length, wrong.join("; "));
   // Help › Where Is…?: a task opens its tab and lights up its button.
@@ -478,6 +482,43 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Stop is offered while a command runs, and stops it", stopOn && (await p.evaluate(() => window.__calls)).some(c => c[0] === "console_stop") && !(await p.isEnabled(".cstop")));
   await p.click(".console header button.x");
   check("the console closes", !(await p.$(".console")));
+
+  // 11d. Scripts (0.6.3): Model › Scripts opens the Scripts tab; a new script is an edit of the
+  // model; typing saves it; ▶ Run runs it in the console; a setup script runs before Run and its
+  // values go to that run; its error stops the run.
+  await p.click('.ribbon button:has-text("Scripts")');
+  await p.waitForTimeout(150);
+  check("Model › Scripts opens the scripts, explained when there are none", !!(await p.$(".console .scripts")) && (await p.textContent(".sempty")).includes("setup script"));
+  await p.click('.snew:has-text("New script")');
+  await p.waitForTimeout(150);
+  const scr1 = await p.evaluate(() => window.__scr);
+  check("a new script is an edit of the model", scr1?.length === 1 && scr1[0].name === "Script 1" && !scr1[0].setup && (await p.inputValue(".scode")).includes("kept with the model"));
+  await p.fill(".scode", "print('hello')");
+  await p.click(".sbar .srun");
+  await p.waitForTimeout(200);
+  const ran = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "console_run").pop();
+  check("▶ Run saves the script and runs it in the console", (await p.evaluate(() => window.__scr[0].code)) === "print('hello')" && ran?.[1].code === "print('hello')" && !!(await p.$(".console .clog")));
+  await p.click('.console .ctab:has-text("Scripts")');
+  await p.click('.snew:has-text("Setup script")');
+  await p.waitForTimeout(150);
+  const scr2 = await p.evaluate(() => window.__scr);
+  check("a setup script is made, and only one", scr2.length === 2 && scr2.filter(s => s.setup).length === 1 && await p.isChecked(".ssetup") && !(await p.$('.snew:has-text("Setup script")')));
+  // Run: the setup script first, its values into the run.
+  await p.click('.tabs > button:text-is("Simulate")');
+  await p.evaluate(() => { window.__calls = []; });
+  await p.click('.ribbon button:has-text("Run")');
+  await p.waitForTimeout(300);
+  const scalls = await p.evaluate(() => window.__calls.map(c => c[0]));
+  const runCall = (await p.evaluate(() => window.__calls)).find(c => c[0] === "run");
+  check("Run runs the setup script first and uses its values", scalls.indexOf("run_setup") >= 0 && scalls.indexOf("run_setup") < scalls.indexOf("run") && runCall?.[1].over?.Kp === 2);
+  await p.click('.console .ctab:has-text("Console")');
+  check("the console notes what the setup script set", (await p.textContent(".clog")).includes("Kp = 2"));
+  await p.evaluate(() => { window.__setupFail = true; window.__calls = []; });
+  await p.click('.ribbon button:has-text("Run")');
+  await p.waitForTimeout(300);
+  check("a setup script's error stops the run and says why", !(await p.evaluate(() => window.__calls.some(c => c[0] === "run"))) && (await p.textContent(".clog")).includes("bad gain"));
+  await p.evaluate(() => { window.__setupFail = false; window.__scr = null; });
+  await p.click(".console header button.x");
 
   // 12. Motors: glyphs, port names, and typical ratings that set every parameter in one edit (0.1.2).
   await p.evaluate(() => { window.__motor = true; document.querySelector(".tabs .file").click(); });

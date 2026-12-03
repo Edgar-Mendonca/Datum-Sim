@@ -48,6 +48,8 @@ pub enum Op {
     /// Replace a subsystem by its contents.
     Ungroup { id: u32 },
     SetVars { vars: Vec<Var> },
+    /// The model's Python scripts (0.6.3).
+    SetScripts { scripts: Vec<crate::model::Script> },
     SetSim { sim: SimSettings },
     SetMeta { name: String, notes: String },
     Batch(Vec<Op>),
@@ -468,6 +470,25 @@ fn exec(m: &mut Model, op: Op, created: &mut Vec<u32>) -> Result<(), String> {
                 return Err("Too many variables.".into());
             }
             m.vars = vars;
+        }
+        Op::SetScripts { scripts } => {
+            if scripts.iter().filter(|s| s.setup).count() > 1 {
+                return Err("Only one script can be the setup script.".into());
+            }
+            let mut names = std::collections::HashSet::new();
+            for s in &scripts {
+                let n = s.name.trim();
+                if n.is_empty() {
+                    return Err("A script needs a name.".into());
+                }
+                if !names.insert(n.to_lowercase()) {
+                    return Err(format!("There is already a script called '{n}'."));
+                }
+                if s.code.len() > 1_000_000 {
+                    return Err(format!("The script '{n}' is too long (over a million characters)."));
+                }
+            }
+            m.scripts = scripts;
         }
         Op::SetSim { sim } => {
             if !(sim.start.is_finite() && sim.stop.is_finite() && sim.stop > sim.start) {

@@ -233,10 +233,13 @@ impl Session {
                 Ok(json!(true))
             }
             "check" => {
-                let issues = match compile::compile(&self.doc.m, self.base().as_deref(), &BTreeMap::new()) {
+                let mut issues = match compile::compile(&self.doc.m, self.base().as_deref(), &BTreeMap::new()) {
                     Ok(sim) => sim.warnings,
                     Err(e) => e,
                 };
+                if let Some(s) = self.doc.m.scripts.iter().find(|s| s.setup) {
+                    issues.push(compile::Issue { id: 0, msg: format!("The setup script '{}' runs before each run in the app only; here the variables keep their values in the model.", s.name), warn: true });
+                }
                 let ok = issues.iter().all(|i| i.warn);
                 Ok(json!({ "ok": ok, "issues": issues }))
             }
@@ -304,6 +307,27 @@ pub fn app_request(doc: &mut Doc, q: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Scripts (0.6.3) are kept with the model: an undoable edit, saved in the file and read back;
+    /// at most one setup script, unique names; the check notes that setup runs in the app only.
+    #[test]
+    fn scripts_are_kept_with_the_model() {
+        use crate::model::Script;
+        let mut doc = Doc::new(examples::get("msd").unwrap());
+        let s = |n: &str, setup: bool| Script { name: n.into(), code: "Kp = 2\n".into(), setup };
+        doc.apply(Op::SetScripts { scripts: vec![s("setup", true), s("study", false)] }).unwrap();
+        assert!(doc.apply(Op::SetScripts { scripts: vec![s("a", true), s("b", true)] }).unwrap_err().contains("Only one"));
+        assert!(doc.apply(Op::SetScripts { scripts: vec![s("a", false), s("A", false)] }).unwrap_err().contains("already"));
+        assert!(doc.apply(Op::SetScripts { scripts: vec![s(" ", false)] }).is_err());
+        let back = model::from_json(&model::to_json(&doc.m)).unwrap();
+        assert_eq!(back.scripts, doc.m.scripts);
+        assert!(!model::to_json(&examples::get("msd").unwrap()).contains("scripts"), "no scripts, no key in the file");
+        let mut s2 = Session { doc, path: None };
+        let c = s2.handle(&json!({ "cmd": "check" })).unwrap();
+        assert!(c["issues"].as_array().unwrap().iter().any(|i| i["msg"].as_str().unwrap().contains("setup script")));
+        s2.doc.undo();
+        assert!(s2.doc.m.scripts.is_empty());
+    }
 
     /// The console's model is the window's: a variable set from it is an undoable edit of the
     /// open model; a run sees it; replacing or saving the model is refused with a reason.

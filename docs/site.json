@@ -104,10 +104,10 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.2)",
+      "when": "Now (0.6.3)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
-        "Scripts kept with the model, and a setup script run before every simulation",
+        "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
         "Building models from code, and a Python block",
         "Importing plain parameter files (.m) into model variables"
       ]
