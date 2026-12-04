@@ -1,2 +1,2 @@
 """Datum Sim from Python (api.py), and the analyses run by the app's Python worker (linear.py)."""
-from .api import DatumSimError, Model, Results, example, examples, find_cli, open  # noqa: F401,A004
+from .api import DatumSimError, Model, Results, example, examples, find_cli, new, open  # noqa: F401,A004

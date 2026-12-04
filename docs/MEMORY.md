@@ -151,6 +151,7 @@
 | 0.1.4 | Zero-crossings count only strict sign changes (with the last non-zero sign kept) | A signal resting at zero made endless tiny steps |
 | 0.1.4 | Release order for the bigger build: 0.1.4 discrete + motor extras, 0.1.5 scopes + probe, 0.1.6 wires, 0.2.0 masks + My blocks; buses and algebraic loops move to 0.3 | The user: "as you please" (PLAN-0.2 §7) |
 | 0.1.3 | **Publisher "Datum"** in `tauri.conf.json` (`bundle.publisher`); copyright stays "© 2026 Edgar Mendonca". Discrete control, wires and scopes move to 0.1.4, 0.1.5 and 0.1.6 | The user's family-wide change (hub FAMILY §9); a patch release takes the next number |
+| 0.6.4 | Building is in the one session API (requests add/connect/link/delete/rename/kinds), so the console, `serve` and the Python API share it; an add is one Batch edit (one undo) with the new id taken from `m.next`; blocks without a place go in the first free slot of a six-wide grid; ports by 1-based number or label; lists become vectors, lists of lists matrices | One API for every caller; one undo per block; scripts can place nothing and still get a tidy diagram |
 | 0.6.3 | The setup script runs in a fresh namespace seeded with the variables' values; the variables it gives new numeric values become overrides for that run only (the model is unchanged, no undo entry per run); it runs before Run in the app only (not sweeps, analyses, the CLI or the Python API, whose check warns) | A run must not edit the model; dependent variables follow the overrides because they are evaluated in order |
 | 0.6.2 | The console runs in its own Python process; `model` is the Python API's Model answered by the app on the open model (same JSON requests as `serve`); open/new/save are refused there (File page); figures are drawn by the console (uPlot), not matplotlib | One protocol for scripts inside and outside the app; a stuck script cannot freeze the window; the installer stays small (PLAN-script §3) |
 | 0.6.1 | Two tabs for two questions: Analyze ("why does it behave so, and how to improve it": analysis points, loop and single-block linear analysis, trim, tuning, step specs, spectrum) and Results ("what came out, and where it goes": scopes, results, export, print); the Control tab's tools joined Analyze, Live Tuning went to Simulate | The user's idea (keep both Analyze and Results), with my recommendation to merge Control into Analyze so every Bode lives on one tab |
@@ -222,7 +223,8 @@
 | 0.6.1 | Easy to find your way, first step: tabs Model · Simulate · Analyze · Results · Modules · View · Help (Control merged into Analyze), one home per tool, Modules by area, library families, examples by topic, Help › Where Is…? (`ui/src/where.ts`), Tell Me finds tasks | ✅ |
 | 0.6.2 | Python console: `py/console.py` (own process), `src-tauri/src/console.rs`, `ui/src/console.tsx`; `api::app_request` answers its `model` on the open model | ✅ |
 | 0.6.3 | Scripts kept with the model (`Model.scripts`, `Op::SetScripts`), the console panel's Scripts tab, the setup script (`run_setup` before `run`, values as overrides for that run); url/cookie updated for two advisories | ✅ |
-| 0.6.4–0.7.0 | Stage S continued: build from code, Python block, `.m` parameter import | 🔜 |
+| 0.6.4 | Build from code: session requests add, connect, link, delete, rename, kinds (also in `serve` and the Python API: `ds.new()`, `Model.add/connect/link/delete/rename/kinds`); example `scripting`; Tell Me matches every word | ✅ |
+| 0.6.5–0.7.0 | Stage S continued: Python block, `.m` parameter import, milestone | 🔜 |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -477,6 +479,22 @@
   - Python `test_setup_script` (an LQR gain K = [1, √3] comes back as Kp and Kd);
   - 7 new UI checks;
   - the real app: a setup script set ζ = 0.05 for the run (lightly damped on the scope) while the model kept 0.2.
+
+### 2026-12-04: Session 9 continued (0.6.4, build from code)
+- The user: "go ahead with 0.6.4 build from code". The same container: tools and scratch scripts were still there.
+- Built:
+  - `api.rs` `add`, `connect`, `link`, `delete`, `rename`, `kinds`, with `port_ref`, `port_index`, `free_slot` and `diagram_at`; `num_or_text` takes lists;
+  - in Python, `ds.new()` and `Model.add/connect/link/delete/rename/kinds`, documented in `py/README-python.md`;
+  - the console help;
+  - Where Is…? "Build a model from code";
+  - the "scripting" example (msd plus three scripts).
+- Tell Me now matches every typed word in any order (it needed the exact phrase); found by the new UI check.
+- Checks:
+  - Rust `build_a_model_from_requests` (a loop built from nothing runs to 1 − e^(−t) within 1e-6; no overlaps; one undo per add; labels and physical links; eight mistakes with plain errors; inside a subsystem);
+  - Python `test_build_save_and_open` (an msd built, saved, opened and run: x → F/k);
+  - `test_the_examples_scripts` (the example's three scripts run for real through the console and the engine);
+  - 2 new UI checks;
+  - the real app ran the example's "Build from code" (blocks appeared, wired), then Run with the setup's zeta.
 ## 5. Known limits and next steps
 
 - The user ran 0.1.0 on Windows (installer, Python, printing, updater work). The 0.1.2 motor library has not yet been run on a Windows PC; CI builds and tests on Windows and macOS.

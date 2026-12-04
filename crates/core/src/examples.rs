@@ -16,7 +16,7 @@ pub struct Example {
 /// The topic each example is listed under.
 pub fn topic(id: &str) -> &'static str {
     match id {
-        "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" => "Getting started",
+        "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" | "scripting" => "Getting started",
         "robotarm" | "pick6" | "pick7" | "arm6swing" => "Robotics",
         "gearbox" | "hbridge" | "buck" | "motorheat" | "press" | "robotjoint" => "Physical parts",
         _ => "Motors and drives",
@@ -34,6 +34,7 @@ pub fn list() -> Vec<Example> {
 fn all() -> Vec<Example> {
     vec![
         Example { topic: "", id: "blank", name: "Blank model", what: "An empty diagram." },
+        Example { topic: "", id: "scripting", name: "Scripting: build, tune and compare from Python", what: "The mass–spring–damper with three scripts: a setup script that picks the damping from a wanted settling time, a study comparing overshoots, and one that adds blocks from code." },
         Example { topic: "", id: "msd", name: "Mass–spring–damper", what: "A mass on a spring and damper pushed by a step force: the classic second-order response." },
         Example { topic: "", id: "dcmotor", name: "DC motor speed control (PID)", what: "A DC motor built from blocks inside a subsystem, held at speed by a PID controller while a load torque is applied." },
         Example { topic: "", id: "dcpos", name: "DC motor position control", what: "The DC motor block with a PID position loop and voltage limits." },
@@ -144,6 +145,7 @@ pub fn get(id: &str) -> Option<Model> {
     Some(match id {
         "blank" => Model::new(),
         "msd" => msd(),
+        "scripting" => scripting(),
         "robotarm" => robot_arm(),
         "arm6swing" => arm6_swing(),
         "gearbox" => gearbox(),
@@ -205,6 +207,20 @@ fn msd() -> Model {
     b.w(x, 0, kk, 0);
     b.w(kk, 0, s, 2);
     b.done()
+}
+
+/// The mass–spring–damper with scripts (0.6.4): a setup script, a study and a build from code.
+fn scripting() -> Model {
+    let mut m = msd();
+    m.name = "Scripting: build, tune and compare from Python".into();
+    m.notes = "Model › Scripts shows three scripts kept in this file. Setup runs before every Run: it picks ζ from a wanted settling time (the model's own ζ stays 0.2; the console notes the value used). ▶ Run Compare dampings: it runs the model five times from Python and plots the overshoot against ζ. ▶ Run Build from code: it adds a filter and a scope with model.add and model.connect; Undo takes them back.".into();
+    let s = |name: &str, setup: bool, code: &str| crate::model::Script { name: name.into(), code: code.into(), setup };
+    m.scripts = vec![
+        s("Setup", true, "# The setup script runs before every Run. Here: choose the damping from a wanted\n# settling time instead of typing zeta. The model keeps its own zeta; this run uses ours.\nts = 3.0                        # wanted 2 % settling time, s\nwn = math.sqrt(k / m)           # m and k are the model's variables, as numbers\nzeta = min(1.0, 4 / (ts * wn))\nprint(f\"setup: wn = {wn:.3f} rad/s, zeta = {zeta:.3f} for a {ts} s settling time\")\n"),
+        s("Compare dampings", false, "# Run once per damping ratio and compare the overshoots (zeta is put back after).\nz0 = model.vars[\"zeta\"]\nrows = []\nfor z in [0.1, 0.2, 0.4, 0.7, 1.0]:\n    model.vars[\"zeta\"] = z\n    x = model.run()[\"Position\"]\n    final = x[-1]\n    rows.append((z, 100 * (x.max() - final) / final))\n    print(f\"zeta = {z:.1f}: overshoot {rows[-1][1]:5.1f} %\")\nmodel.vars[\"zeta\"] = z0\nplot([z for z, _ in rows], [o for _, o in rows], title=\"Overshoot against zeta\", xlabel=\"zeta\", ylabel=\"%\")\n"),
+        s("Build from code", false, "# Add blocks and wires from code: a first-order filter on the position, with its scope.\nf = model.add(\"TransferFcn\", \"Filter\", num=[1], den=[0.5, 1])\nsc = model.add(\"Scope\", \"Filtered\")\nmodel.connect(\"Position\", f)\nmodel.connect(f, sc)\nprint(\"Added\", f, \"and\", sc, \"- run the model to see the filtered position. Undo takes them back.\")\n"),
+    ];
+    m
 }
 
 /// The DC motor built from blocks inside a subsystem (inputs V and T_L; outputs ω and i).

@@ -518,6 +518,15 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(300);
   check("a setup script's error stops the run and says why", !(await p.evaluate(() => window.__calls.some(c => c[0] === "run"))) && (await p.textContent(".clog")).includes("bad gain"));
   await p.evaluate(() => { window.__setupFail = false; window.__scr = null; });
+  // 0.6.4: building from code is in the console (no planned button left), and Where Is finds it.
+  await p.click('.tabs > button:text-is("Model")');
+  check("Build from Code is no longer a planned button", !(await p.$('.ribbon [data-planned="buildcode"]')));
+  await p.keyboard.press("Control+k");
+  await p.keyboard.type("build model code");
+  await p.waitForTimeout(100);
+  const bfirst = await p.textContent(".pal .pl button");
+  check("Tell Me finds building from code, in the console", bfirst.includes("Build a model from code") && bfirst.includes("Model › Scripting"), bfirst);
+  await p.keyboard.press("Escape");
   await p.click(".console header button.x");
 
   // 12. Motors: glyphs, port names, and typical ratings that set every parameter in one edit (0.1.2).

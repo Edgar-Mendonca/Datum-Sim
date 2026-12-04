@@ -21,7 +21,7 @@ except ds.DatumSimError:
 class Harness:
     """The app's side: sends code, collects what comes back, answers model requests."""
 
-    def __init__(self):
+    def __init__(self, example="msd"):
         self.p = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(PY, "console.py")], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
         assert json.loads(self.p.stdout.readline()) == {"ready": True}
@@ -30,7 +30,7 @@ class Harness:
         self.requests = []
         self.n = 0
         if self.engine:
-            self.cli({"cmd": "new", "example": "msd"})
+            self.cli({"cmd": "new", "example": example})
 
     def cli(self, q):
         self.engine.stdin.write(json.dumps(q) + "\n")
@@ -135,6 +135,35 @@ class Console(unittest.TestCase):
         self.assertIn("DatumSimError", e)
         self.assertIn("model", h.run("model")["result"])
 
+
+
+@unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+class ScriptingExample(unittest.TestCase):
+    """The worked example's scripts (0.6.4) run without errors and do what their notes say."""
+
+    def test_the_examples_scripts(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "s.dsim")
+            subprocess.run([CLI, "example", "scripting", "--out", path], check=True, capture_output=True)
+            with open(path, encoding="utf-8") as f:
+                scripts = {s["name"]: s for s in json.load(f)["scripts"]}
+        h = Harness("scripting")
+        try:
+            r = h.run(scripts["Setup"]["code"], {"m": 1.0, "k": 10.0, "zeta": 0.2, "c": 2 * 0.2 * 10 ** 0.5})
+            self.assertIsNone(r["error"], r["error"])
+            self.assertAlmostEqual(r["overrides"]["zeta"], 4 / (3 * 10 ** 0.5), places=9)
+            r = h.run(scripts["Compare dampings"]["code"])
+            self.assertIsNone(r["error"], r["error"])
+            self.assertEqual(r["out"].count("overshoot"), 5)
+            self.assertEqual(len(r["plots"]), 1)
+            self.assertEqual(h.run('model.vars["zeta"]')["result"], "'0.2'", "zeta is put back")
+            r = h.run(scripts["Build from code"]["code"])
+            self.assertIsNone(r["error"], r["error"])
+            self.assertIn("Filter", h.run("list(model.blocks)")["result"])
+            self.assertIn("'Filter'", h.run("model.signals")["result"], "its output now reaches a scope")
+        finally:
+            h.close()
 
 if __name__ == "__main__":
     unittest.main()

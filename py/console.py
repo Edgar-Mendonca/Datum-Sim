@@ -172,6 +172,7 @@ def bode(sys_, omega=None, show=True):
 HELP = """In this console:
   model            the model in the window: model.vars["Kp"] = 3, model.set_param("PID", "P", 2),
                    r = model.run(stop=5), r.t, r["Speed"], model.signals, model.blocks, model.sweep(...)
+                   model.add("Gain", "K", k=2), model.connect("Step", "K"), model.link(..), model.kinds("pid")
   np               numpy
   tf ss feedback series parallel lqr place pole zero dcgain margin c2d   (python-control)
   step(G)  impulse(G)  bode(G)   responses, drawn here

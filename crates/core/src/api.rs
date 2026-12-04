@@ -108,7 +108,145 @@ fn num_or_text(v: &Value) -> Result<String, String> {
         Value::Number(n) => Ok(n.to_string()),
         Value::String(s) => Ok(s.clone()),
         Value::Bool(b) => Ok(b.to_string()),
-        _ => Err("A value must be a number or text".into()),
+        // A list is a vector [1 2 3]; a list of lists a matrix [1 2; 3 4] (0.6.4).
+        Value::Array(rows) if rows.iter().all(Value::is_array) && !rows.is_empty() => {
+            let r: Result<Vec<String>, String> = rows.iter().map(|r| row(r.as_array().unwrap())).collect();
+            Ok(format!("[{}]", r?.join("; ")))
+        }
+        Value::Array(xs) => Ok(format!("[{}]", row(xs)?)),
+        _ => Err("A value must be a number, text, or a list of numbers".into()),
+    }
+}
+
+fn row(xs: &[Value]) -> Result<String, String> {
+    let v: Result<Vec<String>, String> = xs.iter().map(|x| x.as_f64().map(|f| f.to_string()).ok_or_else(|| "A list must hold numbers".to_string())).collect();
+    Ok(v?.join(" "))
+}
+
+// ---------------------------------------------------------------- building models (0.6.4)
+
+/// The diagram blocks are added to: the top level, or the subsystem at a path.
+fn diagram_at(m: &Model, inside: Option<&str>) -> Result<(u32, String), String> {
+    match inside.map(str::trim).filter(|s| !s.is_empty()) {
+        None => Ok((0, String::new())),
+        Some(p) => {
+            let b = block_at(m, p)?;
+            if b.sub.is_none() {
+                return Err(format!("{p} is not a subsystem, so blocks cannot go inside it."));
+            }
+            Ok((b.id, format!("{}/", p.trim_matches('/'))))
+        }
+    }
+}
+
+/// A free place for a new block: a grid of slots, six to a row, skipping taken ones.
+fn free_slot(m: &Model, parent: u32, w: f64, h: f64) -> (f64, f64) {
+    let blocks = m.diagram(parent).map(|d| d.blocks.clone()).unwrap_or_default();
+    let n = blocks.len();
+    (n..n + 400)
+        .map(|k| (40.0 + (k % 6) as f64 * 150.0, 40.0 + (k / 6) as f64 * 120.0))
+        .find(|(x, y)| !blocks.iter().any(|b| x - 20.0 < b.x + b.w && b.x - 20.0 < x + w && y - 20.0 < b.y + b.h && b.y - 20.0 < y + h))
+        .unwrap_or((40.0, 40.0 + (n / 6 + 1) as f64 * 120.0))
+}
+
+/// A port: "Name" (its first port), "Name:2" (1-based) or "Name:ω" (the port's label), or
+/// ["Name", 2]. Returns the block's id and the port index, if given.
+fn port_ref(m: &Model, spec: &Value) -> Result<(u32, Option<String>), String> {
+    let (name, port) = match spec {
+        Value::String(s) => match block_at(m, s) {
+            Ok(b) => return Ok((b.id, None)),
+            Err(e) => match s.rsplit_once(':') {
+                Some((n, p)) => (n.to_string(), Some(p.trim().to_string())),
+                None => return Err(e),
+            },
+        },
+        Value::Array(a) if a.len() == 2 => (a[0].as_str().ok_or("A port is [\"Block\", port]")?.to_string(), Some(num_or_text(&a[1])?)),
+        _ => return Err("A port is \"Block\", \"Block:2\", \"Block:label\" or [\"Block\", 2]".into()),
+    };
+    Ok((block_at(m, &name)?.id, port))
+}
+
+/// A port's index from its number (1-based) or label.
+fn port_index(b: &Block, port: &str, labels: &[String], count: usize, what: &str) -> Result<usize, String> {
+    if let Ok(k) = port.parse::<usize>() {
+        if k >= 1 && k <= count {
+            return Ok(k - 1);
+        }
+        return Err(format!("{} has {count} {what}{}; there is no {what} {k}.", b.name, if count == 1 { "" } else { "s" }));
+    }
+    labels.iter().position(|l| l == port).ok_or_else(|| {
+        let names = if labels.is_empty() { format!("{count} numbered from 1") } else { labels.join(", ") };
+        format!("{} has no {what} '{port}'. Its {what}s: {names}.", b.name)
+    })
+}
+
+impl Session {
+    /// Add a block: {"kind", "name"?, "inside"?, "x"?, "y"?, "params"?}. One edit (one undo).
+    fn add(&mut self, q: &Value) -> Result<Value, String> {
+        let kind = q.get("kind").and_then(Value::as_str).ok_or("'add' needs \"kind\" (see 'kinds')")?;
+        let def = crate::blocks::def(kind).filter(|d| d.planned.is_empty()).ok_or_else(|| format!("'{kind}' is not a block type. 'kinds' lists them (e.g. Gain, Integrator, TransferFcn, PID, Scope)."))?;
+        let m = &self.doc.m;
+        let (parent, prefix) = diagram_at(m, q.get("inside").and_then(Value::as_str))?;
+        let (x0, y0) = free_slot(m, parent, def.w, def.h);
+        let (x, y) = (q.get("x").and_then(Value::as_f64).unwrap_or(x0), q.get("y").and_then(Value::as_f64).unwrap_or(y0));
+        let id = m.next.max(1);
+        let mut ops = vec![Op::Add { parent, kind: kind.into(), x, y }];
+        if let Some(n) = q.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()) {
+            if m.diagram(parent).is_some_and(|d| d.blocks.iter().any(|b| b.name == n)) {
+                return Err(format!("There is already a block called '{n}' there."));
+            }
+            ops.push(Op::Rename { id, name: n.into() });
+        }
+        if let Some(Value::Object(ps)) = q.get("params") {
+            for (k, v) in ps {
+                if !def.params.iter().any(|p| p.key == k) {
+                    return Err(format!("{} has no parameter '{k}'. Its parameters: {}.", def.name, def.params.iter().map(|p| p.key).collect::<Vec<_>>().join(", ")));
+                }
+                ops.push(Op::SetParam { id, key: k.clone(), value: num_or_text(v)? });
+            }
+        }
+        self.doc.apply(Op::Batch(ops))?;
+        let b = self.doc.m.block(id).ok_or("The block was not added.")?;
+        Ok(json!({ "name": format!("{prefix}{}", b.name), "kind": kind }))
+    }
+
+    /// Connect two ports: a signal wire (from an output to an input), or with "phys" a physical
+    /// connection. Unnamed ports: the first output, and the first free input.
+    fn connect(&mut self, q: &Value, phys: bool) -> Result<Value, String> {
+        let m = &self.doc.m;
+        let (a, pa) = port_ref(m, q.get("from").ok_or("'connect' needs \"from\"")?)?;
+        let (b, pb) = port_ref(m, q.get("to").ok_or("'connect' needs \"to\"")?)?;
+        if m.parent_of(a) != m.parent_of(b) {
+            return Err("Both blocks must be in the same diagram (a wire cannot cross a subsystem's edge; connect to its In and Out ports).".into());
+        }
+        let (ba, bb) = (m.block(a).unwrap(), m.block(b).unwrap());
+        let (fa, fb) = if phys {
+            let names = |x: &Block| crate::physical::ports_of(&x.kind).map(|p| p.iter().map(|s| s.0.to_string()).collect::<Vec<_>>()).ok_or_else(|| format!("{} has no physical ports.", x.name));
+            let (na, nb) = (names(ba)?, names(bb)?);
+            let ia = pa.as_deref().map_or(Ok(0), |p| port_index(ba, p, &na, na.len(), "physical port"))?;
+            let ib = pb.as_deref().map_or(Ok(0), |p| port_index(bb, p, &nb, nb.len(), "physical port"))?;
+            (ia, ib)
+        } else {
+            let (la, lb) = (crate::blocks::port_names(ba).1, crate::blocks::port_names(bb).0);
+            let (no, ni) = (crate::blocks::ports(ba).1, crate::blocks::ports(bb).0);
+            if no == 0 {
+                return Err(format!("{} has no outputs.", ba.name));
+            }
+            if ni == 0 {
+                return Err(format!("{} has no inputs.", bb.name));
+            }
+            let ia = pa.as_deref().map_or(Ok(0), |p| port_index(ba, p, &la, no, "output"))?;
+            let ib = match pb.as_deref() {
+                Some(p) => port_index(bb, p, &lb, ni, "input")?,
+                None => {
+                    let d = m.diagram(m.parent_of(b).unwrap_or(0)).ok_or("no diagram")?;
+                    (0..ni).find(|k| !d.wires.iter().any(|w| !w.phys && w.to == (b, *k))).ok_or_else(|| format!("Every input of {} is taken; name one (\"{}:2\") to replace its wire.", bb.name, bb.name))?
+                }
+            };
+            (ia, ib)
+        };
+        self.doc.apply(Op::Connect { from: (a, fa), to: (b, fb), pts: vec![], phys })?;
+        Ok(json!(true))
     }
 }
 
@@ -264,7 +402,25 @@ impl Session {
                 self.save(Path::new(s("path")?))?;
                 Ok(json!(true))
             }
-            _ => Err(format!("Unknown request '{cmd}'. Requests: version, open, new, examples, info, set_var, set_param, set_sim, check, run, sweep, save")),
+            // Building models (0.6.4).
+            "add" => self.add(q),
+            "connect" => self.connect(q, false),
+            "link" => self.connect(q, true),
+            "delete" => {
+                let id = block_at(&self.doc.m, s("block")?)?.id;
+                self.doc.apply(Op::Delete { ids: vec![id] })?;
+                Ok(json!(true))
+            }
+            "rename" => {
+                let id = block_at(&self.doc.m, s("block")?)?.id;
+                self.doc.apply(Op::Rename { id, name: s("name")?.trim().to_string() })?;
+                Ok(json!(true))
+            }
+            "kinds" => Ok(json!(crate::blocks::library().iter().filter(|d| d.planned.is_empty()).map(|d| json!({
+                "kind": d.kind, "name": d.name, "category": d.cat, "what": d.what,
+                "params": d.params.iter().map(|p| json!({ "key": p.key, "label": p.label, "default": p.def, "unit": p.unit })).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>())),
+            _ => Err(format!("Unknown request '{cmd}'. Requests: version, open, new, examples, info, set_var, set_param, set_sim, check, run, sweep, save, add, connect, link, delete, rename, kinds")),
         }
     }
 
@@ -285,7 +441,7 @@ impl Session {
 /// Whether a request changes the model (the app applies it to the open model under its lock;
 /// the others may run on a copy, so a long run does not hold the window up).
 pub fn changes(q: &Value) -> bool {
-    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim"))
+    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim" | "add" | "connect" | "link" | "delete" | "rename"))
 }
 
 /// The Python console's requests on the app's open model (0.6.2): the same requests as `serve`,
@@ -307,6 +463,65 @@ pub fn app_request(doc: &mut Doc, q: &Value) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Building a model from requests (0.6.4): a first-order loop from nothing runs to its exact
+    /// answer 1 − e^(−t); each add is one undo; ports by number or label; physical links; and the
+    /// mistakes a script makes get plain errors naming what is there.
+    #[test]
+    fn build_a_model_from_requests() {
+        let mut s = Session::new();
+        let add = |s: &mut Session, q: Value| ask(s, json!({ "cmd": "add" }).as_object().unwrap().clone().into_iter().chain(q.as_object().unwrap().clone()).collect::<serde_json::Map<_, _>>().into());
+        let st = add(&mut s, json!({ "kind": "Step", "params": { "time": 0, "final": 1 } }))["name"].as_str().unwrap().to_string();
+        let sum = add(&mut s, json!({ "kind": "Sum", "name": "Error", "params": { "signs": "+-" } }))["name"].as_str().unwrap().to_string();
+        let int = add(&mut s, json!({ "kind": "Integrator", "name": "x" }))["name"].as_str().unwrap().to_string();
+        let sc = add(&mut s, json!({ "kind": "Scope" }))["name"].as_str().unwrap().to_string();
+        assert_eq!((st.as_str(), sum.as_str(), int.as_str()), ("Step", "Error", "x"));
+        ask(&mut s, json!({ "cmd": "connect", "from": st, "to": sum }));
+        ask(&mut s, json!({ "cmd": "connect", "from": sum, "to": int }));
+        ask(&mut s, json!({ "cmd": "connect", "from": int, "to": sc }));
+        ask(&mut s, json!({ "cmd": "connect", "from": int, "to": "Error:2" }));
+        ask(&mut s, json!({ "cmd": "set_sim", "sim": { "stop": 3, "rtol": 1e-10, "atol": 1e-12 } }));
+        let r = ask(&mut s, json!({ "cmd": "run" }));
+        let (t, y) = (r["t"].as_array().unwrap(), r["signals"][0]["y"].as_array().unwrap());
+        let e = t.iter().zip(y).map(|(t, y)| (y.as_f64().unwrap() - (1.0 - (-t.as_f64().unwrap()).exp())).abs()).fold(0.0, f64::max);
+        assert!(e < 1e-6, "1 − e^(−t): {e}");
+        // Blocks do not overlap where they were placed.
+        let bs = &s.doc.m.root.blocks;
+        for (i, a) in bs.iter().enumerate() {
+            for b in &bs[i + 1..] {
+                assert!(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "{} overlaps {}", a.name, b.name);
+            }
+        }
+        // A vector parameter from a list; one undo takes back one add with its parameters.
+        let tf = add(&mut s, json!({ "kind": "TransferFcn", "params": { "num": [1], "den": [1, 2, 1] } }))["name"].as_str().unwrap().to_string();
+        assert_eq!(block_at(&s.doc.m, &tf).unwrap().params.get("den").map(String::as_str), Some("[1 2 1]"));
+        s.doc.undo();
+        assert!(block_at(&s.doc.m, &tf).is_err());
+        // Ports by label, and physical links.
+        add(&mut s, json!({ "kind": "RotInertia", "name": "J" }));
+        add(&mut s, json!({ "kind": "RotSpring", "name": "K" }));
+        ask(&mut s, json!({ "cmd": "link", "from": "J", "to": "K:a" }));
+        assert!(s.doc.m.root.wires.iter().any(|w| w.phys));
+        // Mistakes.
+        for (q, says) in [
+            (json!({ "cmd": "add", "kind": "Gian" }), "not a block type"),
+            (json!({ "cmd": "add", "kind": "Gain", "params": { "gain": 2 } }), "Its parameters: k"),
+            (json!({ "cmd": "add", "kind": "Gain", "name": "x" }), "already a block"),
+            (json!({ "cmd": "connect", "from": "x", "to": "Error" }), "Every input"),
+            (json!({ "cmd": "connect", "from": "x:ω", "to": "Scope" }), "no output"),
+            (json!({ "cmd": "connect", "from": "Scope", "to": "x" }), "no outputs"),
+            (json!({ "cmd": "link", "from": "x", "to": "J" }), "no physical ports"),
+            (json!({ "cmd": "add", "kind": "Gain", "inside": "x" }), "not a subsystem"),
+        ] {
+            let a: Value = serde_json::from_str(&s.answer(&q.to_string())).unwrap();
+            assert!(!a["ok"].as_bool().unwrap() && a["error"].as_str().unwrap().contains(says), "{q} → {a}");
+        }
+        // Inside a subsystem.
+        add(&mut s, json!({ "kind": "Subsystem", "name": "Plant" }));
+        let g = add(&mut s, json!({ "kind": "Gain", "inside": "Plant", "params": { "k": 3 } }))["name"].as_str().unwrap().to_string();
+        assert_eq!(g, "Plant/Gain");
+        assert!(ask(&mut s, json!({ "cmd": "kinds" })).as_array().unwrap().iter().any(|k| k["kind"] == "PID"));
+    }
 
     /// Scripts (0.6.3) are kept with the model: an undoable edit, saved in the file and read back;
     /// at most one setup script, unique names; the check notes that setup runs in the app only.

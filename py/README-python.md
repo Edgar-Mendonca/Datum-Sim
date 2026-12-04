@@ -17,4 +17,20 @@ for value, r in m.sweep("Kp", [50, 100, 150]):
     print(value, r.final(r.names[0]))
 ```
 
+Build a model from code (0.6.4), then save it and open it in the app:
+
+```python
+m = ds.new()
+m.add("Step", "F", time=0, final=1)
+m.add("TransferFcn", "Plant", num=[1], den=[1, 2, 1])   # lists become vectors
+m.add("Scope")
+m.connect("F", "Plant").connect("Plant", "Scope")       # first output → first free input
+m.connect("Plant", "Sum:2")                             # ports by number from 1, or by label ("Motor:ω")
+m.link("Inertia", "Spring:a")                           # physical ports (rotational, electrical …)
+m.kinds("pid")                                          # block types and their parameters
+m.save("built.dsim")
+```
+
+In the app's Python console (Model › Python Console), `model` is the open model and has the same methods: what you build appears on the diagram, and Undo takes it back.
+
 It uses the `datum-sim-cli` program installed with the app (found through DATUM_SIM_CLI, the PATH or the app's folder).

@@ -35,7 +35,8 @@ const S = (p: { children: JSX.Element }) => <div class="stack">{p.children}</div
 export const palette = () => openDialog(() => {
   const [q, setQ] = createSignal(""), [k, setK] = createSignal(0);
   const all = (): [string, () => void, string?][] => [...TASKS.map(w => [`${w.task} · ${w.words}`, () => goTo(w), `${w.tabName} › ${w.group}`] as [string, () => void, string]), ...ALL_CMDS, ...lib().blocks.filter(d => !d.planned).map(d => [`Add ${d.name}`, () => C.addBlock(d.kind), d.cat] as [string, () => void, string])];
-  const list = createMemo(() => { const s = q().toLowerCase(); return all().filter(c => c[0].toLowerCase().includes(s)).slice(0, 14); });
+  // Every word typed must appear, in any order ("build model code" finds "Build a model from code").
+  const list = createMemo(() => { const ws = q().toLowerCase().split(/\s+/).filter(Boolean); return all().filter(c => { const t = c[0].toLowerCase(); return ws.every(w => t.includes(w)); }).slice(0, 14); });
   const go = (i: number) => { const c = list()[i]; if (c) { closeDialog(); setTimeout(() => c[1]()); } };
   let input!: HTMLInputElement;
   onMount(() => input.focus());

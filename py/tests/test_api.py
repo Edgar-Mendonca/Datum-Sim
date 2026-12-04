@@ -54,5 +54,33 @@ class Api(unittest.TestCase):
         self.assertIn("pmsmdigital", ids)
 
 
+
+@unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+class Build(unittest.TestCase):
+    def test_build_save_and_open(self):
+        # A mass-spring-damper built from nothing, saved, opened again and run (0.6.4).
+        with ds.new() as m:
+            m.add("Step", "F", time=0, final=1)
+            m.add("Sum", "Forces", signs="+--")
+            m.add("Gain", "Inv m", k=1)
+            m.add("Integrator", "v")
+            m.add("Integrator", "x")
+            m.add("Gain", "c", k=2)
+            m.add("Gain", "k", k=10)
+            m.add("Scope", "Position")
+            m.connect("F", "Forces").connect("Forces", "Inv m").connect("Inv m", "v").connect("v", "x")
+            m.connect("v", "c").connect("c", "Forces:2").connect("x", "k").connect("k", "Forces:3").connect("x", "Position")
+            self.assertEqual(sorted(b for b in m.blocks), sorted(["F", "Forces", "Inv m", "v", "x", "c", "k", "Position"]))
+            with tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "built.dsim")
+                m.save(path)
+                with ds.open(path) as m2:
+                    r = m2.run(stop=20, rtol=1e-9, atol=1e-11)
+                    self.assertAlmostEqual(r.final(r.names[0]), 0.1, delta=1e-4)  # F/k
+            with self.assertRaises(ds.DatumSimError) as e:
+                m.add("Gian")
+            self.assertIn("not a block type", str(e.exception))
+            self.assertTrue(any(k["kind"] == "PID" for k in m.kinds("pid")))
+
 if __name__ == "__main__":
     unittest.main()

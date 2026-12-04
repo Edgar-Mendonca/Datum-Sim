@@ -2,6 +2,9 @@
 
     import datum_sim as ds
     m = ds.open("motor.dsim")            # or ds.example("dcmotor")
+    m = ds.new()                          # or build one from nothing (0.6.4):
+    m.add("Step", final=1); m.add("Gain", "K", k=2); m.add("Scope")
+    m.connect("Step", "K"); m.connect("K", "Scope")
     m.set(Kp=120)                         # model variables
     m.set_param("PID", "D", 5)            # a block parameter, by name or path ("Motor/Gain")
     r = m.run(stop=5)                     # Results
@@ -22,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-__all__ = ["open", "example", "examples", "Model", "Results", "DatumSimError", "find_cli"]
+__all__ = ["open", "example", "examples", "new", "Model", "Results", "DatumSimError", "find_cli"]
 
 
 class DatumSimError(RuntimeError):
@@ -175,6 +178,52 @@ class Model:
         """The model's errors and warnings: {"ok": bool, "issues": [...]}."""
         return self._e.ask("check")
 
+    # ---- building it (0.6.4)
+    def add(self, kind, name=None, inside=None, at=None, **params):
+        """Add a block and return its name (or path inside a subsystem):
+        m.add("Gain", "Kp", k=2); m.add("TransferFcn", num=[1], den=[1, 2, 1]);
+        m.add("Gain", inside="Plant"). `at` = (x, y) places it; otherwise it goes in a free
+        place (Model › Arrange tidies up). kinds() lists the block types and their parameters."""
+        q = {"kind": kind, "params": params}
+        if name is not None:
+            q["name"] = name
+        if inside is not None:
+            q["inside"] = inside
+        if at is not None:
+            q["x"], q["y"] = float(at[0]), float(at[1])
+        return self._e.ask("add", **q)["name"]
+
+    def connect(self, src, dst):
+        """A signal wire from an output to an input: m.connect("Step", "Sum"),
+        m.connect("PID", "Motor:V"), m.connect("Motor:ω", "Sum:2"). Without a port: the first
+        output, and the first free input. Ports are numbered from 1 or named by their labels."""
+        self._e.ask("connect", **{"from": _port(src), "to": _port(dst)})
+        return self
+
+    def link(self, a, b):
+        """A physical connection between two physical ports (0.5.x parts):
+        m.link("Inertia", "Spring:a"), m.link("Resistor:n", "Ground")."""
+        self._e.ask("link", **{"from": _port(a), "to": _port(b)})
+        return self
+
+    def delete(self, block):
+        """Delete a block (with its wires)."""
+        self._e.ask("delete", block=block)
+        return self
+
+    def rename(self, block, name):
+        self._e.ask("rename", block=block, name=name)
+        return self
+
+    def kinds(self, search=None):
+        """The block types: [{"kind", "name", "category", "what", "params": [...]}];
+        with `search`, those whose kind, name or category contains it."""
+        ks = self._e.ask("kinds")
+        if search:
+            s = search.lower()
+            ks = [k for k in ks if s in k["kind"].lower() or s in k["name"].lower() or s in k["category"].lower()]
+        return ks
+
     # ---- running it
     def run(self, signals=None, points=0, **sim):
         """Run with the current settings (and any given here: stop=5, solver="stiff", ...).
@@ -216,6 +265,16 @@ class Model:
 def open(path, cli=None):  # noqa: A001 (the natural name, as in other tools)
     """Open a .dsim model."""
     return Model(path=path, cli=cli)
+
+
+def _port(p):
+    """("Block", 2) or "Block:2" or "Block"."""
+    return list(p) if isinstance(p, tuple) else p
+
+
+def new(cli=None):
+    """A new, empty model to build (then save it)."""
+    return Model(cli=cli)
 
 
 def example(name, cli=None):

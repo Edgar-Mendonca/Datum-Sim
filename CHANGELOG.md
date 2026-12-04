@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.6.4 — 2026-12-04
+
+Scripting, step 3: **build models from code.**
+
+- In the Python console, `model` can now add and wire blocks. Each one appears on the diagram, and Undo takes it back:
+  - `model.add("Gain", "K", k=2)` adds a block and returns its name;
+  - `model.add("TransferFcn", num=[1], den=[1, 2, 1])`: lists become vectors;
+  - `model.add("Gain", inside="Plant")` adds inside a subsystem;
+  - `model.connect("Step", "K")` uses the first output and the first free input; `model.connect("Motor:ω", "Sum:2")` names ports by label or by number;
+  - `model.link("Inertia", "Spring:a")` joins physical ports;
+  - `model.delete`, `model.rename`, and `model.kinds("pid")` (block types and their parameters).
+- Blocks you don't place go in a free spot, and the errors say what is there ("Its parameters: k", "Its outputs: ω, i, θ").
+- **The Python API outside the app** does the same: `m = ds.new()`, add, connect, `m.save("built.dsim")`, then open it in the app.
+- **New example:** "Scripting: build, tune and compare from Python" (Getting started). Its three scripts are a setup script that picks ζ from a wanted settling time, a study comparing overshoots, and one that adds a filter and a scope from code.
+- **Tell Me (Ctrl+K)** now finds a command when all the words you type appear, in any order.
+
+Next: the Python block (0.6.5).
+
 ## 0.6.3 — 2026-12-03
 
 Scripting, step 2: **scripts kept with the model, and the setup script.**
