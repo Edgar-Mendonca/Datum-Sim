@@ -516,6 +516,11 @@
   - Python `test_python_block` (through the CLI);
   - 3 new UI checks;
   - the real app ran a Python limiter and a 10 Hz Python counter.
+- The first 0.6.5 release build failed (no tag or release was made).
+  - Cause: the release workflow's Python tests ran on the embedded runtime, and the CLI started Python blocks with the `python` on the PATH, which had no numpy ("Python stopped").
+  - Fixed: the Python API passes `DATUM_PYTHON=sys.executable` to the CLI, and pyblock.py reports a missing numpy.
+  - `py/tests/test_pyblock.py` reproduces the failure with a fake `python` on the PATH (it fails without the fix).
+  - 0.6.5 was then built again from the fixed commit.
 ## 5. Known limits and next steps
 
 - The user ran 0.1.0 on Windows (installer, Python, printing, updater work). The 0.1.2 motor library has not yet been run on a Windows PC; CI builds and tests on Windows and macOS.

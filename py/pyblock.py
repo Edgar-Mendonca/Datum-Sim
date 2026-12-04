@@ -27,11 +27,16 @@ def _err(e):
 
 
 def main():
-    import numpy as np
+    try:
+        import numpy as np
+    except ImportError:  # said on the first request, instead of the process dying unexplained
+        np = None
     f, width = None, 1
     for line in sys.stdin:
         q = json.loads(line)
         try:
+            if np is None:
+                raise ImportError(f"the Python block needs numpy, and this Python has none ({sys.executable}); set DATUM_PYTHON to a Python with numpy")
             if "load" in q:
                 width = int(q.get("width", 1))
                 ns = {"np": np, "math": math, "__name__": "__pyblock__"}

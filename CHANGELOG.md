@@ -17,7 +17,7 @@ Scripting, step 4: **the Python block** (Library › Math › Python block).
 - **The code is edited in a code box** in the Inspector. Tab indents, and edits save as you type.
 - **If f raises an error,** or returns the wrong number of values, the run stops with the block's name and Python's message.
 - **Each Python block runs in its own Python process,** so it is slower than built-in blocks (about half a millisecond per call), and a crash never takes the app down.
-- **The command line and the Python API** run Python blocks too, using DATUM_PYTHON or the Python on the PATH.
+- **The command line and the Python API** run Python blocks too. From the Python API they use that same Python; from the command line, DATUM_PYTHON or the Python on the PATH. A Python without numpy says so.
 
 Next: importing parameter files (.m) (0.6.6).
 

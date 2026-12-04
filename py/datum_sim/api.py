@@ -57,9 +57,13 @@ class _Engine:
     """One `datum-sim-cli serve` process: JSON requests in, answers out."""
 
     def __init__(self, cli=None):
+        # Python blocks (0.6.5) run in this same Python (it has numpy), unless DATUM_PYTHON says
+        # otherwise.
+        env = dict(os.environ)
+        env.setdefault("DATUM_PYTHON", sys.executable)
         self.p = subprocess.Popen(
             [cli or find_cli(), "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1,
+            stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1, env=env,
         )
         self.n = 0
 
