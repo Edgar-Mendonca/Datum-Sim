@@ -520,6 +520,7 @@
   - Cause: the release workflow's Python tests ran on the embedded runtime, and the CLI started Python blocks with the `python` on the PATH, which had no numpy ("Python stopped").
   - Fixed: the Python API passes `DATUM_PYTHON=sys.executable` to the CLI, and pyblock.py reports a missing numpy.
   - `py/tests/test_pyblock.py` reproduces the failure with a fake `python` on the PATH (it fails without the fix).
+  - The second build failed in the new no-numpy test: the embedded runtime ignores PYTHONPATH (its `._pth` file), so hiding numpy that way did nothing. The test now blocks numpy inside Python (`sys.modules['numpy'] = None`), and the Python tests also pass under `python -I` (isolated, as the embedded runtime is).
   - 0.6.5 was then built again from the fixed commit.
 ## 5. Known limits and next steps
 

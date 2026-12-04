@@ -23,11 +23,11 @@ except ds.DatumSimError:
 
 class PyBlockProcess(unittest.TestCase):
     def test_a_python_without_numpy_says_so(self):
-        with tempfile.TemporaryDirectory() as d:
-            with open(os.path.join(d, "numpy.py"), "w") as f:
-                f.write("raise ImportError('no numpy here')\n")
-            p = subprocess.run([sys.executable, "-X", "utf8", os.path.join(PY, "pyblock.py")], input=json.dumps({"load": "def f(t, u):\n    return 1\n"}) + "\n",
-                               capture_output=True, text=True, env={**os.environ, "PYTHONPATH": d})
+        # numpy is blocked inside Python itself (sys.modules), not through PYTHONPATH, which the
+        # app's embedded runtime ignores (its first try failed on the Windows build this way).
+        run = "import runpy, sys; sys.modules['numpy'] = None; runpy.run_path(sys.argv[1], run_name='__main__')"
+        p = subprocess.run([sys.executable, "-X", "utf8", "-c", run, os.path.join(PY, "pyblock.py")], input=json.dumps({"load": "def f(t, u):\n    return 1\n"}) + "\n",
+                           capture_output=True, text=True)
         a = json.loads(p.stdout.strip().splitlines()[0])
         self.assertIn("needs numpy", a["error"])
         self.assertIn("DATUM_PYTHON", a["error"])
