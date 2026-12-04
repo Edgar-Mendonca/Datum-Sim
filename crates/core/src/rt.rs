@@ -63,6 +63,10 @@ pub trait Rt: Send + Sync {
         0
     }
     fn zc(&self, _c: &Ctx, _x: &[f64], _u: &[f64], _z: &mut [f64]) {}
+    /// An error that must stop the run (a Python block's exception, 0.6.5).
+    fn fault(&self) -> Option<String> {
+        None
+    }
     fn clone_box(&self) -> Box<dyn Rt>;
 }
 
@@ -1284,6 +1288,25 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Result<(Box<dyn Rt>, Vec<usize
         "MinMax" => {
             let w = ewidth(kind, iw)?;
             one(Box::new(MinMax { ins: Ins::new(iw), max: p.txt("fn") == "max" }), w)
+        }
+        // The Python block (0.6.5): y = f(t, u) in Python, continuous or sampled.
+        "PyBlock" => {
+            if !crate::pyblock::available() {
+                return Err("The Python block needs Python: run the model in the app (or set DATUM_PYTHON for the command line).".into());
+            }
+            let code = p.txt("code");
+            if !code.contains("def f") {
+                return Err("Define the block's function in its code: def f(t, u): return …".into());
+            }
+            let w = p.s("width")?;
+            if !((1.0..=1000.0).contains(&w) && w.fract() == 0.0) {
+                return Err("The output width must be a whole number from 1 to 1000.".into());
+            }
+            let ts = p.s("ts")?;
+            if !(ts >= 0.0 && ts.is_finite()) {
+                return Err("The sample time must be 0 (continuous) or positive.".into());
+            }
+            one(Box::new(crate::pyblock::PyFn::new(code, w as usize, ts)), w as usize)
         }
         "Fcn" => {
             scalar_in("The Function block")?;

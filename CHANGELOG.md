@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.6.5 — 2026-12-04
+
+Scripting, step 4: **the Python block** (Library › Math › Python block).
+
+- **A block whose output is a Python function** of time and its input:
+
+  ```python
+  def f(t, u):
+      return 2 * u[0]
+  ```
+
+  `u` is the input as a NumPy array; return a number, or a list of "output width" numbers. `np` and `math` are ready. Use it for what the library doesn't have: a formula, a lookup, logic, a custom controller.
+- **Sample time 0** (the default): f is called at every solver step, so it must not keep state.
+- **Sample time > 0:** f is called once per sample, in order, so it **may keep state** in globals. That suits a discrete controller written in Python.
+- **The code is edited in a code box** in the Inspector. Tab indents, and edits save as you type.
+- **If f raises an error,** or returns the wrong number of values, the run stops with the block's name and Python's message.
+- **Each Python block runs in its own Python process,** so it is slower than built-in blocks (about half a millisecond per call), and a crash never takes the app down.
+- **The command line and the Python API** run Python blocks too, using DATUM_PYTHON or the Python on the PATH.
+
+Next: importing parameter files (.m) (0.6.6).
+
 ## 0.6.4 — 2026-12-04
 
 Scripting, step 3: **build models from code.**

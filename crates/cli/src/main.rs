@@ -269,7 +269,17 @@ fn real_main() -> Result<(), (u8, String)> {
     }
 }
 
+/// The Python block (0.6.5) runs in DATUM_PYTHON, or the python on the PATH, with py/pyblock.py
+/// from beside this program (the installed app) or from the repository.
+fn set_python() {
+    let python = std::env::var_os("DATUM_PYTHON").map(std::path::PathBuf::from).unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into());
+    let here = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("py").join("pyblock.py"))).filter(|p| p.exists());
+    let script = here.unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../py/pyblock.py"));
+    datum_core::pyblock::set_python(python, script);
+}
+
 fn main() -> ExitCode {
+    set_python();
     match real_main() {
         Ok(()) => ExitCode::SUCCESS,
         Err((code, msg)) => {

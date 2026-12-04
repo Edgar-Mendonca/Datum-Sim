@@ -45,6 +45,7 @@
     "Five solvers, from fixed-step Euler to variable-step and stiff; the variable-step solvers find switching times exactly",
     "Parameter sweeps, plus step-response specifications and Bode plots from the built-in Python engine",
     "A Python console beside the diagram: the open model is ready as `model` (variables, parameters, runs and results as NumPy arrays), with numpy, the control commands (tf, ss, feedback, lqr, step, bode) and figures drawn in the console",
+    "A Python block: write a block's output as a Python function of time and its input, continuous or at a sample time (where it may keep state, for a custom controller)",
     "Automation: a command line and a Python API that open, build, change, run and sweep models with the app's own engine",
     "The solvers, main blocks and motors checked against known answers, including power balance for the induction, synchronous, DC and BLDC motors",
     "Buses of named signals, and loops without a state solved at each step",
@@ -104,11 +105,11 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.4)",
+      "when": "Now (0.6.5)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
         "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
-        "Building models from code (0.6.4), and a Python block",
+        "Building models from code (0.6.4), and a Python block (0.6.5)",
         "Importing plain parameter files (.m) into model variables"
       ]
     },

@@ -30,6 +30,29 @@ pub struct Py {
 
 pub struct Engine(pub Mutex<Py>);
 
+/// The Python block's interpreter and script (0.6.5), found without unpacking the runtime: the
+/// runtime is unpacked before a run that needs it (`ensure_for`).
+pub fn pyblock_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
+    let python = std::env::var_os("DATUM_PYTHON").map(PathBuf::from).or_else(|| crate::runtime::expected(app)).unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into());
+    (python, script(app, "pyblock.py"))
+}
+
+/// Before a run: a model with a Python block needs the runtime unpacked (first use only).
+pub fn ensure_for(app: &AppHandle, m: &datum_core::model::Model) -> Result<(), String> {
+    fn has(d: &datum_core::model::Diagram) -> bool {
+        d.blocks.iter().any(|b| b.kind == "PyBlock" || b.sub.as_ref().is_some_and(has))
+    }
+    if has(&m.root) && crate::runtime::expected(app).is_some_and(|p| !p.exists()) {
+        crate::runtime::python(app)?;
+    }
+    Ok(())
+}
+
+fn script(app: &AppHandle, name: &str) -> PathBuf {
+    let res = app.path().resource_dir().ok();
+    res.map(|r| r.join("py").join(name)).filter(|p| p.exists()).unwrap_or_else(|| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../py").join(name))
+}
+
 /// The Python to use and one of the app's Python scripts (py/<name>).
 pub fn paths(app: &AppHandle, name: &str) -> Result<(PathBuf, PathBuf), String> {
     let res = app.path().resource_dir().ok();

@@ -815,6 +815,50 @@ mod tests {
         assert!((last(&r, 0) - want).abs() < 1e-6 * want, "relief {} vs {want}", last(&r, 0));
     }
 
+    /// The Python block (0.6.5), against exact answers: continuous y = 2·u + t on a sine; a
+    /// sampled counter keeping state in a global (one call per sample, in order); an exception
+    /// and a wrong width stop the run with the block's name and Python's message. Skipped (with
+    /// a note) where Python with numpy is not installed (CI's Windows and macOS jobs).
+    #[test]
+    fn python_block() {
+        let py = std::env::var("DATUM_PYTHON").unwrap_or_else(|_| if cfg!(windows) { "python".into() } else { "python3".into() });
+        if !std::process::Command::new(&py).args(["-c", "import numpy"]).output().is_ok_and(|o| o.status.success()) {
+            eprintln!("python_block: skipped (no {py} with numpy)");
+            return;
+        }
+        crate::pyblock::set_python(py.into(), std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../py/pyblock.py"));
+        let mut m = Mk::new(2.0, "rk45");
+        let s = m.add("Sine", &[("amp", "1"), ("freq", "1")]);
+        let pb = m.add("PyBlock", &[("code", "def f(t, u):\n    return 2 * u[0] + t\n")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(s, 0, pb, 0);
+        m.wire(pb, 0, sc, 0);
+        let r = m.run();
+        let e = max_err(&r, 0, |t| 2.0 * (std::f64::consts::TAU * t).sin() + t);
+        assert!(e < 1e-9, "continuous {e}");
+        // A sampled block keeps state: it counts its calls (t = 0, 0.1, …, 1.0: eleven).
+        let mut m = Mk::new(1.0, "rk45");
+        let c = m.add("Constant", &[("value", "0")]);
+        let pb = m.add("PyBlock", &[("code", "n = 0\ndef f(t, u):\n    global n\n    n += 1\n    return n\n"), ("ts", "0.1")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(c, 0, pb, 0);
+        m.wire(pb, 0, sc, 0);
+        let r = m.run();
+        assert_eq!(last(&r, 0), 11.0, "one call per sample");
+        // Errors stop the run and say where.
+        for (code, says) in [("def f(t, u):\n    raise ValueError('bad gain')\n", "bad gain"), ("def f(t, u):\n    return [1, 2]\n", "returned 2 values"), ("def g(t, u):\n    return 1\n", "def f")] {
+            let mut m = Mk::new(1.0, "rk45");
+            let c = m.add("Constant", &[("value", "1")]);
+            let pb = m.add("PyBlock", &[("code", code)]);
+            let sc = m.add("Scope", &[]);
+            m.wire(c, 0, pb, 0);
+            m.wire(pb, 0, sc, 0);
+            let e = simulate(&m.d.m, None, &none()).unwrap_err();
+            let msg = e.iter().map(|i| i.msg.clone()).collect::<Vec<_>>().join("; ");
+            assert!(msg.contains(says), "{code}: {msg}");
+        }
+    }
+
     /// Pulse and square-wave edges at a high frequency with a variable-step solver (0.5.3 bug:
     /// an edge reached a rounding error early held the old level through the next step, and a
     /// 10 kHz pulse train lost about one pulse in three). The mean of a 50 % pulse over 300

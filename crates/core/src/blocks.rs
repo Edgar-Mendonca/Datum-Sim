@@ -9,6 +9,8 @@ use serde::Serialize;
 pub enum Pk {
     /// An expression (number, vector or matrix) that may use model variables.
     Num,
+    /// Program text, edited in a code box (the Python block's code, 0.6.5).
+    Code,
     /// Plain text, used as written (signs, file names, expressions of signals).
     Text,
     /// One of a list of choices.
@@ -44,6 +46,9 @@ pub struct Def {
 
 const fn n(key: &'static str, label: &'static str, def: &'static str, unit: &'static str, hint: &'static str) -> P {
     P { key, label, def, unit, hint, kind: Pk::Num, choices: &[] }
+}
+const fn code(key: &'static str, label: &'static str, def: &'static str, hint: &'static str) -> P {
+    P { key, label, def, unit: "", hint, kind: Pk::Code, choices: &[] }
 }
 const fn t(key: &'static str, label: &'static str, def: &'static str, hint: &'static str) -> P {
     P { key, label, def, unit: "", hint, kind: Pk::Text, choices: &[] }
@@ -111,7 +116,7 @@ pub fn size(kind: &str) -> (f64, f64) {
         "InductionWR" | "SyncField" => (100.0, 100.0),
         "Clarke" | "InvClarke" | "Park" | "InvPark" | "Encoder" => (60.0, 44.0),
         "ThreePhase" | "Inverter" | "PWM" => (70.0, 50.0),
-        "TransferFcn" | "ZPK" | "StateSpace" | "Fcn" | "PID" | "DiscreteTF" | "DiscretePID" | "DiscreteIntegrator" => (90.0, 44.0),
+        "TransferFcn" | "ZPK" | "StateSpace" | "Fcn" | "PID" | "DiscreteTF" | "DiscretePID" | "DiscreteIntegrator" | "PyBlock" => (90.0, 44.0),
         "Goto" | "From" => (60.0, 30.0),
         "Note" => (180.0, 60.0),
         "Terminator" => (24.0, 24.0),
@@ -161,6 +166,9 @@ pub fn library() -> Vec<Def> {
         d("Sign", "Sign", "Math", "1 for positive input, −1 for negative, 0 at zero.", "", vec![]),
         d("MinMax", "Min / Max", "Math", "The smallest or largest of its inputs, element by element.", "",
             vec![c("fn", "Function", &["min", "max"], ""), n("n", "Inputs", "2", "", "")]),
+        d("PyBlock", "Python block", "Math", "A block whose output is a Python function of time and its input: def f(t, u): return …. For what the library does not have: a lookup from a formula, a custom controller, logic.",
+            "u is the input as a NumPy array (u[0] for a scalar); return a number, or a list of 'output width' numbers. np and math are ready. Sample time 0: f is called at every solver evaluation, so it must not keep state. A sample time > 0: f is called once per sample, in order, so it may keep state in globals (a discrete controller). It runs in the app's Python, slower than built-in blocks.",
+            vec![code("code", "Code", "def f(t, u):\n    return 2 * u[0]\n", "Define f(t, u)"), n("width", "Output width", "1", "", "How many numbers f returns"), n("ts", "Sample time", "0", "s", "0 = every evaluation (continuous)")]),
         d("Fcn", "Function", "Math", "Any expression of the inputs u1, u2, … (or u) and time t.", "Example: u1*sin(t) + if(u2 > 0, 1, -1). Model variables can be used too. Functions: sin cos tan exp log sqrt abs min max sat if atan2 …",
             vec![t("expr", "Expression", "u^2", "Uses u (or u1, u2, …) and t"), n("n", "Inputs", "1", "", "")]),
         d("Saturation", "Saturation", "Math", "Limits the input between a lower and an upper bound.", "",
@@ -501,7 +509,6 @@ pub fn library() -> Vec<Def> {
         d("PressureSensor", "Pressure sensor", "Hydraulic", "Measures its port's gauge pressure. Signal output: p (Pa).", "", vec![]),
         d("FlowSensor", "Flow sensor", "Hydraulic", "Measures the flow through it, from a to b. Put it in series. Signal output: q (m³/s).", "", vec![]),
         planned("FMU", "FMU", "Subsystems", "Run a model exported by another tool (FMI standard).", "0.8"),
-        planned("PyBlock", "Python block", "Math", "A block written in Python.", "0.6.5"),
     ]
 }
 
@@ -750,6 +757,10 @@ pub fn label(b: &Block) -> String {
     }
     match b.kind.as_str() {
         "Constant" => p("value"),
+        "PyBlock" => match p("ts").trim() {
+            "" | "0" => "f(t, u)".into(),
+            ts => format!("f(t, u) · {ts} s"),
+        },
         "Gain" => p("k"),
         "Sum" => p("signs"),
         "Product" => p("ops"),

@@ -6,6 +6,8 @@ import sys
 import tempfile
 import unittest
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import datum_sim as ds  # noqa: E402
@@ -81,6 +83,21 @@ class Build(unittest.TestCase):
                 m.add("Gian")
             self.assertIn("not a block type", str(e.exception))
             self.assertTrue(any(k["kind"] == "PID" for k in m.kinds("pid")))
+
+    def test_python_block(self):
+        # A Python block (0.6.5) built and run through the command line: y = 2·sin(2πt) + 1.
+        with ds.new() as m:
+            m.add("Sine", "S", amp=1, freq=1)
+            m.add("PyBlock", "P", code="def f(t, u):\n    return 2 * u[0] + 1\n")
+            m.add("Scope", "Y")
+            m.connect("S", "P").connect("P", "Y")
+            r = m.run(stop=1, rtol=1e-9)
+            y = r[r.names[0]]
+            self.assertLess(float(abs(y - (2 * np.sin(2 * np.pi * r.t) + 1)).max()), 1e-9)
+            m.set_param("P", "code", "def f(t, u):\n    raise RuntimeError('no torque table')\n")
+            with self.assertRaises(ds.DatumSimError) as e:
+                m.run(stop=1)
+            self.assertIn("no torque table", str(e.exception))
 
 if __name__ == "__main__":
     unittest.main()

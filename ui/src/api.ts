@@ -24,7 +24,7 @@ export interface BlockView {
 }
 export interface WireView { id: number; from: [number, number]; to: [number, number]; pts: Pt[]; path: Pt[]; name?: string; point?: string; phys?: boolean }
 export interface DView { parent: number; path: [number, string][]; blocks: BlockView[]; wires: WireView[] }
-export interface ParamDef { key: string; label: string; def: string; unit: string; hint: string; kind: "num" | "text" | "choice"; choices: string[] }
+export interface ParamDef { key: string; label: string; def: string; unit: string; hint: string; kind: "num" | "text" | "choice" | "code"; choices: string[] }
 export interface Preset { name: string; values: [string, string][] }
 export interface MaskParam { key: string; label: string; def: string; unit: string; hint: string; choices: string[] }
 export interface Mask { params: MaskParam[]; icon: string; help: string; presets: Preset[] }

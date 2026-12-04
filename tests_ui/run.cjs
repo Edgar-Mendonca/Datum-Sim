@@ -35,6 +35,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
             if (window.__physv) return f.physview;
             if (window.__xy) return { ...f.diagram, blocks: f.diagram.blocks.map(b => b.kind === "Scope" ? { ...b, kind: window.__xy } : b) };
             if (window.__dcblock) return { ...f.diagram, blocks: f.diagram.blocks.map(b => b.id === f.sub ? { ...b, kind: "DCMotor", sub: false } : b) };
+            if (window.__pyb) return { ...f.diagram, blocks: f.diagram.blocks.map(b => b.id === f.sub ? { ...b, kind: "PyBlock", sub: false, label: "f(t, u)", params: { code: "def f(t, u):\n    return 2 * u[0]\n", width: "1", ts: "0" } } : b) };
             if (a.parent === f.sub) return f.subdiagram;
             // A masked DC motor subsystem (0.2.0 checks).
             if (window.__masked) return { ...f.diagram, blocks: f.diagram.blocks.map(b => b.id === f.sub ? { ...b, label: "DC motor", params: { R: "1", L: "0.5" }, mask: { params: [{ key: "R", label: "Resistance R", def: "1", unit: "Ω", hint: "", choices: [] }, { key: "L", label: "Inductance L", def: "0.5", unit: "H", hint: "", choices: [] }], icon: "DC motor", help: "A DC motor.", presets: [{ name: "Small", values: [["R", "2"], ["L", "0.1"]] }] } } : b) };
@@ -105,7 +106,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const nports = fix.diagram.blocks.reduce((a, b) => a + b.ins.length + b.outs.length, 0);
   check("every port is drawn", (await p.$$(".port")).length === nports);
   check("ribbon tabs", JSON.stringify(await p.$$eval(".tabs > button:not(.file)", els => els.map(e => e.textContent))) === JSON.stringify(["Model", "Simulate", "Analyze", "Results", "Modules", "View", "Help"]));
-  check("library lists categories with planned blocks dimmed", (await p.$$(".libc")).length >= 8 && (await p.$$(".libi.off")).length >= 2);
+  check("library lists categories with planned blocks dimmed", (await p.$$(".libc")).length >= 8 && (await p.$$(".libi.off")).length >= 1);
   // The library's parts, found by the search box (it searches folded groups too).
   const libHas = async (...names) => {
     let ok = true;
@@ -518,6 +519,36 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(300);
   check("a setup script's error stops the run and says why", !(await p.evaluate(() => window.__calls.some(c => c[0] === "run"))) && (await p.textContent(".clog")).includes("bad gain"));
   await p.evaluate(() => { window.__setupFail = false; window.__scr = null; });
+  // 0.6.5: the Python block is in the library (Math), ready; its code is edited in a code box
+  // in the Inspector, where Tab indents and leaving the box saves the code as one edit.
+  check("the library has the Python block, ready to use", (await libHas("Python block")) && !fix.library.blocks.find(b => b.kind === "PyBlock").planned && fix.library.blocks.find(b => b.kind === "PyBlock").params[0].kind === "code");
+  await p.evaluate(() => { window.__pyb = true; });
+  await p.click('.tabs > button:text-is("Model")');
+  await p.click(".canvas", { position: { x: 5, y: 5 } }).catch(() => {});
+  await p.keyboard.press("Control+a");
+  await p.click('.ribbon button:has-text("Flip")');
+  await p.waitForTimeout(300);
+  const pyb = fix.diagram.blocks.find(b => b.id === fix.sub);
+  if (await p.$(".console")) await p.click(".console header button.x");
+  await p.click('.ribbon button:has-text("Fit Diagram")');
+  await p.waitForTimeout(200);
+  const pbx = await box(pyb.name + " (");
+  await p.click(".canvas", { position: { x: 5, y: 5 } });
+  await p.mouse.click(pbx.x, pbx.y);
+  await p.waitForTimeout(200);
+  check("the Inspector edits the Python block's code in a code box", (await p.inputValue(".pcode")).includes("def f(t, u):"));
+  await p.click(".pcode");
+  await p.keyboard.press("Control+End");
+  await p.keyboard.press("Tab");
+  await p.keyboard.type("# scaled");
+  await p.click(".canvas", { position: { x: 5, y: 5 } }).catch(() => {});
+  await p.waitForTimeout(1000);
+  const pcs = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply" && c[1].op.SetParam?.key === "code").pop();
+  check("Tab indents in the code box, and leaving it saves the code", !!pcs && pcs[1].op.SetParam.value.endsWith("    # scaled"), JSON.stringify(pcs?.[1]));
+  // Deselect before the block changes back (it is the same block id with another kind).
+  await p.keyboard.press("Escape");
+  await p.click(".canvas", { position: { x: 5, y: 5 } }).catch(() => {});
+  await p.evaluate(() => { window.__pyb = false; });
   // 0.6.4: building from code is in the console (no planned button left), and Where Is finds it.
   await p.click('.tabs > button:text-is("Model")');
   check("Build from Code is no longer a planned button", !(await p.$('.ribbon [data-planned="buildcode"]')));
@@ -527,7 +558,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const bfirst = await p.textContent(".pal .pl button");
   check("Tell Me finds building from code, in the console", bfirst.includes("Build a model from code") && bfirst.includes("Model › Scripting"), bfirst);
   await p.keyboard.press("Escape");
-  await p.click(".console header button.x");
+  if (await p.$(".console")) await p.click(".console header button.x");
 
   // 12. Motors: glyphs, port names, and typical ratings that set every parameter in one edit (0.1.2).
   await p.evaluate(() => { window.__motor = true; document.querySelector(".tabs .file").click(); });

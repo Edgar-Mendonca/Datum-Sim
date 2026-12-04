@@ -9,6 +9,14 @@ pub fn number() -> u32 {
     include_str!("../../py/runtime.txt").trim().parse().unwrap_or(1)
 }
 
+/// Where the installed runtime's python.exe is (or will be, once unpacked), without unpacking.
+pub fn expected(app: &AppHandle) -> Option<PathBuf> {
+    if !cfg!(windows) || cfg!(debug_assertions) {
+        return None;
+    }
+    root(app).map(|r| r.join(number().to_string()).join("python.exe"))
+}
+
 fn root(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_local_data_dir().ok().map(|d| d.join("runtime"))
 }

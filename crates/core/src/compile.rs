@@ -976,6 +976,9 @@ impl Hooks for Runner<'_> {
     fn major(&mut self, t: f64, x: &mut [f64]) -> bool {
         let c = Ctx { t, tseg: t, major: true };
         self.sim.outputs(&c, x);
+        if self.sim.nodes.iter().any(|n| n.rt.fault().is_some()) {
+            return false;
+        }
         self.sim.tseg = t;
         if self.res.t.len() < MAX_POINTS {
             self.res.t.push(t);
@@ -1133,7 +1136,13 @@ pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn 
     let chans = sim.chans.clone();
     let k = chans.len();
     let mut r = Runner { sim, res: Results { chans, y: vec![vec![]; k], ..Default::default() }, ctl, on_major, anchor: None };
-    let st: Stats = solve::drive(&mut r, &mut x, &opts)?;
+    let st = solve::drive(&mut r, &mut x, &opts);
+    // A block's own error (a Python block's exception) says what went wrong better than the
+    // solver's complaint about the values it left behind.
+    if let Some(e) = r.sim.nodes.iter().find_map(|n| n.rt.fault().map(|f| format!("{}: {f}", n.name))) {
+        return Err(e);
+    }
+    let st: Stats = st?;
     if let Some(t) = r.sim.alg_fail {
         let names: Vec<String> = r.sim.tears.iter().map(|i| r.sim.nodes[*i].name.clone()).collect();
         return Err(format!("The algebraic loop through {} has no solution near t = {t:.6} s (Newton's method did not converge).", names.join(", ")));

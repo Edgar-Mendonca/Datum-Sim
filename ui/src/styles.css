@@ -1002,3 +1002,6 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .sbar .srun { border-color: var(--accent2); color: var(--blue); font-weight: 600; }
 .scode { flex: 1; resize: none; border: 0; padding: 8px 10px; font: 12px/1.5 var(--mono); background: var(--bg2); color: var(--text); tab-size: 4; outline: none; }
 .sempty { flex: 1; padding: 14px 18px; color: var(--text2); max-width: 640px; }
+
+/* 0.6.5: the Python block's code box in the Inspector. */
+.iprow .pcode { width: 100%; resize: vertical; font: 11.5px/1.45 var(--mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); color: var(--text); tab-size: 4; white-space: pre; }

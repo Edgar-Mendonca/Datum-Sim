@@ -44,6 +44,7 @@
 | `crates/core/src/motors.rs` | The motor library (0.1.2): DC (sep. excited, shunt, series, compound), induction (cage, double cage, wound rotor; αβ frame, flux states), PMSM3, SynRM, wound-field synchronous with dampers, BLDC, stepper; Clarke/Park, three-phase source, inverter, PWM, encoder; typical-ratings presets from per-unit values |
 | `crates/core/src/physical.rs` | Physical parts (stage C, 0.5.1–0.6.0): `Network` (across/through nodes, rigid links merged by weighted union-find, capacitive groups as states, the rest by Newton with per-unknown convergence, diode modes settled each evaluation), `NetRt` (one block per network; feedthrough found by probing), the parts of every domain (`ports_of`, `signals_of`, `part`), `plan` and `build`. `compile.rs` `lift_physical` turns each network into a `PhysNet` flat and its parts into `PhysTap`s |
 | `py/console.py`, `src-tauri/src/console.rs`, `ui/src/console.tsx` | The Python console (0.6.2): its own Python process (not the analysis worker), JSON lines (code in; out, plot, model requests, done out); `model` is the Python API's Model with an engine the app answers through `datum_core::api::app_request` on the open model (changes under the lock as undoable edits, reads and runs on a copy); Stop kills the process |
+| `crates/core/src/pyblock.rs`, `py/pyblock.py` | The Python block (0.6.5): one Python process per block, started on its first evaluation (a check never starts Python) and shared by its clones; `{"load"}` then `{"t","u"}` lines; continuous (pure f) or sampled (f once per sample, cached between out() and update(), may keep state); errors become the block's `fault()`, which the run loop turns into the run's error. The host sets the interpreter: the app (`py::pyblock_paths`, the runtime unpacked before a run that needs it), the CLI (DATUM_PYTHON or python3/python, the script beside the program or in the repository) |
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `crates/core/src/measure.rs` | Value at a time (probe, cursors) and step-response marks (10–90 % rise, peak, overshoot, 2 % settling) |
@@ -151,6 +152,7 @@
 | 0.1.4 | Zero-crossings count only strict sign changes (with the last non-zero sign kept) | A signal resting at zero made endless tiny steps |
 | 0.1.4 | Release order for the bigger build: 0.1.4 discrete + motor extras, 0.1.5 scopes + probe, 0.1.6 wires, 0.2.0 masks + My blocks; buses and algebraic loops move to 0.3 | The user: "as you please" (PLAN-0.2 §7) |
 | 0.1.3 | **Publisher "Datum"** in `tauri.conf.json` (`bundle.publisher`); copyright stays "© 2026 Edgar Mendonca". Discrete control, wires and scopes move to 0.1.4, 0.1.5 and 0.1.6 | The user's family-wide change (hub FAMILY §9); a patch release takes the next number |
+| 0.6.5 | The Python block runs out of process (one Python per block, JSON lines), not embedded (no PyO3): the engine stays pure Rust, the host chooses the Python, and a crash cannot take the app down; about 0.5 ms per call, so it is documented as slower than built-in blocks | Same reasons as the console; the engine's other users (CLI, tests) keep working without Python |
 | 0.6.4 | Building is in the one session API (requests add/connect/link/delete/rename/kinds), so the console, `serve` and the Python API share it; an add is one Batch edit (one undo) with the new id taken from `m.next`; blocks without a place go in the first free slot of a six-wide grid; ports by 1-based number or label; lists become vectors, lists of lists matrices | One API for every caller; one undo per block; scripts can place nothing and still get a tidy diagram |
 | 0.6.3 | The setup script runs in a fresh namespace seeded with the variables' values; the variables it gives new numeric values become overrides for that run only (the model is unchanged, no undo entry per run); it runs before Run in the app only (not sweeps, analyses, the CLI or the Python API, whose check warns) | A run must not edit the model; dependent variables follow the overrides because they are evaluated in order |
 | 0.6.2 | The console runs in its own Python process; `model` is the Python API's Model answered by the app on the open model (same JSON requests as `serve`); open/new/save are refused there (File page); figures are drawn by the console (uPlot), not matplotlib | One protocol for scripts inside and outside the app; a stuck script cannot freeze the window; the installer stays small (PLAN-script §3) |
@@ -224,7 +226,8 @@
 | 0.6.2 | Python console: `py/console.py` (own process), `src-tauri/src/console.rs`, `ui/src/console.tsx`; `api::app_request` answers its `model` on the open model | ✅ |
 | 0.6.3 | Scripts kept with the model (`Model.scripts`, `Op::SetScripts`), the console panel's Scripts tab, the setup script (`run_setup` before `run`, values as overrides for that run); url/cookie updated for two advisories | ✅ |
 | 0.6.4 | Build from code: session requests add, connect, link, delete, rename, kinds (also in `serve` and the Python API: `ds.new()`, `Model.add/connect/link/delete/rename/kinds`); example `scripting`; Tell Me matches every word | ✅ |
-| 0.6.5–0.7.0 | Stage S continued: Python block, `.m` parameter import, milestone | 🔜 |
+| 0.6.5 | Python block (`pyblock.rs`, `py/pyblock.py`): f(t, u), continuous or sampled (state allowed); `Rt::fault` stops a run with a block's own error; code box in the Inspector | ✅ |
+| 0.6.6–0.7.0 | Stage S continued: `.m` parameter import, milestone | 🔜 |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -495,6 +498,24 @@
   - `test_the_examples_scripts` (the example's three scripts run for real through the console and the engine);
   - 2 new UI checks;
   - the real app ran the example's "Build from code" (blocks appeared, wired), then Run with the setup's zeta.
+
+### 2026-12-04: Session 9 continued (0.6.5, the Python block)
+- The user: "go ahead with 0.6.5 python block".
+- Built:
+  - `pyblock.rs` and `py/pyblock.py`;
+  - `Rt::fault`, checked in `Runner::major` and after `solve::drive` in `run`, so a block's own message wins over the solver's;
+  - the PyBlock definition (code, width, ts; `Pk::Code`);
+  - the label `f(t, u)` / `f(t, u) · ts s`;
+  - the app and CLI set the Python; `run` and `run_sweep` unpack the runtime first if needed;
+  - the Inspector code box (Tab indents; saves 0.8 s after typing and on blur).
+- Bugs found by the new UI check and fixed:
+  - Clicking the diagram does not blur an Inspector field (the canvas prevents the default), so a code box that saved only on change lost the edit.
+  - A delayed save after deselection read the gone block (`reading 'params'`). The save now captures its block and key when typed, and blur saves only while the block is still there.
+- Checks:
+  - Rust `python_block` (continuous 2·u + t exact to 1e-9; sampled counter 11 calls in 1 s; exception, wrong width and a missing f stop with messages; skipped without numpy, as on CI's Windows and macOS jobs);
+  - Python `test_python_block` (through the CLI);
+  - 3 new UI checks;
+  - the real app ran a Python limiter and a 10 Hz Python counter.
 ## 5. Known limits and next steps
 
 - The user ran 0.1.0 on Windows (installer, Python, printing, updater work). The 0.1.2 motor library has not yet been run on a Windows PC; CI builds and tests on Windows and macOS.

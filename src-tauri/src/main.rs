@@ -465,6 +465,7 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
         return Err(vec![Issue { id: 0, msg: "A simulation is already running.".into(), warn: false }]);
     }
     let base = base_dir(&a);
+    py::ensure_for(&app, &a.doc.m).map_err(|e| vec![Issue { id: 0, msg: e, warn: false }])?;
     // The setup script's values (run_setup) for this run only.
     let sim = compile::compile(&a.doc.m, base.as_deref(), &over.unwrap_or_default())?;
     a.run.gen += 1;
@@ -702,7 +703,7 @@ fn sweep_series(st: State<St>, chan: usize, buckets: usize) -> Vec<Series> {
 }
 
 #[tauri::command]
-async fn run_sweep(st: State<'_, St>, var: String, values: String) -> R<usize> {
+async fn run_sweep(app: AppHandle, st: State<'_, St>, var: String, values: String) -> R<usize> {
     let (m, base) = {
         let a = st.lock();
         if a.run.running {
@@ -711,6 +712,7 @@ async fn run_sweep(st: State<'_, St>, var: String, values: String) -> R<usize> {
         (a.doc.m.clone(), base_dir(&a))
     };
     let vals = sweep::values(&values)?;
+    py::ensure_for(&app, &m)?;
     let runs = sweep::sweep(&m, base.as_deref(), &var, &vals).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("\n"))?;
     let n = runs.len();
     let mut a = st.lock();
@@ -1011,6 +1013,8 @@ fn main() {
             app.manage(St(Mutex::new(App { doc: Doc::new(m), ..a })));
             app.manage(py::Engine(Mutex::new(py::Py::default())));
             app.manage(console::Console::default());
+            let (python, script) = py::pyblock_paths(app.handle());
+            datum_core::pyblock::set_python(python, script);
             Ok(())
         })
         .on_window_event(|w, e| {

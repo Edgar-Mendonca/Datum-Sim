@@ -22,6 +22,7 @@ export const TASKS: Task[] = [
   t("Type Python commands (variables, runs, control design)", "python console script code command line repl numpy control tf", "model", "Scripting", "Python Console"),
   t("Keep scripts with the model; compute gains before every run", "script setup scripts save python code before run gains lqr", "model", "Scripting", "Scripts"),
   t("Build a model from code (add blocks, connect them)", "build code python add connect generate script blocks wires", "model", "Scripting", "Python Console"),
+  t("Write a block in Python (a formula, a custom controller)", "python block function code custom controller logic", "model", "Blocks", "Add Block"),
   t("Add a motor or a drive", "motor drive inverter pmsm induction dc", "modules", "Motors and Drives", "Motors"),
   t("Add a robot arm", "robot arm urdf joints manipulator", "modules", "Robotics", "Arms"),
   t("Draw a circuit (R, L, C, switches, diodes)", "electrical circuit resistor capacitor inductor diode switch converter", "modules", "Physical Parts", "Electrical"),

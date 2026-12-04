@@ -159,15 +159,27 @@ const Presets = (p: { b: BlockView; def: Def }) => {
 /** One parameter: an expression box (or a choice), with its unit and hint. */
 const Param = (p: { b: BlockView; def: Def; k: number }) => {
   const pd = () => p.def.params[p.k];
+  let codeTimer: number | undefined;
   // Check the model quietly after each change, so a bad value shows here before Run.
-  const set = (value: string) => { if (value !== p.b.params[pd().key]) act({ SetParam: { id: p.b.id, key: pd().key, value } }).then(o => o && invoke<Issue[]>("check").then(setIssues).catch(() => {})); };
+  const set = (value: string) => saveTo()(value);
+  // Which block and parameter, fixed now: a delayed save may run after the block is deselected.
+  const saveTo = () => { const id = p.b.id, key = pd().key, old = p.b.params[key]; return (value: string) => { if (value !== old) act({ SetParam: { id, key, value } }).then(o => o && invoke<Issue[]>("check").then(setIssues).catch(() => {})); }; };
   return (
     <div class="iprow">
       <label title={pd().hint}>{pd().label}{pd().unit && <small class="unit">{pd().unit}</small>}</label>
+      <Show when={pd().kind !== "code"} fallback={
+        // Program text (the Python block's code, 0.6.5): a code box; Tab indents. It saves a
+        // moment after typing stops and when it loses focus (clicking the diagram does not take
+        // the focus, so a save on leaving alone would lose the edit).
+        <textarea class="pcode mono" rows={Math.min(14, Math.max(4, (p.b.params[pd().key] ?? pd().def).split("\n").length + 1))} spellcheck={false} value={p.b.params[pd().key] ?? pd().def}
+          onInput={e => { const v = e.currentTarget.value, save = saveTo(); clearTimeout(codeTimer); codeTimer = window.setTimeout(() => save(v), 800); }}
+          onBlur={e => { if (!p.b || !p.def?.params[p.k]) return; clearTimeout(codeTimer); set(e.currentTarget.value); }}
+          onKeyDown={e => { if (e.key === "Tab") { e.preventDefault(); const ta = e.currentTarget, a = ta.selectionStart; ta.setRangeText("    ", a, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input", { bubbles: true })); } }} />}>
       <Show when={pd().kind === "choice"} fallback={
         <input value={p.b.params[pd().key] ?? ""} placeholder={pd().def} spellcheck={false} onChange={e => set(e.currentTarget.value)}
           onKeyDown={e => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} classList={{ mono: pd().kind === "num" }} />}>
         <select value={p.b.params[pd().key]} onChange={e => set(e.currentTarget.value)}><For each={pd().choices}>{c => <option value={c}>{c}</option>}</For></select>
+      </Show>
       </Show>
       <Show when={pd().hint}><small class="hint">{pd().hint}</small></Show>
     </div>
