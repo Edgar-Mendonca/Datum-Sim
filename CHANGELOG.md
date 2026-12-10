@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.8 — 2026-12-10
+
+A fix to the new home page.
+
+- **The File page's sidebar icons** are the family's plain line icons again, as in Datum Plot and the other Datum apps. In 0.6.7, the coloured icons were drawn in solid white there, so filled shapes like Save, New, Open and Print became blobs.
+
+Next: importing parameter files (.m) (0.6.9).
+
 ## 0.6.7 — 2026-12-10
 
 A professional look, step 2: **the home page** (File › Home), built against the approved mock-up.

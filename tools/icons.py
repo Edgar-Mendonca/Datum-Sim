@@ -136,10 +136,26 @@ ICONS = {
     "roadmap": s("M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z", T, 1.6, TF) + s("M9 4v14M15 6v14", T, 1.4),
 }
 
+# The File page's sidebar (white on the accent): the family's plain line icons, as in Datum Plot.
+SIDEBAR = {
+    "home": '<path d="M3 11 12 3l9 8v10h-6v-6H9v6H3z" fill="none" stroke="currentColor" stroke-width="2"/>',
+    "new": '<path d="M6 2h8l5 5v15H6zM14 2v5h5" fill="none" stroke="currentColor" stroke-width="2"/>',
+    "open": '<path d="M3 5h6l2 2h9v3H7l-4 10zM7 10h15l-4 10H3" fill="none" stroke="currentColor" stroke-width="2"/>',
+    "save": '<path d="M4 3h13l3 3v15H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 3v6h8V3M7 14h10v7H7z" fill="currentColor"/>',
+    "export": '<path d="M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2"/>',
+    "print": '<path d="M6 9V3h12v6M6 18H3v-8h18v8h-3M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="2"/>',
+    "list": '<path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+    "opts": '<circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1" stroke="currentColor" stroke-width="2"/>',
+    "upd": '<path d="M12 3v12m-5-5 5 5 5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2.2"/>',
+}
+
+
 def sprite():
     out = []
     for k, v in ICONS.items():
         out.append(f'<symbol id="i-{k}" viewBox="0 0 24 24">{v}</symbol>')
+    for k, v in SIDEBAR.items():
+        out.append(f'<symbol id="i-bs-{k}" viewBox="0 0 24 24">{v}</symbol>')
     return "\n".join(out)
 
 if __name__ == "__main__":

@@ -234,10 +234,10 @@ export const Backstage = () => (
         <button classList={{ on: backstage() === k }} onClick={() => {
           if (k === "open") C.open(); else if (k === "save") C.save(); else if (k === "saveas") C.save(true);
           else setBackstage(k === "new" ? "home" : k);
-        }}><Icon n={i} size={22} />{l}</button>}</For>
+        }}><Icon n={`bs-${i}`} size={22} />{l}</button>}</For>
       <span class="grow" />
-      <button classList={{ on: backstage() === "options" }} onClick={() => setBackstage("options")}><Icon n="opts" size={22} />Options</button>
-      <button classList={{ on: backstage() === "about" }} onClick={() => setBackstage("about")}><Icon n="upd" size={22} />Updates</button>
+      <button classList={{ on: backstage() === "options" }} onClick={() => setBackstage("options")}><Icon n="bs-opts" size={22} />Options</button>
+      <button classList={{ on: backstage() === "about" }} onClick={() => setBackstage("about")}><Icon n="bs-upd" size={22} />Updates</button>
     </aside>
     <section class="bsmain">
       <Show when={backstage() === "home"}><Home /></Show>

@@ -231,7 +231,8 @@
 | 0.6.5 | Python block (`pyblock.rs`, `py/pyblock.py`): f(t, u), continuous or sampled (state allowed); `Rt::fault` stops a run with a block's own error; code box in the Inspector | ✅ |
 | 0.6.6 | A professional look, step 1 (`docs/PLAN-look.md`): coloured icons (`tools/icons.py`), the plain left rail, the browser (Model tree, Library, Results), the bar above the diagram with MODEL/RUN/SOLVER chips, one panel under the diagram with five tabs, the Inspector on selection, the model's facts in the title bar (`ui/src/frame.tsx`) | ✅ |
 | 0.6.7 | A professional look, step 2: the home page in Datum Plot's style. New tiles with drawn pictures and five starter models (`examples::STARTERS`: new-loop, new-drive, new-circuit, new-mech, new-robot; not listed as examples; `verify::starters_run` checks their known answers); Recent with a picture of each saved model's last run (window storage, `keepRecentThumb` in `cmds.ts` finish); Examples with a count, chips, search, sub-headings (`GROUPS` in `backstage.tsx`) and a picture of each example's real result (`ui/src/thumbs.json` from `cargo run --release -p datum-core --example thumbs`; `verify::every_example_has_a_thumbnail`) | ✅ |
-| 0.6.8–0.7.0 | Stage S continued: `.m` parameter import, milestone | ⬜ |
+| 0.6.8 | Fix: the File sidebar uses the family's line icons (`SIDEBAR` in `tools/icons.py`, symbols `i-bs-*`, copied from Datum Plot); the coloured set forced to white made filled shapes into blobs | ✅ |
+| 0.6.9–0.7.0 | Stage S continued: `.m` parameter import, milestone | ⬜ |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -549,6 +550,12 @@
   - the sidebar icons white on the orange, and the dark theme's sidebar orange (it was a leftover blue).
 - Not built: the engine-status line on the version card (it would start Python just to show it).
 - Checks: Rust `starters_run` and `every_example_has_a_thumbnail`; the UI suite; the real app opened the control loop, circuit and mechanism starters from the New tiles and ran them.
+
+### 2026-12-10: Session 9 continued (0.6.8, the File sidebar's icons)
+- The user, with screenshots of Sim's and Plot's File sidebars: "these icons are messed up and not as per datum family apps; refer the second from datum plot".
+- Cause: 0.6.7 forced the coloured icons to white with a CSS filter, so filled shapes (save, new, open, print) became solid blobs.
+- Fix: the sidebar uses the family's plain line icons copied from Datum Plot (`SIDEBAR` in `tools/icons.py` → `i-bs-*`), in the sidebar's text colour; no filter. A UI check asserts every sidebar icon is an `i-bs-` symbol without palette colours and no filter is applied.
+- The `.m` import moved to 0.6.9.
 
 ## 5. Known limits and next steps
 

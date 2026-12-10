@@ -96,6 +96,12 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   // 1. File page: example tiles, orange sidebar.
   const tiles = await p.$$eval(".home .tile b", els => els.map(e => e.textContent));
   check("File page shows every worked example", fix.examples_list.every(e => tiles.includes(e.name)), JSON.stringify(tiles));
+  // 0.6.8 bug (the user): the sidebar's icons were the coloured set forced to white, so filled
+  // shapes became blobs. They are the family's line icons, in the sidebar's text colour.
+  check("File sidebar uses the family's line icons", await p.$$eval(".bs aside button svg use", us => us.length >= 10 && us.every(u => {
+    const id = u.getAttribute("href").slice(1), sym = document.getElementById(id);
+    return id.startsWith("i-bs-") && sym && !/#[0-9A-F]{6}/i.test(sym.innerHTML);
+  })) && (await p.$eval(".bs aside button svg", s => getComputedStyle(s).filter)) === "none");
   check("File sidebar is the orange accent", (await p.$eval(".bs aside", el => getComputedStyle(el).backgroundColor)) === "rgb(194, 65, 12)");
   await p.click(".tile");
   await p.waitForTimeout(600);

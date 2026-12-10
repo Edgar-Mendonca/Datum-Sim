@@ -1081,7 +1081,7 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 
 /* 0.6.7: the home page (File › Home), built against the approved mock-up. */
 :root[data-theme="dark"] .bs aside { background: #5C220A; }
-.bs aside button svg { color: #fff; filter: brightness(0) invert(1); }
+.bs aside button svg { color: currentColor; }
 .bs aside .grow { flex: 1; }
 .home h2 { display: flex; gap: 10px; align-items: baseline; margin: 20px 0 9px; }
 .home h2 small { font: 11px var(--mono); letter-spacing: 0; text-transform: none; color: var(--muted); }

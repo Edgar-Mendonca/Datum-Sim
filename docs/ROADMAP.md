@@ -85,6 +85,7 @@ The user, 2026-12-10: make the window as professional as Datum Mesh, Pipe and Fl
 | --- | --- |
 | 0.6.6 ✅ | **Coloured icons**, a plain left rail, the **browser** (Model, Library, Results), the bar above the diagram with the model's state, **one panel** under the diagram with tabs, the **Inspector on selection**, the model's facts in the title bar |
 | 0.6.7 ✅ | **The home page**: New tiles with drawn pictures and five new starter models (control loop, motor drive, circuit, mechanism, robot arm), recent models with pictures of their results, examples by topic with their results, the version card |
+| 0.6.8 ✅ | The File sidebar's icons are the family's line icons, as in Datum Plot (the user's report on 0.6.7) |
 
 ### Stage S: scripting, the Datum way (0.6.2 → 0.7.0)
 Python for those who want it, inside the window, on the Python already bundled. Plan: `docs/PLAN-script.md`.
@@ -95,7 +96,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.3 ✅ | **Script editor** and **setup scripts** saved with the model, run before every simulation |
 | 0.6.4 ✅ | **Build models from code**: add blocks and wires from Python; scripting examples |
 | 0.6.5 ✅ | **Python block**: a block whose behaviour is a Python function |
-| 0.6.8 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
+| 0.6.9 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
 | **0.7.0** | **Milestone**: verification record, docs |
 
 ### Stage U: easy to find your way (0.7.1 → 0.8.0)

@@ -32,4 +32,4 @@ Mock-ups (window, home, icon sheet) were made from real data and shown; answers:
 - As built: the starters are `examples::STARTERS` (not listed as examples, with known answers in `verify::starters_run`); the example pictures are made once by `cargo run --release -p datum-core --example thumbs` into `ui/src/thumbs.json` (a test checks every example has one); Recent pictures are kept in the window's storage after each run of a saved model.
 
 ## Later
-Diagram symbols for physical parts and block glyphs (stage C's look), then the `.m` import (0.6.8) and the scripting milestone (0.7.0).
+Diagram symbols for physical parts and block glyphs (stage C's look), then the `.m` import (0.6.9) and the scripting milestone (0.7.0).
