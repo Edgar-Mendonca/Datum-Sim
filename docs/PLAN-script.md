@@ -47,6 +47,7 @@ Today they can only do that from outside, with the Python API or the command lin
   - the console protocol (ids, errors, Stop);
   - `model` changes appear as undoable edits;
   - a setup script runs before each run and its error stops the run with a message.
+  - **0.6.11:** it runs inside the engine's compile step, so Run, sweeps (once per case), the check, analyses, the command line and the Python API all use the same inputs (`setup.rs`, `py/setup_runner.py`); order: model, setup script, the run's own overrides.
 - The Python block: its outputs match a Function block computing the same thing.
 - The `.m` reader: a test file with every supported form, and the unsupported lines reported.
 - UI checks: the console opens, a command's answer appears, and Stop works. A real-app check on the bundled runtime.

@@ -236,14 +236,21 @@ fn new_model(st: State<St>, example: Option<String>) -> R<Out> {
     Ok(out(&a))
 }
 
-/// Check the model without running it: errors and warnings, each pointing at its block.
+/// Check the model without running it: errors and warnings, each pointing at its block. The setup
+/// script runs as it would before a run (0.6.11).
 #[tauri::command]
-fn check(st: State<St>) -> Vec<Issue> {
-    let a = st.lock();
-    match compile::compile(&a.doc.m, base_dir(&a).as_deref(), &BTreeMap::new()) {
+async fn check(app: AppHandle, st: State<'_, St>) -> R<Vec<Issue>> {
+    let (m, base) = {
+        let a = st.lock();
+        (a.doc.m.clone(), base_dir(&a))
+    };
+    if let Err(e) = py::ensure_for(&app, &m) {
+        return Ok(vec![Issue { id: 0, msg: e, warn: false }]);
+    }
+    Ok(match compile::compile(&m, base.as_deref(), &BTreeMap::new()) {
         Ok(s) => s.warnings,
         Err(e) => e,
-    }
+    })
 }
 
 // ---------------------------------------------------------------- My blocks
@@ -471,19 +478,21 @@ struct Started {
     warnings: Vec<Issue>,
     start: f64,
     stop: f64,
+    /// What the setup script did for this run (0.6.11).
+    setup: Option<datum_core::setup::Outcome>,
 }
 
 /// Compile and start a run on a worker thread. Samples stream to the window as `sim-live`
 /// events (about 20 per second); `sim-done` ends it.
 #[tauri::command]
 fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Result<Started, Vec<Issue>> {
+    // The setup script runs inside compile (0.6.11), as for sweeps, analyses and the command line.
     let mut a = st.lock();
     if a.run.running {
         return Err(vec![Issue { id: 0, msg: "A simulation is already running.".into(), warn: false }]);
     }
     let base = base_dir(&a);
     py::ensure_for(&app, &a.doc.m).map_err(|e| vec![Issue { id: 0, msg: e, warn: false }])?;
-    // The setup script's values (run_setup) for this run only.
     let sim = compile::compile(&a.doc.m, base.as_deref(), &over.unwrap_or_default())?;
     a.run.gen += 1;
     let gen = a.run.gen;
@@ -492,7 +501,7 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
     a.run.running = true;
     a.run.results = None;
     a.run.live.clear();
-    let started = Started { gen, chans: sim.chans.clone(), warnings: sim.warnings.clone(), start: sim.settings.start, stop: sim.settings.stop };
+    let started = Started { gen, chans: sim.chans.clone(), warnings: sim.warnings.clone(), start: sim.settings.start, stop: sim.settings.stop, setup: sim.inputs.setup.clone() };
     let (t0, t1) = (sim.settings.start, sim.settings.stop);
     let files = sim.files.clone();
     std::thread::spawn(move || {
@@ -613,6 +622,8 @@ struct ResultsInfo {
     t1: f64,
     last: Vec<f64>,
     sweep: Option<(String, Vec<f64>)>,
+    /// What the run used (0.6.11).
+    inputs: compile::Inputs,
 }
 
 #[tauri::command]
@@ -627,6 +638,7 @@ fn results(st: State<St>) -> Option<ResultsInfo> {
         t1: r.t.last().cloned().unwrap_or(0.0),
         last: r.y.iter().map(|y| y.last().cloned().unwrap_or(f64::NAN)).collect(),
         sweep: a.run.sweep.as_ref().map(|s| (s.0.clone(), s.1.clone())),
+        inputs: r.inputs.clone(),
     })
 }
 
@@ -836,24 +848,6 @@ fn console_call(app: &AppHandle, req: Value) -> R<(Value, Vec<Value>, bool)> {
     Ok((done, plots, changed))
 }
 
-/// Run the model's setup script (0.6.3) before a run: the model variables it assigns, as
-/// overrides for that run (null when the model has none). Its error stops the run.
-#[tauri::command]
-async fn run_setup(app: AppHandle) -> R<Value> {
-    let (code, name, seeds) = {
-        let st = app.state::<St>();
-        let a = st.lock();
-        let Some(s) = a.doc.m.scripts.iter().find(|s| s.setup) else { return Ok(Value::Null) };
-        let seeds = compile::var_values(&a.doc.m).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; "))?;
-        (s.code.clone(), s.name.clone(), seeds)
-    };
-    let (done, plots, changed) = console_call(&app, json!({ "setup": code, "vars": seeds }))?;
-    if let Some(e) = done["error"].as_str() {
-        return Err(format!("The setup script '{name}' stopped the run:\n{e}"));
-    }
-    Ok(json!({ "name": name, "overrides": done["overrides"], "plots": plots, "changed": changed }))
-}
-
 /// Stop the console's process (a running command ends; the next one starts afresh).
 #[tauri::command]
 fn console_stop(app: AppHandle) {
@@ -1032,6 +1026,8 @@ fn main() {
             app.manage(console::Console::default());
             let (python, script) = py::pyblock_paths(app.handle());
             datum_core::pyblock::set_python(python, script);
+            let (python, script) = py::setup_paths(app.handle());
+            datum_core::setup::set_python(python, script);
             Ok(())
         })
         .on_window_event(|w, e| {
@@ -1057,7 +1053,7 @@ fn main() {
             run_pace,
             control::trim,
             state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params, save, save_file,
-            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop, run_setup,
+            run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update
         ])
         .run(tauri::generate_context!())

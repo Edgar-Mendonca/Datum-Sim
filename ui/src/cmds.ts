@@ -71,29 +71,14 @@ export const C = {
   // ---------- running ----------
   run: async () => {
     if (running()) return;
-    // The setup script (0.6.3) runs first; the variables it sets are used for this run only.
-    let over: Record<string, number> | undefined;
-    if (out()?.scripts?.some(s => s.setup)) {
-      setLastStatus("Running the setup script…");
-      try {
-        const r = await invoke<{ name: string; overrides: Record<string, number>; changed: boolean } | null>("run_setup");
-        if (r) {
-          over = r.overrides;
-          const set = Object.entries(over).map(([k, v]) => `${k} = ${num(v)}`).join(", ");
-          consoleNote(`Setup script '${r.name}' before the run: ${set || "no model variable changed"}.`);
-          if (r.changed) { setOut(await invoke<Out>("state")); refreshView(); }
-        }
-      } catch (e) {
-        const msg = String(e);
-        setIssues([{ id: 0, msg, warn: false }]);
-        setLastStatus("The setup script stopped the run");
-        consoleNote(msg);
-        toast(msg.split("\n")[0] + " See the console or Issues.");
-        return;
-      }
-    }
+    // The setup script runs inside the engine (0.6.11), as for sweeps, analyses, the command line
+    // and Python: the run's start says what it set.
     try {
-      const st = await invoke<Started>("run", { over });
+      const st = await invoke<Started>("run", {});
+      if (st.setup) {
+        const set = Object.entries(st.setup.set).map(([k, v]) => `${k} = ${num(v)}`).join(", ");
+        consoleNote(`${st.setup.output}Setup script '${st.setup.name}' for this run: ${set || "no model variable changed"}.`);
+      }
       batch(() => {
         live.gen = st.gen; live.t = []; live.y = st.chans.map(() => []);
         setChans(st.chans); setResults(null); setRunning(true); setPaused(false); setProgress(0); setIssues(st.warnings);
@@ -107,7 +92,7 @@ export const C = {
       if (early) { earlyDone.delete(st.gen); finish(early); }
     } catch (e) {
       const list = e as Issue[] | string;
-      if (Array.isArray(list)) { setIssues(list); const first = list.find(i => !i.warn) ?? list[0]; toast(first?.msg ?? "The model has errors."); setLastStatus(`${list.filter(i => !i.warn).length} error(s): see Issues`); if (first?.id) C.reveal(first.id); }
+      if (Array.isArray(list)) { setIssues(list); list.filter(i => i.msg.startsWith("The setup script")).forEach(i => consoleNote(i.msg)); const first = list.find(i => !i.warn) ?? list[0]; toast(first?.msg ?? "The model has errors."); setLastStatus(`${list.filter(i => !i.warn).length} error(s): see Issues`); if (first?.id) C.reveal(first.id); }
       else toast(String(e));
     }
   },

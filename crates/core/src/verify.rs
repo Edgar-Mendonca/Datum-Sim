@@ -1387,8 +1387,17 @@ mod tests {
     /// Every example compiles and runs, and its loops settle where they should.
     #[test]
     fn examples_run() {
+        // The scripting example has a setup script (0.6.11: it runs wherever the model runs).
+        let py = crate::setup::test_python();
+        if let Some(p) = &py {
+            crate::setup::set_python(p.clone(), crate::setup::test_runner());
+        }
         for ex in examples::list() {
             let m = examples::get(ex.id).unwrap();
+            if py.is_none() && m.scripts.iter().any(|s| s.setup) {
+                eprintln!("examples_run: {} skipped, no Python for its setup script", ex.id);
+                continue;
+            }
             let r = simulate(&m, None, &none()).unwrap_or_else(|e| panic!("{}: {e:?}", ex.id));
             assert!(r.y.iter().all(|y| y.iter().all(|v| v.is_finite())), "{}", ex.id);
             let last = |k: usize| r.y[k][r.t.len() - 1];

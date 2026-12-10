@@ -89,8 +89,30 @@ pub struct Chan {
     slot: usize,
 }
 
+/// The inputs a run used (0.6.11): every model variable's value and where it came from, what the
+/// setup script did, the run settings and the engine's version. Kept with the results, so a run
+/// can be explained and repeated.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct Inputs {
+    pub version: String,
+    pub vars: Vec<InputVar>,
+    pub setup: Option<crate::setup::Outcome>,
+    pub settings: crate::model::SimSettings,
+}
+
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct InputVar {
+    pub name: String,
+    pub value: String,
+    /// "model" (its own value or expression), "setup" (set by the setup script) or "run" (this
+    /// run's own override: a sweep value, a live-tuning slider, `--set`).
+    pub from: &'static str,
+}
+
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Results {
+    /// What this run used (0.6.11).
+    pub inputs: Inputs,
     pub t: Vec<f64>,
     pub chans: Vec<Chan>,
     /// One series per channel, sampled at `t`.
@@ -133,7 +155,9 @@ impl Control {
 /// live change must rebuild.
 pub fn changed_blocks(m: &Model, base: Option<&Path>, a: &BTreeMap<String, f64>, b: &BTreeMap<String, f64>) -> Result<Vec<u32>, String> {
     let e = |e: Vec<Issue>| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; ");
-    let (va, vb) = (eval_vars(m, a).map_err(e)?, eval_vars(m, b).map_err(e)?);
+    // The setup script's values too: a slider it depends on changes what it sets (0.6.11).
+    let (a, b) = (prepare(m, a).map_err(e)?.0, prepare(m, b).map_err(e)?.0);
+    let (va, vb) = (eval_vars(m, &a).map_err(e)?, eval_vars(m, &b).map_err(e)?);
     let (flat, _, scopes) = flatten(m, &mut vec![]);
     let (sa, sb) = (scope_vars(&va, &scopes, &mut vec![]), scope_vars(&vb, &scopes, &mut vec![]));
     Ok(flat
@@ -161,6 +185,8 @@ pub struct Sim {
     pub chans: Vec<Chan>,
     pub settings: crate::model::SimSettings,
     pub warnings: Vec<Issue>,
+    /// What this compile used (0.6.11).
+    pub inputs: Inputs,
     /// Sinks writing CSV files at the end: (block, file, channel range).
     pub files: Vec<(u32, String, Vec<usize>)>,
     tseg: f64,
@@ -369,9 +395,34 @@ fn params<'a>(f: &Flat, vars: &'a BTreeMap<String, Mat>, base: Option<&'a Path>)
     Ok(pv)
 }
 
-/// Compile with optional variable overrides (used by sweeps).
+/// The overrides a compile uses (0.6.11): what the model's setup script sets, then this run's own
+/// overrides, which win. The setup script sees the model's values with this run's overrides.
+pub fn prepare(m: &Model, over: &BTreeMap<String, f64>) -> Result<(BTreeMap<String, f64>, Option<crate::setup::Outcome>), Vec<Issue>> {
+    let Some(s) = m.scripts.iter().find(|s| s.setup) else { return Ok((over.clone(), None)) };
+    let seeds: BTreeMap<String, f64> = eval_vars(m, over)?.into_iter().filter_map(|(k, v)| v.s().ok().map(|x| (k, x))).collect();
+    let (set, output) = crate::setup::run(&s.code, &seeds).map_err(|e| vec![err(0, format!("The setup script '{}' stopped the run:\n{e}", s.name))])?;
+    let set: BTreeMap<String, f64> = set.into_iter().filter(|(k, _)| !over.contains_key(k)).collect();
+    let mut all = set.clone();
+    all.extend(over.iter().map(|(k, v)| (k.clone(), *v)));
+    Ok((all, Some(crate::setup::Outcome { name: s.name.clone(), set, output })))
+}
+
+/// Compile with optional variable overrides (sweeps, live tuning, `--set`). The model's setup
+/// script runs first (`prepare`).
 pub fn compile(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>) -> Result<Sim, Vec<Issue>> {
-    let vars = eval_vars(m, over)?;
+    let case = over;
+    let (over, setup) = prepare(m, case)?;
+    let vars = eval_vars(m, &over)?;
+    let inputs = Inputs {
+        version: env!("CARGO_PKG_VERSION").into(),
+        vars: m.vars.iter().filter_map(|v| {
+            let name = v.name.trim();
+            let from = if case.contains_key(name) { "run" } else if setup.as_ref().is_some_and(|s| s.set.contains_key(name)) { "setup" } else { "model" };
+            vars.get(name).map(|x| InputVar { name: name.to_string(), value: crate::mfile::literal(x), from })
+        }).collect(),
+        setup,
+        settings: m.sim.clone(),
+    };
     let mut issues = vec![];
     let (mut flat, subs, scopes) = flatten(m, &mut issues);
     let nets = lift_physical(m, &mut flat);
@@ -633,6 +684,7 @@ pub fn compile(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>) -> 
     let tears: Vec<usize> = (0..n).filter(|i| tear[*i]).collect();
     let nguess: usize = tears.iter().map(|i| ow[*i].iter().sum::<usize>()).sum();
     Ok(Sim {
+        inputs,
         tears,
         guess: vec![0.0; nguess],
         alg_fail: None,
@@ -1135,7 +1187,8 @@ pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn 
     let mut x = sim.x0.clone();
     let chans = sim.chans.clone();
     let k = chans.len();
-    let mut r = Runner { sim, res: Results { chans, y: vec![vec![]; k], ..Default::default() }, ctl, on_major, anchor: None };
+    let inputs = sim.inputs.clone();
+    let mut r = Runner { sim, res: Results { chans, y: vec![vec![]; k], inputs, ..Default::default() }, ctl, on_major, anchor: None };
     let st = solve::drive(&mut r, &mut x, &opts);
     // A block's own error (a Python block's exception) says what went wrong better than the
     // solver's complaint about the values it left behind.

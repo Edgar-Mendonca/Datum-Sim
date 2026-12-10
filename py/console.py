@@ -212,53 +212,25 @@ def _run(code, ns):
     return None
 
 
-def _setup(code, seeds, base):
-    """The setup script (0.6.3): run in a fresh namespace holding the console's tools and the
-    model variables' current values; every model variable it gives a new numeric value is used
-    for the coming run. The model itself is not changed, and the console's own variables are not
-    touched."""
-    ns = dict(base)
-    ns.update(seeds)
-    exec(compile(code, "<setup script>", "exec"), ns)
-    over = {}
-    for k, v0 in seeds.items():
-        v = ns.get(k, v0)
-        if isinstance(v, bool):
-            continue
-        try:
-            f = float(v)
-        except (TypeError, ValueError):
-            raise TypeError(f"The setup script made {k} a {type(v).__name__}; a model variable it sets must be a number") from None
-        if f != v0:
-            if not math.isfinite(f):
-                raise ValueError(f"The setup script made {k} = {f}")
-            over[k] = f
-    return over
-
-
 def main():
     sys.stdout, sys.stderr = _Out(), _Out(err=True)
     ns = _namespace()
-    base = dict(ns)  # the tools, for setup scripts' fresh namespaces
     _send({"ready": True})
     for line in sys.stdin:
         if not line.strip():
             continue
         q = json.loads(line)
-        if "code" not in q and "setup" not in q:
+        if "code" not in q:
             continue  # a stray model answer
         _cur["id"] = q.get("id")
         done = {"id": q.get("id"), "done": True, "result": None, "error": None}
         try:
-            if "setup" in q:
-                done["overrides"] = _setup(q["setup"], q.get("vars", {}), base)
-            else:
-                done["result"] = _run(q["code"], ns)
+            done["result"] = _run(q["code"], ns)
         except SystemExit:
             raise
         except BaseException as e:  # report every failure instead of dying
             tb = [] if isinstance(e, SyntaxError) else traceback.extract_tb(e.__traceback__)
-            tb = [f for f in tb if f.filename in ("<console>", "<setup script>")] or tb[-1:]
+            tb = [f for f in tb if f.filename == "<console>"] or tb[-1:]
             done["error"] = "".join(traceback.format_list(tb)) + "".join(traceback.format_exception_only(type(e), e))
         _send(done)
 

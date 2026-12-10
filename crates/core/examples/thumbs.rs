@@ -16,6 +16,9 @@ fn round(v: f64) -> f64 {
 }
 
 fn main() {
+    // Examples with a setup script run it, as in the app (0.6.11): DATUM_PYTHON or python3.
+    let py = std::env::var_os("DATUM_PYTHON").map(std::path::PathBuf::from).unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into());
+    datum_core::setup::set_python(py, std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../py/setup_runner.py"));
     let mut out = BTreeMap::new();
     for ex in examples::list() {
         if ex.id == "blank" {

@@ -6,7 +6,7 @@ use datum_core::api::{self, Session};
 use datum_core::compile;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const HELP: &str = "Datum Sim from the command line
@@ -33,6 +33,11 @@ OPTIONS
   --points N                reduce the results to about N time points (peaks kept)
   --out FILE                .csv (time first) or .json; for sweep, a folder
   --save FILE               save the model with the changes made by --set and --param
+
+PYTHON
+  A model's setup script runs before every run, sweep and check, as in the app. It uses
+  DATUM_PYTHON, or the Python that comes with Datum Sim (unpacked the first time the app
+  runs Python); without either, such a model stops and says so.
 
 EXAMPLES
   datum-sim-cli run motor.dsim --set Kp=120 --stop 5 --out speed.csv
@@ -166,6 +171,10 @@ fn csv_field(s: &str) -> String {
 fn summary(r: &compile::Results, a: &Args) -> Result<(), String> {
     let cols = api::pick(r, &a.signals)?;
     println!("{} time points, {} steps, {} events, {:.0} ms", r.t.len(), r.stats.steps, r.stats.events, r.stats.ms);
+    if let Some(s) = &r.inputs.setup {
+        let set: Vec<String> = s.set.iter().map(|(k, v)| format!("{k} = {v}")).collect();
+        println!("setup script '{}': {}", s.name, if set.is_empty() { "no model variable changed".to_string() } else { set.join(", ") });
+    }
     for c in cols {
         let y = &r.y[c];
         let (lo, hi) = y.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| (a.min(*v), b.max(*v)));
@@ -269,13 +278,34 @@ fn real_main() -> Result<(), (u8, String)> {
     }
 }
 
-/// The Python block (0.6.5) runs in DATUM_PYTHON, or the python on the PATH, with py/pyblock.py
-/// from beside this program (the installed app) or from the repository.
+/// Where the installed app keeps its Python (Windows): the runtime it unpacks into the user's data
+/// folder the first time it needs Python (`runtime/N/python.exe`, N from py/runtime.txt).
+fn installed_python() -> Option<PathBuf> {
+    let n = include_str!("../../../py/runtime.txt").trim();
+    let local = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(local).join("com.edgarmendonca.datumsim").join("runtime").join(n).join("python.exe"))
+}
+
+/// A script from beside this program (the installed app) or from the repository.
+fn script(name: &str) -> PathBuf {
+    let here = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("py").join(name))).filter(|p| p.exists());
+    here.unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../py").join(name))
+}
+
+/// Python for the engine (0.6.11): DATUM_PYTHON, else the Python that comes with the installed app.
+/// Setup scripts use only these, so a model's inputs here are the app's; without one, a model with
+/// a setup script stops and says why. The Python block also falls back to the python on the PATH.
 fn set_python() {
-    let python = std::env::var_os("DATUM_PYTHON").map(std::path::PathBuf::from).unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into());
-    let here = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("py").join("pyblock.py"))).filter(|p| p.exists());
-    let script = here.unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../py/pyblock.py"));
-    datum_core::pyblock::set_python(python, script);
+    let own = std::env::var_os("DATUM_PYTHON").map(PathBuf::from).or_else(|| installed_python().filter(|p| p.exists()));
+    match &own {
+        Some(py) => datum_core::setup::set_python(py.clone(), script("setup_runner.py")),
+        None => datum_core::setup::set_missing(format!(
+            "The command line runs setup scripts with the Python that comes with Datum Sim, and found none{}. Open Datum Sim and run this model once (the app unpacks its Python then), or set DATUM_PYTHON to a Python with numpy.",
+            installed_python().map(|p| format!(" at {}", p.display())).unwrap_or_default()
+        )),
+    }
+    let python = own.unwrap_or_else(|| (if cfg!(windows) { "python" } else { "python3" }).into());
+    datum_core::pyblock::set_python(python, script("pyblock.py"));
 }
 
 fn main() -> ExitCode {

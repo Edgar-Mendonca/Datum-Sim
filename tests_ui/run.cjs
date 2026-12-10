@@ -29,6 +29,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
       core: {
         invoke: async (c, a) => {
           window.__calls.push([c, a]);
+          if (c === "results" && window.__inSetup) return { ...f.results, inputs: { ...f.results.inputs, setup: { name: "Setup", set: { L: 0.25 }, output: "" }, vars: f.results.inputs.vars.map(v => v.name === "L" ? { ...v, value: "0.25", from: "setup" } : v) } };
           if (c === "diagram") {
             if (window.__motor) return f.motor;
             if (window.__physv2) return window.__physv2;
@@ -67,12 +68,16 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
             window.__emit("sim-done", { gen, ok: true, error: null, issues: [], stats: f.results.stats, truncated: false, files: [] });
             // With Log all signals the run also logs block outputs for the probe.
             if (window.__probeRun) { const pid = f.diagram.blocks.find(b => b.kind === "PID").id; return { ...f.started, gen, chans: [...f.started.chans, { sink: pid, port: 0, elem: 0, name: "PID", probe: true }] }; }
+            // A setup script (0.6.11) runs inside the engine: its outcome comes with the start, its error instead of it.
+            if (window.__scr?.some(s => s.setup)) {
+              if (window.__setupFail) throw [{ id: 0, msg: "The setup script 'Setup' stopped the run:\nValueError: bad gain", warn: false }];
+              return { ...f.started, gen, setup: { name: "Setup", set: { Kp: 2 }, output: "gains chosen\n" } };
+            }
             return { ...f.started, gen };
           }
           // Scripts (0.6.3): the model's scripts live in the mock's state.
           if (c === "apply" && a.op?.SetScripts) { window.__scr = a.op.SetScripts.scripts; return { ...f.state, scripts: window.__scr, created: [] }; }
           if (c === "state" && window.__scr) return { ...f.state, scripts: window.__scr };
-          if (c === "run_setup") { if (window.__setupFail) throw "The setup script 'Setup' stopped the run:\nValueError: bad gain"; return { name: "Setup", overrides: { Kp: 2 }, plots: [], changed: false }; }
           if (c === "apply") return { ...f.state, created: [999] };
           if (c === "value_at") return a.chans.map((_, k) => 0.5 + k);
           if (c === "step_marks") return { y0: 0, yf: 1, t10: 0.2, t90: 0.8, rise: 0.6, peak: 1.1, tpeak: 1.2, overshoot: 10, settle: 2.5 };
@@ -537,20 +542,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(150);
   const scr2 = await p.evaluate(() => window.__scr);
   check("a setup script is made, and only one", scr2.length === 2 && scr2.filter(s => s.setup).length === 1 && await p.isChecked(".ssetup") && !(await p.$('.snew:has-text("Setup script")')));
-  // Run: the setup script first, its values into the run.
+  // Run: the engine runs the setup script (0.6.11); no separate step from the window.
   await p.click('.tabs > button:text-is("Simulate")');
   await p.evaluate(() => { window.__calls = []; });
   await p.click('.ribbon button:has-text("Run")');
   await p.waitForTimeout(300);
   const scalls = await p.evaluate(() => window.__calls.map(c => c[0]));
   const runCall = (await p.evaluate(() => window.__calls)).find(c => c[0] === "run");
-  check("Run runs the setup script first and uses its values", scalls.indexOf("run_setup") >= 0 && scalls.indexOf("run_setup") < scalls.indexOf("run") && runCall?.[1].over?.Kp === 2);
+  check("Run leaves the setup script to the engine", !scalls.includes("run_setup") && scalls.includes("run") && !runCall?.[1].over);
   await p.click('.console .ctab:has-text("Console")');
-  check("the console notes what the setup script set", (await p.textContent(".clog")).includes("Kp = 2"));
+  check("the console notes what the setup script set and printed", (await p.textContent(".clog")).includes("Kp = 2") && (await p.textContent(".clog")).includes("gains chosen"));
   await p.evaluate(() => { window.__setupFail = true; window.__calls = []; });
   await p.click('.ribbon button:has-text("Run")');
   await p.waitForTimeout(300);
-  check("a setup script's error stops the run and says why", !(await p.evaluate(() => window.__calls.some(c => c[0] === "run"))) && (await p.textContent(".clog")).includes("bad gain"));
+  check("a setup script's error stops the run and says why", (await p.textContent(".clog")).includes("bad gain") && (await p.evaluate(() => document.body.textContent.includes("stopped the run"))));
   await p.evaluate(() => { window.__setupFail = false; window.__scr = null; });
   // 0.6.5: the Python block is in the library (Math), ready; its code is edited in a code box
   // in the Inspector, where Tab indents and leaving the box saves the code as one edit.
@@ -868,6 +873,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const ipDone = await ipCalls();
   check("Import applies the same file", ipDone === JSON.stringify([{ path: null, preview: true }, { path: "C:\\models\\motor_params.m", preview: false }]) && (await p.$$(".dlg .imprep")).length === 0, ipDone);
+
+  // 13e. The Results page lists the inputs of the run (0.6.11): every model variable, its value and where it came from.
+  await p.evaluate(() => { window.__inSetup = true; });
+  await p.keyboard.press("F5");
+  await p.waitForTimeout(700);
+  await p.click('.side button[title="Results"]');
+  await p.waitForTimeout(200);
+  const inRows = await p.$$eval(".tbl.inputs tbody tr", rs => rs.map(r => r.textContent));
+  check("the Results page lists the inputs of the run", inRows.length === fix.state.vars.length && inRows.filter(t => t.endsWith("model")).length === inRows.length - 1 && inRows.some(t => t === "L0.25setup script") && (await p.textContent(".page")).includes("Inputs of this run"), JSON.stringify(inRows));
+  // 0.6.11 bug: the row class "setup" picked up the setup panel's style and broke the table.
+  const inDisp = await p.$$eval(".tbl.inputs tbody tr", rs => rs.map(r => getComputedStyle(r).display));
+  check("every inputs row lays out as a table row, setup-script rows too", inDisp.every(d => d === "table-row"), JSON.stringify(inDisp));
+  await p.evaluate(() => { window.__inSetup = false; });
+  await p.click('.side button[title="Diagram"]');
 
   // 14. Every view and File page opens without errors.
   for (const v of ["Variables", "Scopes", "Results", "Issues", "Diagram"]) { await p.click(`.side button[title="${v}"]`); await p.waitForTimeout(150); }

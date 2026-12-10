@@ -83,7 +83,7 @@ pub fn results_json(r: &Results, names: &[String], points: usize) -> Result<Valu
         (r.t.clone(), cols.iter().map(|c| r.y[*c].clone()).collect())
     };
     let signals: Vec<Value> = cols.iter().zip(ys).map(|(c, y)| json!({ "name": r.chans[*c].name, "y": y })).collect();
-    Ok(json!({ "t": t, "signals": signals, "stats": r.stats, "truncated": r.truncated }))
+    Ok(json!({ "t": t, "signals": signals, "stats": r.stats, "truncated": r.truncated, "inputs": r.inputs }))
 }
 
 /// Channel indices for signal names (each name must match one logged signal).
@@ -412,13 +412,10 @@ impl Session {
                 Ok(json!(true))
             }
             "check" => {
-                let mut issues = match compile::compile(&self.doc.m, self.base().as_deref(), &BTreeMap::new()) {
+                let issues = match compile::compile(&self.doc.m, self.base().as_deref(), &BTreeMap::new()) {
                     Ok(sim) => sim.warnings,
                     Err(e) => e,
                 };
-                if let Some(s) = self.doc.m.scripts.iter().find(|s| s.setup) {
-                    issues.push(compile::Issue { id: 0, msg: format!("The setup script '{}' runs before each run in the app only; here the variables keep their values in the model.", s.name), warn: true });
-                }
                 let ok = issues.iter().all(|i| i.warn);
                 Ok(json!({ "ok": ok, "issues": issues }))
             }
@@ -596,7 +593,7 @@ mod tests {
     }
 
     /// Scripts (0.6.3) are kept with the model: an undoable edit, saved in the file and read back;
-    /// at most one setup script, unique names; the check notes that setup runs in the app only.
+    /// at most one setup script, unique names.
     #[test]
     fn scripts_are_kept_with_the_model() {
         use crate::model::Script;
@@ -609,11 +606,55 @@ mod tests {
         let back = model::from_json(&model::to_json(&doc.m)).unwrap();
         assert_eq!(back.scripts, doc.m.scripts);
         assert!(!model::to_json(&examples::get("msd").unwrap()).contains("scripts"), "no scripts, no key in the file");
-        let mut s2 = Session { doc, path: None };
-        let c = s2.handle(&json!({ "cmd": "check" })).unwrap();
-        assert!(c["issues"].as_array().unwrap().iter().any(|i| i["msg"].as_str().unwrap().contains("setup script")));
-        s2.doc.undo();
-        assert!(s2.doc.m.scripts.is_empty());
+        doc.undo();
+        assert!(doc.m.scripts.is_empty());
+    }
+
+    /// Setup parity (0.6.11): the setup script runs on every path through the engine (a run, a
+    /// run with overrides, a sweep, the check, a linearisation), and the run records what it used.
+    /// The order is the model's values, then the setup script, then the run's own overrides.
+    #[test]
+    fn setup_runs_on_every_path() {
+        use crate::model::Script;
+        let Some(py) = crate::setup::test_python() else {
+            eprintln!("setup_runs_on_every_path: skipped, no Python");
+            return;
+        };
+        crate::setup::set_python(py, crate::setup::test_runner());
+        let mut s = Session::new();
+        s.handle(&json!({ "cmd": "new", "example": "msd" })).unwrap();
+        s.doc.apply(Op::SetScripts { scripts: vec![Script { name: "stiffer".into(), code: "k = 4 * k   # 10 -> 40\nprint('k is', k)\n".into(), setup: true }] }).unwrap();
+        // A run: x settles at F/k = 10/40.
+        let r = s.run(&BTreeMap::new()).unwrap();
+        assert!((r.y[0].last().unwrap() - 0.25).abs() < 0.01, "{:?}", r.y[0].last());
+        let var = |r: &Results, n: &str| r.inputs.vars.iter().find(|v| v.name == n).cloned().unwrap();
+        assert_eq!((var(&r, "k").value.as_str(), var(&r, "k").from), ("40", "setup"));
+        assert_eq!(var(&r, "zeta").from, "model");
+        let c: f64 = var(&r, "c").value.parse().unwrap();
+        assert!((c - 2.0 * 0.2 * 40f64.sqrt()).abs() < 1e-12, "c follows the setup value of k: {c}");
+        let su = r.inputs.setup.as_ref().unwrap();
+        assert_eq!((su.name.as_str(), su.set.get("k"), su.output.as_str()), ("stiffer", Some(&40.0), "k is 40.0\n"));
+        assert_eq!(r.inputs.version, env!("CARGO_PKG_VERSION"));
+        // The run's own override wins over the setup script (seeded with it: k = 20 stays 20).
+        let r = s.run(&[("k".to_string(), 20.0)].into()).unwrap();
+        assert!((r.y[0].last().unwrap() - 0.5).abs() < 0.01);
+        assert_eq!((var(&r, "k").value.as_str(), var(&r, "k").from), ("20", "run"));
+        // A sweep runs the setup script for each case.
+        let w = s.handle(&json!({ "cmd": "sweep", "var": "zeta", "values": [0.3, 0.6] })).unwrap();
+        for run in w["runs"].as_array().unwrap() {
+            let y = run["results"]["signals"][0]["y"].as_array().unwrap();
+            assert!((y.last().unwrap().as_f64().unwrap() - 0.25).abs() < 0.01, "{run}");
+        }
+        // The check runs it too, and has nothing to warn about.
+        let c = s.handle(&json!({ "cmd": "check" })).unwrap();
+        assert_eq!((c["ok"].as_bool(), c["issues"].as_array().unwrap().len()), (Some(true), 0), "{c}");
+        // The run's JSON carries the inputs.
+        let j = s.handle(&json!({ "cmd": "run" })).unwrap();
+        assert_eq!(j["inputs"]["setup"]["set"]["k"], 40.0, "{}", j["inputs"]);
+        // An error in the script stops the run with its own traceback.
+        s.doc.apply(Op::SetScripts { scripts: vec![Script { name: "bad".into(), code: "k = 1 / 0\n".into(), setup: true }] }).unwrap();
+        let e = s.run(&BTreeMap::new()).unwrap_err();
+        assert!(e.contains("The setup script 'bad' stopped the run") && e.contains("ZeroDivisionError") && e.contains("line 1"), "{e}");
     }
 
     /// The console's model is the window's: a variable set from it is an undoable edit of the

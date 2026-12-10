@@ -449,6 +449,12 @@ export const ResultsPage = () => {
         <p><button class="btn" onClick={() => C.exportCsv()}><Icon n="csv" /> Save all as CSV</button> <button class="btn" onClick={C.toPlot}><Icon n="plot" /> Send to Datum Plot</button> <button class="btn" onClick={C.stepInfo}><Icon n="specs" /> Step-response specifications</button></p>
         <table class="tbl"><thead><tr><th>Signal</th><th>Logged by</th><th class="r">Final value</th><th class="r">Minimum</th><th class="r">Maximum</th></tr></thead>
           <tbody><For each={r()!.chans}>{(c, i) => <Show when={!c.probe}><ResultRow name={c.name} sink={c.sink} k={i()} last={r()!.last[i()]} /></Show>}</For></tbody></table>
+        <Show when={r()!.inputs?.vars.length}>
+          <h2 class="inh">Inputs of this run</h2>
+          <p class="muted">The values this run used, and where each came from: the model, the setup script{r()!.inputs!.setup ? ` '${r()!.inputs!.setup!.name}'` : ""}, or the run itself (a sweep value or a live-tuning slider). Datum Sim {r()!.inputs!.version}.</p>
+          <table class="tbl inputs"><thead><tr><th>Variable</th><th class="r">Value</th><th>From</th></tr></thead>
+            <tbody><For each={r()!.inputs!.vars}>{v => <tr class={`src-${v.from}`}><td>{v.name}</td><td class="r"><code>{v.value}</code></td><td>{v.from === "setup" ? "setup script" : v.from === "run" ? "this run" : "model"}</td></tr>}</For></tbody></table>
+        </Show>
       </Show>
     </div>
   );

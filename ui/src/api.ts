@@ -34,14 +34,17 @@ export interface Library { cats: string[]; blocks: Def[]; colours?: [string, str
 export interface Issue { id: number; msg: string; warn: boolean }
 export interface Chan { sink: number; port: number; elem: number; name: string; probe?: boolean }
 export interface RunStats { steps: number; rejected: number; fevals: number; events: number; stopped: boolean; ms: number }
-export interface ResultsInfo { chans: Chan[]; stats: RunStats; n: number; t0: number; t1: number; last: number[]; sweep: [string, number[]] | null }
+export interface InputVar { name: string; value: string; from: "model" | "setup" | "run" }
+export interface RunInputs { version: string; vars: InputVar[]; setup: SetupOutcome | null; settings: { solver: string; start: number; stop: number } & Record<string, unknown> }
+export interface ResultsInfo { chans: Chan[]; stats: RunStats; n: number; t0: number; t1: number; last: number[]; sweep: [string, number[]] | null; inputs?: RunInputs }
 export interface Series { t: number[]; y: number[] }
 export interface Example { id: string; name: string; what: string; topic: string }
 export interface Options {
   autosave: number; beta: boolean; theme: string; openLast: boolean; solver: string; stop: number; snap: boolean; grid: boolean;
   paper: string; landscape: boolean; company: string; blocksDir?: string;
 }
-export interface Started { gen: number; chans: Chan[]; warnings: Issue[]; start: number; stop: number }
+export interface SetupOutcome { name: string; set: Record<string, number>; output: string }
+export interface Started { gen: number; chans: Chan[]; warnings: Issue[]; start: number; stop: number; setup?: SetupOutcome | null }
 export interface Live { gen: number; t: number[]; y: number[][]; progress: number }
 export interface Done { gen: number; ok: boolean; error: string | null; issues: Issue[]; stats: RunStats | null; truncated: boolean; files: string[] }
 

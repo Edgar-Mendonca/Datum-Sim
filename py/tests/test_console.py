@@ -25,8 +25,9 @@ class Harness:
         self.p = subprocess.Popen([sys.executable, "-X", "utf8", os.path.join(PY, "console.py")], stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", bufsize=1)
         assert json.loads(self.p.stdout.readline()) == {"ready": True}
+        # The app gives its engine a Python for setup scripts; so does this stand-in.
         self.engine = subprocess.Popen([CLI, "serve"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                       text=True, encoding="utf-8", bufsize=1) if CLI else None
+                                       text=True, encoding="utf-8", bufsize=1, env=dict(os.environ, DATUM_PYTHON=sys.executable)) if CLI else None
         self.requests = []
         self.n = 0
         if self.engine:
@@ -37,9 +38,9 @@ class Harness:
         self.engine.stdin.flush()
         return json.loads(self.engine.stdout.readline())
 
-    def run(self, code, setup_vars=None):
+    def run(self, code):
         self.n += 1
-        q = {"id": self.n, "code": code} if setup_vars is None else {"id": self.n, "setup": code, "vars": setup_vars}
+        q = {"id": self.n, "code": code}
         self.p.stdin.write(json.dumps(q) + "\n")
         self.p.stdin.flush()
         out, plots = "", []
@@ -56,7 +57,7 @@ class Harness:
                 self.p.stdin.write(json.dumps({"mid": v["mid"], "ok": a["ok"], "result": a.get("result"), "error": a.get("error")}) + "\n")
                 self.p.stdin.flush()
             elif v.get("done"):
-                return {"out": out, "plots": plots, "result": v["result"], "error": v["error"], "overrides": v.get("overrides")}
+                return {"out": out, "plots": plots, "result": v["result"], "error": v["error"]}
 
     def assert_id(self, v):
         if v.get("id") != self.n:
@@ -109,20 +110,6 @@ class Console(unittest.TestCase):
         self.assertEqual([s["name"] for s in r["plots"][0]["series"]], ["sq", "lin"])
         self.assertIn("x has 3 points", h.run("plot([0, 1, 2], [1, 2])")["error"])
 
-    def test_setup_script(self):
-        h = self.h
-        # The variables it changes come back as numbers; others, and its own names, do not.
-        r = h.run("K, S, E = lqr([[0, 1], [0, 0]], [[0], [1]], [[1, 0], [0, 1]], [[1]])\nKp = float(K[0, 0])\nKd = float(K[0, 1])\nhelper = 5\nm = m", {"Kp": 0.0, "Kd": 0.0, "m": 2.0})
-        self.assertIsNone(r["error"], r["error"])
-        self.assertEqual(set(r["overrides"]), {"Kp", "Kd"})
-        self.assertAlmostEqual(r["overrides"]["Kp"], 1.0, places=6)
-        self.assertAlmostEqual(r["overrides"]["Kd"], 3 ** 0.5, places=6)
-        self.assertIn("NameError", h.run("helper")["error"], "a setup script's names stay out of the console")
-        self.assertIn("must be a number", h.run("Kp = 'fast'", {"Kp": 1.0})["error"])
-        e = h.run("x = 1\nraise ValueError('bad gain')", {"Kp": 1.0})["error"]
-        self.assertIn("<setup script>", e)
-        self.assertIn("bad gain", e)
-
     @unittest.skipIf(CLI is None, "datum-sim-cli is not built")
     def test_model_is_the_open_model(self):
         h = self.h
@@ -150,9 +137,13 @@ class ScriptingExample(unittest.TestCase):
                 scripts = {s["name"]: s for s in json.load(f)["scripts"]}
         h = Harness("scripting")
         try:
-            r = h.run(scripts["Setup"]["code"], {"m": 1.0, "k": 10.0, "zeta": 0.2, "c": 2 * 0.2 * 10 ** 0.5})
-            self.assertIsNone(r["error"], r["error"])
-            self.assertAlmostEqual(r["overrides"]["zeta"], 4 / (3 * 10 ** 0.5), places=9)
+            # The setup script runs with every run (0.6.11): its zeta is used, the model keeps its own.
+            with ds.example("scripting") as m:
+                r = m.run()
+                z = next(v for v in r.inputs["vars"] if v["name"] == "zeta")
+                self.assertEqual(z["from"], "setup")
+                self.assertAlmostEqual(float(z["value"]), 4 / (3 * 10 ** 0.5), places=9)
+                self.assertIn("settling time", r.inputs["setup"]["output"])
             r = h.run(scripts["Compare dampings"]["code"])
             self.assertIsNone(r["error"], r["error"])
             self.assertEqual(r["out"].count("overshoot"), 5)

@@ -99,8 +99,8 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.4 ✅ | **Build models from code**: add blocks and wires from Python; scripting examples |
 | 0.6.5 ✅ | **Python block**: a block whose behaviour is a Python function |
 | 0.6.9 ✅ | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
-| 0.6.10 | **The import made exact** (the study's P0): values not formulas, `.*` element-wise, nothing read inside control-flow blocks, unit or note changes count, a preview before anything changes |
-| 0.6.11 | **Setup parity** (the study's P0): one prepare step for Run, sweeps, analyses, the command line and Python; the command line uses the installed app's Python or stops with a clear error; each run records the values it used |
+| 0.6.10 ✅ | **The import made exact** (the study's P0): values not formulas, `.*` element-wise, nothing read inside control-flow blocks, unit or note changes count, a preview before anything changes |
+| 0.6.11 ✅ | **Setup parity** (the study's P0): one prepare step for Run, sweeps, analyses, the command line and Python; the command line uses the installed app's Python or stops with a clear error; each run records the values it used |
 | 0.6.12 | **README and support matrix** generated from the source: shipped, verified, validated, planned |
 | **0.7.0** | **Milestone**: the scripting verification record, a smoke test of the packaged app through the real bridge, docs |
 

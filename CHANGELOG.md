@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.11 — 2026-12-10
+
+A model now gives the same results wherever it runs.
+
+- **The setup script runs everywhere the model runs.** Before, it ran only when you pressed Run in the window. Sweeps, analyses, the check, the command line and Python used the model's own values, so the same model could give different answers. Now it runs before every run, sweep, check and analysis (loop analysis, trim, PID tuning), and before live tuning, in the window, the command line and Python alike.
+- **A clear order:** the model's values, then what the setup script sets, then the run's own values (a sweep value or a live-tuning slider), which win. A sweep runs the setup script once for each case, with that case's value.
+- **Every run keeps the inputs it used:** each variable's value and where it came from (the model, the setup script or the run itself), what the setup script set and printed, the run settings and the version. They are on the Results page under "Inputs of this run", in the command line's JSON results and in Python as `results.inputs`.
+- **Command line:** setup scripts use the Python that comes with Datum Sim (or `DATUM_PYTHON`). If neither is found, a model with a setup script stops and says what to do, instead of quietly using different values. Its run summary says what the setup script set.
+- A setup script has `np`, `math` and the control commands. It computes numbers; plots belong in other scripts.
+
+Next: the README and a support matrix generated from the source (0.6.12).
+
 ## 0.6.10 — 2026-12-10
 
 Importing parameter files (.m) now gives exactly what the file means, and shows you first.

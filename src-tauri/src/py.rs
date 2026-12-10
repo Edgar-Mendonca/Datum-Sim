@@ -37,12 +37,18 @@ pub fn pyblock_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
     (python, script(app, "pyblock.py"))
 }
 
-/// Before a run: a model with a Python block needs the runtime unpacked (first use only).
+/// The setup script runner (0.6.11): the same Python as the Python block, with py/setup_runner.py.
+pub fn setup_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
+    (pyblock_paths(app).0, script(app, "setup_runner.py"))
+}
+
+/// Before a run, a sweep, a check or an analysis: a model with a Python block or a setup script
+/// needs the runtime unpacked (first use only).
 pub fn ensure_for(app: &AppHandle, m: &datum_core::model::Model) -> Result<(), String> {
     fn has(d: &datum_core::model::Diagram) -> bool {
         d.blocks.iter().any(|b| b.kind == "PyBlock" || b.sub.as_ref().is_some_and(has))
     }
-    if has(&m.root) && crate::runtime::expected(app).is_some_and(|p| !p.exists()) {
+    if (has(&m.root) || m.scripts.iter().any(|s| s.setup)) && crate::runtime::expected(app).is_some_and(|p| !p.exists()) {
         crate::runtime::python(app)?;
     }
     Ok(())

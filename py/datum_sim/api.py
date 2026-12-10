@@ -99,6 +99,9 @@ class Results:
         self._y = {s["name"]: np.asarray(s["y"], dtype=float) for s in d["signals"]}
         self.stats = d.get("stats", {})
         self.truncated = d.get("truncated", False)
+        # What the run used (0.6.11): engine version, every model variable's value and where it
+        # came from ("model", "setup" or "run"), what the setup script set and printed, settings.
+        self.inputs = d.get("inputs", {})
 
     def __getitem__(self, name):
         try:

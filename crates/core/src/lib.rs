@@ -25,6 +25,7 @@ pub mod multibody;
 pub mod urdf;
 pub mod nameplate;
 pub mod robot;
+pub mod setup;
 pub mod route;
 pub mod rt;
 pub mod solve;
