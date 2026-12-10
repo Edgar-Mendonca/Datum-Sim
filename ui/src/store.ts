@@ -30,7 +30,8 @@ export const defOf = (kind: string): Def | undefined => lib().blocks.find(d => d
 /** The diagram being edited: 0 = top level, else a subsystem's block id. */
 export const [parent, setParent] = createSignal(0);
 export const [dview, setDview] = createSignal<DView | null>(null);
-export const [sel, setSel] = createSignal<number[]>([]);
+export const [sel, setSelRaw] = createSignal<number[]>([]);
+export const setSel = (v: number[]) => batch(() => { if (v.length) setInspModel(false); setSelRaw(v); });
 export const selBlocks = () => { const s = new Set(sel()); return dview()?.blocks.filter(b => s.has(b.id)) ?? []; };
 export const selWires = () => { const s = new Set(sel()); return dview()?.wires.filter(w => s.has(w.id)) ?? []; };
 // ---------- My blocks: the user's saved subsystems ----------
@@ -86,8 +87,21 @@ export const [chans, setChans] = createSignal<Chan[]>([]);
 export const live = { gen: 0, t: [] as number[], y: [] as number[][] };
 export const [liveTick, setLiveTick] = createSignal(0);
 /** Scopes shown in the dock, by sink block id. */
-export const [scopes, setScopes] = createSignal<number[]>([]);
-export const [dockH, setDockH] = createSignal(300);
+export const [scopes, setScopesRaw] = createSignal<number[]>([]);
+/** The panel under the diagram (0.6.6): one tab at a time, or shut. */
+export type Bottom = "scopes" | "console" | "scripts" | "messages" | "results";
+export const [bottom, setBottom] = createSignal<Bottom | null>(null);
+/** Opening the first scope opens the panel on Scopes; closing the last shuts it if it shows them. */
+export const setScopes = (v: number[]) => batch(() => {
+  if (v.length && !scopes().length && bottom() !== "scopes") setBottom("scopes");
+  if (!v.length && bottom() === "scopes") setBottom(null);
+  setScopesRaw(v);
+});
+export const [dockH, setDockH] = createSignal(280);
+/** The browser beside the diagram: the model's contents, the block library, or the last run's signals. */
+export const [browserTab, setBrowserTab] = createSignal<"model" | "library" | "results">("model");
+/** The Inspector shows the model's settings (nothing selected) after the model is chosen in the browser. */
+export const [inspModel, setInspModel] = createSignal(false);
 export const [lastStatus, setLastStatus] = createSignal("Ready");
 
 // ---------- editing ----------

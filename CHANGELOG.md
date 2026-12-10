@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.6.6 — 2026-12-10
+
+A professional look, step 1: **the window's frame**, built against approved mock-ups.
+
+- **Coloured icons everywhere**: 96 icons drawn in the family style, with ink lines and one or two colours each, in the light and dark themes.
+- **A plain left rail**: Diagram, Library, Variables, Scripts · Scopes, Results, Issues · Python, with Options at the foot.
+- **A browser beside the diagram**, with three tabs:
+  - **Model** lists the blocks and subsystems of the level you are on, the variables with their values and units, scopes, analysis points, operating points, scripts and runs, each with a count. Click a block to select it, double-click a subsystem to go inside, and filter by name. Click the model's name for its run settings.
+  - **Library** holds the blocks to drag in, as before.
+  - **Results** lists the last run's signals with their final values.
+- **A bar above the diagram** shows where you are (Top level › …), chips for the model (checked, warnings, errors), the last run (steps and time) and the solver, and the view tools: grid, snap, sample-time colours, find, zoom and fit.
+- **One panel under the diagram** with tabs: Scopes, Console, Scripts, Messages and Results. Click a tab to show it, click it again to hide the panel, and drag its edge to resize it. The first scope opens it by itself.
+- **The Inspector appears when you select something**, so the diagram has more room. × or Esc closes it.
+- **The title bar shows the model's facts**: blocks, subsystems, solver and time span.
+
+Next: the home page (0.6.7), then importing parameter files (.m) (0.6.8).
+
 ## 0.6.5 — 2026-12-04
 
 Scripting, step 4: **the Python block** (Library › Math › Python block).

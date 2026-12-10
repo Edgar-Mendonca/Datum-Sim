@@ -6,17 +6,18 @@
 import { For, Show, createSignal, createEffect, on, onMount, onCleanup } from "solid-js";
 import uPlot from "uplot";
 import { invoke, listen, Out, num, Script } from "./api";
-import { setOut, refreshView, toast, out, act } from "./store";
-import { helpCard } from "./help";
+import { setOut, refreshView, toast, out, act, bottom, setBottom } from "./store";
 import { OKABE } from "./scope";
 
-export const [consoleOpen, setConsoleOpen] = createSignal(false);
-const [pane, setPane] = createSignal<"console" | "scripts">("console");
+// The console and its scripts are two tabs of the panel under the diagram (0.6.6).
+export const consoleOpen = () => bottom() === "console" || bottom() === "scripts";
+export const setConsoleOpen = (o: boolean) => { if (o) setBottom("console"); else if (consoleOpen()) setBottom(null); };
+const pane = () => (bottom() === "scripts" ? "scripts" : "console");
+const setPane = (x: "console" | "scripts") => setBottom(x);
 /** Model › Scripts: the panel, on its Scripts tab. */
-export const openScripts = () => { setPane("scripts"); setConsoleOpen(true); };
+export const openScripts = () => setBottom("scripts");
 /** A note in the console's log (the setup script's values before a run). */
 export const consoleNote = (text: string) => push({ k: "note", text });
-const [consoleH, setConsoleH] = createSignal(240);
 
 type Fig = { title: string; xlabel: string; ylabel: string; logx: boolean; x: number[]; series: { name: string; y: (number | null)[] }[] };
 type Entry = { k: "in" | "out" | "err" | "res" | "note"; text: string } | { k: "plot"; fig: Fig };
@@ -73,7 +74,18 @@ const Figure = (p: { fig: Fig }) => {
   return <div class="cfig" ref={host} />;
 };
 
-export const ConsolePanel = () => {
+/** The console's tools, on the right of the panel's tab bar. */
+export const ConsoleTools = () => {
+  const stop = async () => { try { await invoke("console_stop"); } catch (e) { toast(String(e)); } };
+  return (<>
+    <Show when={busy()}><span class="cbusy"><i class="spin" /> Running</span></Show>
+    <button class="cstop" disabled={!busy()} onClick={stop} title="Stop the running command (the console then starts afresh)">Stop</button>
+    <button onClick={() => setEntries([])} title="Clear the console's output (its variables stay)">Clear</button>
+  </>);
+};
+
+/** The Console and Scripts tabs of the panel under the diagram. */
+export const ConsolePane = () => {
   const [code, setCode] = createSignal("");
   let at = hist.length;
   let log!: HTMLDivElement, input!: HTMLTextAreaElement;
@@ -85,42 +97,19 @@ export const ConsolePanel = () => {
     if (e.key === "ArrowUp" && ta.selectionStart === 0 && at > 0) { e.preventDefault(); at--; setCode(hist[at] ?? ""); }
     else if (e.key === "ArrowDown" && ta.selectionEnd === ta.value.length && at < hist.length) { e.preventDefault(); at++; setCode(hist[at] ?? ""); }
   };
-  const drag = (e: MouseEvent) => {
-    e.preventDefault();
-    const y0 = e.clientY, h0 = consoleH();
-    const mv = (m: MouseEvent) => setConsoleH(Math.min(innerHeight - 260, Math.max(120, h0 - (m.clientY - y0))));
-    const up = () => { removeEventListener("mousemove", mv); removeEventListener("mouseup", up); };
-    addEventListener("mousemove", mv); addEventListener("mouseup", up);
-  };
-  const stop = async () => { try { await invoke("console_stop"); } catch (e) { toast(String(e)); } };
   onMount(() => { if (!entries().length) push({ k: "note", text: WELCOME }); });
   // Opening the console puts the cursor in it (0.6.2 bug found in the real app: focus stayed on
   // the ribbon button, so Enter closed the console again).
-  createEffect(on(consoleOpen, o => { if (o && pane() === "console") setTimeout(() => { input?.focus(); scroll(); }, 0); }));
+  createEffect(on(pane, x => { if (x === "console") setTimeout(() => { input?.focus(); scroll(); }, 0); }));
   return (
-    <Show when={consoleOpen()}>
-      <div class="dsplit" onMouseDown={drag} />
-      <section class="console" style={{ height: `${consoleH()}px` }}>
-        <header>
-          <button class="ctab" classList={{ on: pane() === "console" }} onClick={() => setPane("console")}>Console</button>
-          <button class="ctab" classList={{ on: pane() === "scripts" }} onClick={() => setPane("scripts")}>Scripts{(out()?.scripts?.length ?? 0) ? ` (${out()!.scripts!.length})` : ""}</button>
-          <span class="grow" />
-          <Show when={busy()}><span class="cbusy"><i class="spin" /> Running</span></Show>
-          <button class="cstop" disabled={!busy()} onClick={stop} title="Stop the running command (the console then starts afresh)">Stop</button>
-          <button onClick={() => setEntries([])} title="Clear the console's output (its variables stay)">Clear</button>
-          <button class="help" onClick={() => helpCard("console")} title="About the console">?</button>
-          <button class="x" onClick={() => setConsoleOpen(false)} title="Close the console">×</button>
-        </header>
-        <Show when={pane() === "console"} fallback={<Scripts run={async c => { setPane("console"); scroll(); await runCode(c); scroll(); }} />}>
-          <div class="clog" ref={log}>
-            <For each={entries()}>{e => e.k === "plot" ? <Figure fig={e.fig} /> : <pre class={`c${e.k}`}>{e.k === "in" ? e.text.split("\n").map((l, i) => `${i ? "... " : ">>> "}${l}`).join("\n") : e.text}</pre>}</For>
-          </div>
-          <div class="cinput">
-            <span class="prompt">&gt;&gt;&gt;</span>
-            <textarea ref={input} class="ccode mono" rows={Math.min(6, code().split("\n").length)} spellcheck={false} placeholder="Python: model.run(), tf([1], [1, 1]), plot(t, y) … (Enter runs, Shift+Enter for a new line)" value={code()} onInput={e => setCode(e.currentTarget.value)} onKeyDown={key} disabled={busy()} />
-          </div>
-        </Show>
-      </section>
+    <Show when={pane() === "console"} fallback={<Scripts run={async c => { setPane("console"); scroll(); await runCode(c); scroll(); }} />}>
+      <div class="clog" ref={log}>
+        <For each={entries()}>{e => e.k === "plot" ? <Figure fig={e.fig} /> : <pre class={`c${e.k}`}>{e.k === "in" ? e.text.split("\n").map((l, i) => `${i ? "... " : ">>> "}${l}`).join("\n") : e.text}</pre>}</For>
+      </div>
+      <div class="cinput">
+        <span class="prompt">&gt;&gt;&gt;</span>
+        <textarea ref={input} class="ccode mono" rows={Math.min(6, code().split("\n").length)} spellcheck={false} placeholder="Python: model.run(), tf([1], [1, 1]), plot(t, y) … (Enter runs, Shift+Enter for a new line)" value={code()} onInput={e => setCode(e.currentTarget.value)} onKeyDown={key} disabled={busy()} />
+      </div>
     </Show>
   );
 };

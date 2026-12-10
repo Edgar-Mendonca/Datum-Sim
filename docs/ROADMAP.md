@@ -49,6 +49,7 @@ First written 2026-11-07 after the comparison (`docs/COMPARISON.md`); **rewritte
 | C | 0.5.1 → 0.6.0 | Physical parts: rotational, translational, electrical, thermal, motors on ports, hydraulics, examples | ✅ |
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
 | **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2–0.6.5 done) |
+| **U2** | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | **now** (0.6.6 done) |
 | **U** | 0.7.1 → 0.8.0 | **Easy to find your way** | then |
 | D | 0.8.1 → 0.9.0 | Exchange with other tools | later |
 | E | 0.9.1 → 0.10.0 | Studies and logic | later |
@@ -77,6 +78,14 @@ The user asked for one small update on ease of use before scripting. Done:
 - Help › Where Is…? and Tell Me finding everyday tasks and lighting up their button;
 - quieter planned features.
 
+### A professional look (0.6.6 → 0.6.7)
+The user, 2026-12-10: make the window as professional as Datum Mesh, Pipe and Flow, colour every icon, and give the home page Datum Plot's richness. Built against approved mock-ups. Plan: `docs/PLAN-look.md`.
+
+| Release | What it adds |
+| --- | --- |
+| 0.6.6 ✅ | **Coloured icons**, a plain left rail, the **browser** (Model, Library, Results), the bar above the diagram with the model's state, **one panel** under the diagram with tabs, the **Inspector on selection**, the model's facts in the title bar |
+| 0.6.7 | **The home page**: New tiles with drawn pictures and five new starter models (control loop, motor drive, circuit, mechanism, robot arm), recent models with pictures of their results, examples by topic with their results, the version card |
+
 ### Stage S: scripting, the Datum way (0.6.2 → 0.7.0)
 Python for those who want it, inside the window, on the Python already bundled. Plan: `docs/PLAN-script.md`.
 
@@ -86,7 +95,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.3 ✅ | **Script editor** and **setup scripts** saved with the model, run before every simulation |
 | 0.6.4 ✅ | **Build models from code**: add blocks and wires from Python; scripting examples |
 | 0.6.5 ✅ | **Python block**: a block whose behaviour is a Python function |
-| 0.6.6 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
+| 0.6.8 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
 | **0.7.0** | **Milestone**: verification record, docs |
 
 ### Stage U: easy to find your way (0.7.1 → 0.8.0)

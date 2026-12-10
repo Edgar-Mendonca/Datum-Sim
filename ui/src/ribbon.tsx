@@ -2,13 +2,13 @@
 // Modules · View · Help, in working order, with Format as a contextual tab when blocks are selected;
 // regrouped in 0.6.1 so each kind of tool has one home). Copied from Datum Plan's ribbon.
 import { For, Show, JSX, createSignal, createMemo, onMount } from "solid-js";
-import { call, out, tab, setTab, setBackstage, view, openMenu, Item, openDialog, closeDialog, theme, setTheme, running, paused, selBlocks, opts, setOpts, scopes, setScopes, lib, showRates, setShowRates, setLibGoto } from "./store";
+import { call, out, tab, setTab, setBackstage, view, openMenu, Item, openDialog, closeDialog, theme, setTheme, running, paused, selBlocks, opts, setOpts, scopes, setScopes, lib, showRates, setShowRates, setLibGoto, dview, bottom, setBottom } from "./store";
 import { C, ALL_CMDS } from "./cmds";
 import * as D from "./dialogs";
 import { Icon } from "./ui";
 import { Help, helpCard, HELP } from "./help";
 import { SolverPick } from "./panels";
-import { invoke } from "./api";
+import { invoke, num } from "./api";
 import { PlannedGroups, showPlanned, setShowPlanned } from "./planned";
 import { spectrumDialog } from "./drives";
 import { loopAnalysis, setPoint, trimDialog, opsDialog, pidTuner, driveTuner, liveOpen, setLiveOpen } from "./control";
@@ -51,6 +51,13 @@ export const palette = () => openDialog(() => {
   );
 });
 
+/** The model's facts in the title bar (0.6.6): its size and how it runs. */
+const facts = () => {
+  const o = out(), v = dview(); if (!o) return "";
+  const n = v && v.parent === 0 ? v.blocks.length : null, subs = v && v.parent === 0 ? v.blocks.filter(b => b.sub).length : 0;
+  return [n != null ? `${n} block${n === 1 ? "" : "s"}` : "", subs ? `${subs} subsystem${subs > 1 ? "s" : ""}` : "", o.sim.solver, `${num(o.sim.start)}–${num(o.sim.stop)} s`].filter(Boolean).map(x => ` · ${x}`).join("");
+};
+
 export const TitleBar = (p: { update: string | null }) => (
   <header class="top">
     <div class="bar">
@@ -62,7 +69,7 @@ export const TitleBar = (p: { update: string | null }) => (
         <button title="Run (F5)" disabled={running()} onClick={C.run}><Icon n="run" /></button>
         <button title="Print (Ctrl+P)" onClick={C.print}><Icon n="print" /></button>
       </div>
-      <div class="title">{out() ? `${out()!.name}${out()!.dirty ? " •" : ""} — Datum Sim` : "Datum Sim"}</div>
+      <div class="title"><Show when={out()} fallback="Datum Sim"><b>{out()!.name}{out()!.dirty ? " •" : ""}</b><span class="facts">{facts()}</span></Show></div>
       <button class="search" onClick={palette} title="Tell me what you want to do (Ctrl+K)"><Icon n="search" /><span>Tell me what you want to do</span><kbd>Ctrl+K</kbd></button>
       <Show when={p.update}><button class="upd" onClick={() => setBackstage("about")}>Update {p.update} available</button></Show>
       <button class="theme" title="Theme: Auto follows Windows" onClick={() => setTheme(theme() === "auto" ? "light" : theme() === "light" ? "dark" : "auto")}>Theme · {theme()}</button>
@@ -105,7 +112,7 @@ const exampleItems = async (only?: string): Promise<Item[]> => {
 };
 const at = (e: MouseEvent) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); return { x: r.left, y: r.bottom + 2 }; };
 const exampleMenu = async (e: MouseEvent, only?: string) => { const p = at(e); openMenu(p, await exampleItems(only)); };
-const scopeMenu = (): Item[] => [{ label: "Show all scopes", run: () => C.view("scopes") }, { label: "Close the scopes dock", run: () => setScopes([]), off: !scopes().length }];
+const scopeMenu = (): Item[] => [{ label: "Show all scopes", run: () => C.view("scopes") }, { label: "Close the open scopes", run: () => setScopes([]), off: !scopes().length }];
 const add = (label: string, kind: string): Item => ({ label, run: () => C.addBlock(kind) });
 const menuOf = (items: Item[]) => (e: MouseEvent) => openMenu(at(e), items);
 /** Open a library group (Modules › Physical Parts and Motors and Drives). */
@@ -177,7 +184,7 @@ export const Ribbon = () => (
     <Show when={tab() === "view"}>
       <G l="Panels" h="views"><B big i="model" l="Diagram" run={() => C.view("model")} on={view() === "model"} /><S><B i="var" l="Variables" run={C.vars} on={view() === "vars"} /><B i="issues" l="Issues" run={() => C.view("issues")} on={view() === "issues"} /></S></G>
       <G l="Zoom" h="zoom"><S><B i="zin" l="Zoom In" run={C.zoomIn} /><B i="zout" l="Zoom Out" run={C.zoomOut} /><B i="fit" l="Fit" run={C.fit} /></S></G>
-      <G l="Show" h="show"><S><label class="chk"><input type="checkbox" checked={opts().grid} onChange={e => setOpts({ ...opts(), grid: e.currentTarget.checked })} />Grid</label><label class="chk"><input type="checkbox" checked={opts().snap} onChange={e => setOpts({ ...opts(), snap: e.currentTarget.checked })} />Snap to grid</label><label class="chk"><input type="checkbox" checked={scopes().length > 0} onChange={e => setScopes(e.currentTarget.checked ? [] : [])} disabled={!scopes().length} />Scopes dock</label></S>
+      <G l="Show" h="show"><S><label class="chk"><input type="checkbox" checked={opts().grid} onChange={e => setOpts({ ...opts(), grid: e.currentTarget.checked })} />Grid</label><label class="chk"><input type="checkbox" checked={opts().snap} onChange={e => setOpts({ ...opts(), snap: e.currentTarget.checked })} />Snap to grid</label><label class="chk" title="The panel under the diagram: scopes, console, scripts, messages and results"><input type="checkbox" checked={!!bottom()} onChange={e => setBottom(e.currentTarget.checked ? "scopes" : null)} />Bottom panel</label></S>
         <S><label class="chk" title="Colour each block by how often its output changes: continuous, each sample time, constant"><input type="checkbox" class="ratechk" checked={showRates()} onChange={e => setShowRates(e.currentTarget.checked)} />Sample-time colours</label></S></G>
       <G l="Planned" h="planned"><S><label class="chk" title="Show the features still to come, dimmed, with the release that brings each"><input type="checkbox" class="plannedchk" checked={showPlanned()} onChange={e => setShowPlanned(e.currentTarget.checked)} />Planned features</label></S></G>
       <PlannedGroups tab="view" />

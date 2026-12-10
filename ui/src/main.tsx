@@ -11,44 +11,47 @@ import "@fontsource/ibm-plex-mono/latin-600.css";
 import "./styles.css";
 import { invoke, listen, Out, Library, Options, num } from "./api";
 import {
-  out, setOut, view, setView, View, backstage, setBackstage, setLib, setOpts, opts, dialogs, toast, loadOut, setThemeRaw, applyTheme, refreshView,
-  scopes, dockH, setDockH, running, paused, progress, lastStatus, issues, sel, dview, results,
+  out, setOut, view, setView, backstage, setBackstage, setLib, setOpts, opts, dialogs, toast, loadOut, setThemeRaw, applyTheme, refreshView,
+  running, paused, progress, lastStatus, issues, sel, dview, results, bottom, setBottom, browserTab, setBrowserTab,
 } from "./store";
 import { C, wireRunEvents } from "./cmds";
 import { TitleBar, Ribbon, palette } from "./ribbon";
 import { Backstage, update, checkUpdate } from "./backstage";
 import { Canvas, fit, zoom } from "./canvas";
-import { LibraryPanel, Inspector, LibGhost } from "./panels";
-import { Dock, ScopesPage, ResultsPage } from "./scope";
+import { Inspector, LibGhost } from "./panels";
+import { ScopesPage, ResultsPage } from "./scope";
+import { Browser, CtxBar, BottomPanel } from "./frame";
 import { Menu, Toast, Icon } from "./ui";
 import { LivePanel } from "./control";
-import { ConsolePanel } from "./console";
 import * as D from "./dialogs";
 
-const SIDE: ([View, string, string] | "-")[] = [
-  ["model", "model", "Diagram"], ["vars", "var", "Variables"], "-", ["scopes", "scope", "Scopes"], ["results", "results", "Results"], "-", ["issues", "issues", "Issues"],
+/** The left rail: the model's pages and the browser's tabs, and the panel's tools (0.6.6). */
+type Rail = { k: string; i: string; l: string; on: () => boolean; go: () => void };
+const toModel = (f?: () => void) => { setView("model"); f?.(); };
+const RAIL: (Rail | "-")[] = [
+  { k: "model", i: "diagram", l: "Diagram", on: () => view() === "model" && browserTab() === "model", go: () => toModel(() => setBrowserTab("model")) },
+  { k: "library", i: "lib", l: "Library", on: () => view() === "model" && browserTab() === "library", go: () => toModel(() => setBrowserTab("library")) },
+  { k: "vars", i: "var", l: "Variables", on: () => view() === "vars", go: () => setView("vars") },
+  { k: "scripts", i: "script", l: "Scripts", on: () => view() === "model" && bottom() === "scripts", go: () => toModel(() => setBottom("scripts")) },
+  "-",
+  { k: "scopes", i: "scope", l: "Scopes", on: () => view() === "scopes", go: () => setView("scopes") },
+  { k: "results", i: "results", l: "Results", on: () => view() === "results", go: () => setView("results") },
+  { k: "issues", i: "issues", l: "Issues", on: () => view() === "issues", go: () => setView("issues") },
+  "-",
+  { k: "python", i: "py", l: "Python", on: () => view() === "model" && bottom() === "console", go: () => toModel(() => setBottom("console")) },
 ];
 
-const ModelView = () => {
-  const drag = (e: MouseEvent) => {
-    e.preventDefault();
-    const y0 = e.clientY, h0 = dockH();
-    const mv = (m: MouseEvent) => setDockH(Math.min(innerHeight - 260, Math.max(140, h0 - (m.clientY - y0))));
-    const up = () => { removeEventListener("mousemove", mv); removeEventListener("mouseup", up); };
-    addEventListener("mousemove", mv); addEventListener("mouseup", up);
-  };
-  return (
-    <div class="modelview">
-      <LibraryPanel />
-      <div class="center">
-        <Canvas />
-        <Show when={scopes().length}><div class="dsplit" onMouseDown={drag} /><div style={{ height: `${dockH()}px`, display: "flex" }}><Dock /></div></Show>
-        <ConsolePanel />
-      </div>
-      <Inspector />
+const ModelView = () => (
+  <div class="modelview">
+    <Browser />
+    <div class="center">
+      <CtxBar />
+      <Canvas />
+      <BottomPanel />
     </div>
-  );
-};
+    <Inspector />
+  </div>
+);
 
 const Status = () => {
   const errs = () => issues().filter(i => !i.warn).length, warns = () => issues().filter(i => i.warn).length;
@@ -107,7 +110,8 @@ const App = () => {
       <TitleBar update={update()?.available ? update()!.latest : null} />
       <Ribbon />
       <main class="work">
-        <nav class="side"><For each={SIDE}>{x => x === "-" ? <hr /> : <button classList={{ on: view() === x[0] }} onClick={() => setView(x[0])} title={x[2]}><Icon n={x[1]} /><span>{x[2]}</span></button>}</For></nav>
+        <nav class="side"><For each={RAIL}>{x => x === "-" ? <hr /> : <button classList={{ on: x.on() }} data-k={x.k} onClick={x.go} title={x.l}><Icon n={x.i} /><span>{x.l}</span></button>}</For>
+          <span class="grow" /><button onClick={() => setBackstage("options")} title="Options"><Icon n="opts" /><span>Options</span></button></nav>
         <div class="content">
           <Show when={out()}>
             <Switch fallback={<ModelView />}>

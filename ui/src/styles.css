@@ -1005,3 +1005,76 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 
 /* 0.6.5: the Python block's code box in the Inspector. */
 .iprow .pcode { width: 100%; resize: vertical; font: 11.5px/1.45 var(--mono); padding: 4px 6px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); color: var(--text); tab-size: 4; white-space: pre; }
+
+/* 0.6.6: the frame — coloured icons, the left rail, the browser, the bar above the diagram, one panel
+   under it with tabs, and the Inspector on selection (built against the approved mock-ups). */
+.side { padding-bottom: 6px; }
+.side button { padding: 7px 2px; }
+.side button.on { box-shadow: none; }
+.side .grow { flex: 1; }
+.browser { width: 262px; flex: none; display: flex; flex-direction: column; background: var(--bg2); border-right: 1px solid var(--line); min-height: 0; }
+.btabs { display: flex; align-items: center; border-bottom: 1px solid var(--line2); padding: 0 6px 0 4px; flex: none; }
+.btabs > button:not(.help) { padding: 8px 11px 7px; font: 500 12.5px var(--sans); color: var(--muted); border-bottom: 2px solid transparent; }
+.btabs > button.on { color: var(--text); border-bottom-color: var(--blue); }
+.btabs .dotg { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2E9D57; margin-left: 5px; vertical-align: 1px; }
+.bfilter { display: flex; align-items: center; gap: 6px; margin: 8px; padding: 0 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); flex: none; }
+.bfilter svg { width: 13px; height: 13px; color: var(--muted); }
+.bfilter input { flex: 1; border: 0 !important; outline: 0 !important; padding: 5px 0 !important; background: none !important; font-size: 12px; min-width: 0; }
+.tree { flex: 1; overflow: auto; padding: 0 0 10px; }
+.tr { display: flex; align-items: center; gap: 6px; height: 23px; padding-right: 10px; font-size: 12.5px; cursor: default; white-space: nowrap; }
+.tr:hover:not(.on) { background: var(--pale); }
+.tr.on { background: var(--sel); }
+.tr.b { font-weight: 600; height: 28px; }
+.tr .car { width: 10px; font-style: normal; color: var(--muted); font-size: 10px; flex: none; }
+.tr svg { width: 15px; height: 15px; }
+.tr .tl { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.tr .tv { font: 11px var(--mono); color: var(--muted); max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.tr.sec .tl { font-weight: 500; }
+.bempty { padding: 6px 14px; }
+.browser .lib { width: auto; flex: 1; border: 0; background: var(--bg2); }
+.ctx { height: 34px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 8px 0 10px; background: var(--panel); border-bottom: 1px solid var(--line2); overflow: hidden; }
+.ctx .crumbs { position: static; display: flex; align-items: center; gap: 3px; background: none; border: 0; padding: 0; box-shadow: none; white-space: nowrap; font-size: 12px; }
+.ctx .crumbs svg { width: 14px; height: 14px; margin-right: 3px; }
+.ctx .crumbs button { padding: 1px 3px; font-weight: 500; }
+.ctx .crumbs .up { margin-left: 6px; color: var(--blue); }
+.chips { display: flex; gap: 6px; min-width: 0; }
+.chip { font-size: 11px; border: 1px solid var(--line); border-radius: 11px; padding: 2px 9px 2px 8px; background: var(--bg2); color: var(--text2); white-space: nowrap; }
+.chip b { font: 600 9.5px var(--mono); letter-spacing: .08em; margin-right: 5px; color: var(--muted); }
+.chip.ok, .chip.ok b { border-color: color-mix(in srgb, var(--ok-fg) 35%, transparent); background: var(--ok-bg); color: var(--ok-fg); }
+.chip.warn, .chip.warn b { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-fg); }
+.chip.err, .chip.err b { border-color: color-mix(in srgb, var(--err-fg) 35%, transparent); background: var(--err-bg); color: var(--err-fg); }
+.chip.busy, .chip.busy b { border-color: var(--sel2); background: var(--sel); color: var(--blue2); }
+.chip.ok::before, .chip.err::before, .chip.warn::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; margin-right: 5px; vertical-align: 1px; }
+.chip b { background: none !important; border: 0 !important; }
+.ctools { display: flex; align-items: center; gap: 1px; flex: none; }
+.ctools button { display: flex; align-items: center; gap: 4px; padding: 3px 6px; font-size: 12px; color: var(--text2); border-radius: 3px; }
+.ctools button:hover { background: var(--pale); }
+.ctools button.on { background: var(--sel); color: var(--text); }
+.ctools svg { width: 14px; height: 14px; }
+.ctools .vsep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+.ctools .zv { font: 11px var(--mono); color: var(--text2); min-width: 38px; text-align: center; }
+.bpanel { display: flex; flex-direction: column; background: var(--bg2); border-top: 1px solid var(--line); min-height: 0; flex: none; }
+.bpanel.shut { border-top: 1px solid var(--line); }
+.bpanel > header { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line2); background: var(--panel); flex: none; height: 31px; }
+.bpanel.shut > header { border-bottom: 0; }
+.bpanel > header .ctab { display: flex; align-items: center; gap: 6px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 7px 11px 6px; font: 500 10.5px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.bpanel > header .ctab svg { width: 14px; height: 14px; }
+.bpanel > header .ctab.on { color: var(--text); border-bottom-color: var(--blue); background: var(--bg2); }
+.bpanel > header .ctab:hover:not(.on) { color: var(--text); }
+.bpanel > header .n { font-style: normal; background: var(--pale); color: var(--blue); border-radius: 8px; padding: 0 5px; font-size: 9.5px; letter-spacing: 0; }
+.bpanel > header .n.err { background: var(--err-bg); color: var(--err-fg); }
+.bpanel > header > button:not(.ctab) { padding: 2px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg2); font-size: 11.5px; margin-left: 4px; }
+.bpanel > header > button.x, .bpanel > header > button.help { border: 0; background: none; font-size: 13px; padding: 0 5px; }
+.bpanel .pinfo { font-size: 11px; color: var(--muted); margin-right: 6px; }
+.pbody { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.pbody .dock { border-top: 0; background: var(--bg2); }
+.pscroll { flex: 1; overflow: auto; }
+.pscroll .page { padding: 10px 14px; }
+.pscroll .page > h1 { display: none; }
+.insp header { gap: 8px; }
+.insp header svg { width: 18px; height: 18px; }
+.insp header .ix { font-size: 16px; line-height: 1; padding: 0 2px; color: var(--muted); }
+.insp header .ix:hover { color: var(--text); }
+.title b { font-weight: 600; color: var(--text); }
+.title .facts { color: var(--muted); }
+.chip { flex: none; }

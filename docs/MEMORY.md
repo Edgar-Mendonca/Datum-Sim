@@ -65,7 +65,9 @@
 | `ui/src/api.ts` | Shell calls and the shapes they return |
 | `ui/src/cmds.ts` | Every command (ribbon, menus, keys, Tell Me); run events |
 | `ui/src/canvas.tsx` | The block editor: drawing, select, move, resize, wire, bend, pan/zoom, minimap, quick insert, context menu, keys |
-| `ui/src/panels.tsx` | Library panel and Inspector (block parameters, or the run settings and variables) |
+| `ui/src/panels.tsx` | Library panel and Inspector (block parameters; the run settings and variables when the model is chosen). Since 0.6.6 the Inspector shows only while something is selected (or the model's name / SOLVER chip is clicked) |
+| `ui/src/frame.tsx` | The frame around the diagram (0.6.6): the browser (Model tree, Library, Results), the bar above the diagram (crumbs, MODEL/RUN/SOLVER chips, view tools), the panel under it with five tabs (Scopes, Console, Scripts, Messages, Results); `kindIcon` gives every block kind its icon |
+| `tools/icons.py` | The coloured icon set (family palette, ink in currentColor): writes the `<symbol id="i-…">` sprite into `ui/index.html`; `--sheet` writes a contact sheet. Edit icons there, never in index.html |
 | `ui/src/scope.tsx` | uPlot scopes (live, zoom x and y, sweep overlays, cursors A/B, step marks, compare runs, stacked plots, fixed y range, PNG, 3× PNG, SVG, CSV), XY graph, the dock, Scopes and Results pages |
 | `ui/src/ribbon.tsx` | Title bar, quick access, Tell Me, the ribbon (Model, Simulate, Analyze, View, Help, contextual Format) |
 | `ui/src/backstage.tsx` | File page: examples, recent, export, options, updates |
@@ -227,7 +229,9 @@
 | 0.6.3 | Scripts kept with the model (`Model.scripts`, `Op::SetScripts`), the console panel's Scripts tab, the setup script (`run_setup` before `run`, values as overrides for that run); url/cookie updated for two advisories | ✅ |
 | 0.6.4 | Build from code: session requests add, connect, link, delete, rename, kinds (also in `serve` and the Python API: `ds.new()`, `Model.add/connect/link/delete/rename/kinds`); example `scripting`; Tell Me matches every word | ✅ |
 | 0.6.5 | Python block (`pyblock.rs`, `py/pyblock.py`): f(t, u), continuous or sampled (state allowed); `Rt::fault` stops a run with a block's own error; code box in the Inspector | ✅ |
-| 0.6.6–0.7.0 | Stage S continued: `.m` parameter import, milestone | 🔜 |
+| 0.6.6 | A professional look, step 1 (`docs/PLAN-look.md`): coloured icons (`tools/icons.py`), the plain left rail, the browser (Model tree, Library, Results), the bar above the diagram with MODEL/RUN/SOLVER chips, one panel under the diagram with five tabs, the Inspector on selection, the model's facts in the title bar (`ui/src/frame.tsx`) | ✅ |
+| 0.6.7 | A professional look, step 2: the home page in Datum Plot's style (New tiles with five new starter models, recent models with result pictures, examples by topic with result thumbnails, the version card) | 🔜 |
+| 0.6.8–0.7.0 | Stage S continued: `.m` parameter import, milestone | ⬜ |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -522,6 +526,21 @@
   - `py/tests/test_pyblock.py` reproduces the failure with a fake `python` on the PATH (it fails without the fix).
   - The second build failed in the new no-numpy test: the embedded runtime ignores PYTHONPATH (its `._pth` file), so hiding numpy that way did nothing. The test now blocks numpy inside Python (`sys.modules['numpy'] = None`), and the Python tests also pass under `python -I` (isolated, as the embedded runtime is).
   - 0.6.5 was then built again from the fixed commit.
+### 2026-12-10: Session 9 continued (a professional look: mock-ups, 0.6.6)
+- The user, before the rest of scripting: make the UI more professional, like Datum Mesh, Pipe and Flow; every icon coloured; a big improvement of the home page like Datum Plot (two screenshots).
+- Brainstorm answers: keep Sim's orange; a plain left rail (not numbered steps); yes to a model browser; start with A (window frame and icons) and B (home page); mock-ups first.
+- Mock-ups (window, home, icon sheet) were made from real data (every example run by the engine; the real DC motor diagram) and approved. Answers: layout good; all the New tiles (five new starter models); the Inspector only on selection. Recorded in `docs/PLAN-look.md`.
+- Built 0.6.6 (step 1, the frame) against the window mock-up:
+  - 96 coloured icons from `tools/icons.py` (it writes the sprite into `ui/index.html`);
+  - the rail: Diagram, Library, Variables, Scripts · Scopes, Results, Issues · Python, and Options at the foot;
+  - the browser (`frame.tsx`): Model tab (the model's name opens its run settings; blocks, subsystems, variables, scopes, analysis points, operating points, scripts, runs, with counts; filter; click selects, double-click enters a subsystem), Library tab (the old panel), Results tab (signals with final values);
+  - the bar above the diagram: crumbs (Top level › …, ↑ Up), MODEL/RUN/SOLVER chips (click: messages, results, run settings), grid, snap, sample-time colours, find, zoom, fit (the canvas's own zoom box and crumbs went);
+  - one panel under the diagram with tabs Scopes, Console, Scripts, Messages, Results (`store.bottom`); the first scope opens it on Scopes; the console tools sit on its tab bar;
+  - the Inspector only while something is selected (× or Esc closes it);
+  - the title bar shows the model's facts (blocks, subsystems, solver, time span).
+- Checks: 9 new UI checks (frame); the whole UI suite passes; the real app opened the DC motor, selected PID from the browser, ran, and printed from the console tab.
+- The `.m` import moved to 0.6.8.
+
 ## 5. Known limits and next steps
 
 - The user ran 0.1.0 on Windows (installer, Python, printing, updater work). The 0.1.2 motor library has not yet been run on a Windows PC; CI builds and tests on Windows and macOS.

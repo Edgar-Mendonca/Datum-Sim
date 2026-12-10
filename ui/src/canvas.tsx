@@ -3,7 +3,7 @@
 import { For, Show, JSX, createSignal, createMemo, createEffect, onMount, onCleanup, batch, on } from "solid-js";
 import { BlockView, WireView, Pt, num } from "./api";
 import { toast } from "./store";
-import { dview, sel, setSel, act, parent, enter, out, opts, issues, results, chans, openMenu, defOf, lib, openDialog, closeDialog, setScopes, scopes, Item, running, setView, setBackstage, showRates, rateColours, probeT } from "./store";
+import { setInspModel, dview, sel, setSel, act, parent, enter, out, opts, issues, results, chans, openMenu, defOf, lib, openDialog, closeDialog, setScopes, scopes, Item, running, setView, setBackstage, showRates, rateColours, probeT } from "./store";
 import { invoke } from "./api";
 import { C } from "./cmds";
 import { helpCard } from "./help";
@@ -414,7 +414,7 @@ export const Canvas = () => {
     else if (ctrl && k === "g") { e.preventDefault(); C.group(); }
     else if (ctrl && k === "r") { e.preventDefault(); C.flip(); }
     else if (e.key === "F2") { e.preventDefault(); C.rename(); }
-    else if (e.key === "Escape") setSel([]);
+    else if (e.key === "Escape") { setSel([]); setInspModel(false); }
     else if (e.key.startsWith("Arrow") && sel().length) {
       e.preventDefault();
       const s = e.shiftKey ? 1 : GRID, dx = e.key === "ArrowLeft" ? -s : e.key === "ArrowRight" ? s : 0, dy = e.key === "ArrowUp" ? -s : e.key === "ArrowDown" ? s : 0;
@@ -517,7 +517,6 @@ export const Canvas = () => {
     <div class="canvas" classList={{ grid: opts().grid, panning: space() || drag()?.k === "pan" }} tabindex="0" onKeyDown={keys}
       style={{ "background-size": `${GRID * 2 * zoom()}px ${GRID * 2 * zoom()}px`, "background-position": `${pan()[0]}px ${pan()[1]}px` }}
 >
-      <Crumbs />
       <svg ref={svgEl} class="dsvg" onMouseDown={down} onDblClick={dbl} onWheel={wheel} onContextMenu={ctx}>
         <defs>
           <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="warrow" /></marker>
@@ -573,19 +572,10 @@ export const Canvas = () => {
       <MiniMap />
       <Show when={showRates() && rateColours().legend.length}><div class="ratelegend"><b>Sample times</b><For each={rateColours().legend}>{([c, l]) => <span><i style={{ background: c }} />{l}</span>}</For></div></Show>
       <Show when={probe()}>{pr => <div class="probetip" style={{ left: `${pr().x}px`, top: `${pr().y}px` }}><For each={pr().text}>{l => <div>{l}</div>}</For></div>}</Show>
-      <div class="zoomctl"><button title="Zoom out" onClick={() => zoomBy(1 / 1.2)}>−</button><span>{Math.round(zoom() * 100)}%</span><button title="Zoom in" onClick={() => zoomBy(1.2)}>+</button><button title="Fit the diagram to the window" onClick={fit}>Fit</button></div>
       <Show when={running()}><div class="runbadge" onClick={() => setView("scopes")}>Running…</div></Show>
     </div>
   );
 };
-
-/** The path to the open subsystem: click a level to go back up. */
-const Crumbs = () => (
-  <Show when={(dview()?.path.length ?? 0) > 1}>
-    <div class="crumbs"><For each={dview()!.path}>{([id, name], i) => <>{i() > 0 && <span class="sep">›</span>}<button classList={{ on: id === parent() }} onClick={() => enter(id)}>{name || "Model"}</button></>}</For>
-      <button class="btn sm up" onClick={() => enter(dview()!.path[dview()!.path.length - 2][0])}>↑ Up one level</button></div>
-  </Show>
-);
 
 const MiniMap = () => {
   const box = createMemo(() => {

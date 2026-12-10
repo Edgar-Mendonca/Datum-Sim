@@ -2,15 +2,14 @@
 // model's settings when nothing is selected).
 import { For, Show, createSignal, createMemo, createEffect, on, onMount } from "solid-js";
 import { Def, BlockView, Issue, num, invoke, MyBlock } from "./api";
-import { lib, selBlocks, selWires, act, out, defOf, issues, results, chans, setView, sel, enter, setIssues, myBlocks, refreshMyBlocks, openMenu, toast, call, libGoto } from "./store";
+import { lib, selBlocks, selWires, act, out, defOf, issues, results, chans, setView, sel, setSel, enter, setIssues, myBlocks, refreshMyBlocks, openMenu, toast, call, libGoto, inspModel, setInspModel } from "./store";
+import { kindIcon } from "./frame";
 import * as D from "./dialogs";
 import { C } from "./cmds";
 import { dropBlock } from "./canvas";
 import { Help, helpCard } from "./help";
 import { Icon } from "./ui";
 
-/** A small picture of each block kind for the library. */
-const LIB_ICON: Record<string, string> = { Scope: "scope", XY: "scope", Subsystem: "sub", Inport: "wire", Outport: "wire", DCMotor: "motor", PMSM: "motor", ToFile: "csv", FromFile: "csv", ToPlot: "plot", PyBlock: "py" };
 
 /** Dragging a block from the library: plain mouse events (HTML drag and drop does not reach the
  *  diagram in every WebView). The drag starts after 4 px, so click and double-click still work. */
@@ -90,8 +89,7 @@ export const LibraryPanel = () => {
     return lib().cats.map(c => [c, lib().blocks.filter(d => d.cat === c && (!s || d.name.toLowerCase().includes(s) || d.what.toLowerCase().includes(s) || d.kind.toLowerCase().includes(s)))] as [string, Def[]]).filter(g => g[1].length);
   });
   return (
-    <aside class="lib">
-      <header><b>Library</b><Help k="library" /></header>
+    <div class="lib">
       <input class="libq" placeholder="Search blocks" value={q()} onInput={e => setQ(e.currentTarget.value)} />
       <div class="libl" ref={listEl}>
         <Show when={mine().length}>
@@ -118,7 +116,7 @@ export const LibraryPanel = () => {
                 <div class="libi" classList={{ off: !!d.planned }} title={d.planned ? `Planned for ${d.planned}: ${d.what}` : d.what}
                   onMouseDown={e => !d.planned && e.button === 0 && !(e.target as HTMLElement).closest(".help") && startDrag(e, d)}
                   onDblClick={() => !d.planned && C.addBlock(d.kind)}>
-                  <Icon n={LIB_ICON[d.kind] ?? (d.cat === "Motors" ? "motor" : "block")} /><span>{d.name}</span>
+                  <Icon n={kindIcon(d.kind, d.cat)} /><span>{d.name}</span>
                   <Show when={d.planned} fallback={<button class="help" title={`About ${d.name}`} onClick={e => { e.stopPropagation(); helpCard(`block:${d.kind}`); }}>?</button>}><small class="pill">{d.planned}</small></Show>
                 </div>
               )}</For>
@@ -129,7 +127,7 @@ export const LibraryPanel = () => {
           </div>
         )}</For>
       </div>
-    </aside>
+    </div>
   );
 };
 
@@ -198,9 +196,10 @@ export const Inspector = () => {
     return ks.length ? ks.map(([c, i]) => `${c.name} = ${num(r.last[i])}`) : null;
   };
   return (
+    <Show when={sel().length || inspModel()}>
     <aside class="insp">
       <Show when={b() && def()} fallback={<ModelPanel />}>
-        <header><b>{b()!.mask ? `${def()!.name} (masked)` : def()!.name}</b><button class="help" title={`About ${def()!.name}`} onClick={() => (b()!.mask ? D.maskHelp(b()!) : helpCard(`block:${b()!.kind}`))}>?</button></header>
+        <header><Icon n={kindIcon(b()!.kind)} /><b>{b()!.mask ? `${def()!.name} (masked)` : def()!.name}</b><span class="grow" /><button class="help" title={`About ${def()!.name}`} onClick={() => (b()!.mask ? D.maskHelp(b()!) : helpCard(`block:${b()!.kind}`))}>?</button><Close /></header>
         <div class="ibody">
           <div class="iprow"><label>Name</label><input value={name()} onChange={e => act({ Rename: { id: b()!.id, name: e.currentTarget.value } }).then(o => { if (!o) setName(b()!.name); })} /></div>
           <p class="muted iwhat">{def()!.what}</p>
@@ -219,8 +218,12 @@ export const Inspector = () => {
         </div>
       </Show>
     </aside>
+    </Show>
   );
 };
+
+/** Close the Inspector: deselect, or leave the model's settings. */
+const Close = () => <button class="ix" title="Close (deselect)" onClick={() => { setSel([]); setInspModel(false); }}>×</button>;
 
 /** Nothing selected: the run settings and the model's variables. */
 const ModelPanel = () => {
@@ -228,7 +231,7 @@ const ModelPanel = () => {
   const set = (k: string, v: string) => { const x = +v; if (v.trim() !== "" && isFinite(x)) C.setSim(k, x); };
   return (
     <>
-      <header><b>{selWires().length ? "Wire" : "Model"}</b><Help k="inspector" /></header>
+      <header><Icon n={selWires().length ? "wire" : "diagram"} /><b>{selWires().length ? "Wire" : "Model"}</b><span class="grow" /><Help k="inspector" /><Close /></header>
       <div class="ibody">
         <Show when={selWires().length}><p class="muted">A wire carries a signal from an output to an input. Drag a segment to move it; double-click a bend to remove it; Alt-drag from the wire to branch the signal to another input; press Delete to remove it.</p>
           <div class="iprow"><label>Signal name</label><input class="wnameinsp" value={selWires()[0].name ?? ""} placeholder="(none)" onChange={e => act({ NameWire: { id: selWires()[0].id, name: e.currentTarget.value } })} onKeyDown={e => { if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur(); }} /><small class="hint">Shown on the wire and in scope legends</small></div>

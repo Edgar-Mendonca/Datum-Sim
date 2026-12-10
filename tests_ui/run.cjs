@@ -106,6 +106,26 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const nports = fix.diagram.blocks.reduce((a, b) => a + b.ins.length + b.outs.length, 0);
   check("every port is drawn", (await p.$$(".port")).length === nports);
   check("ribbon tabs", JSON.stringify(await p.$$eval(".tabs > button:not(.file)", els => els.map(e => e.textContent))) === JSON.stringify(["Model", "Simulate", "Analyze", "Results", "Modules", "View", "Help"]));
+  // 0.6.6: the frame — coloured icons, a plain rail, the browser on the Model tab, the bar above the
+  // diagram with the model's state, one panel under it, and the Inspector only on selection.
+  check("icons are coloured (the sprite uses the family palette)", await p.$$eval("svg symbol", ss => ss.length >= 90 && ss.filter(s => /#[0-9A-F]{6}/i.test(s.innerHTML)).length >= 80));
+  check("the rail lists the pages and Options", JSON.stringify(await p.$$eval(".side button", bs => bs.map(b => b.title))) === JSON.stringify(["Diagram", "Library", "Variables", "Scripts", "Scopes", "Results", "Issues", "Python", "Options"]));
+  check("the browser opens on the Model tab with the model's blocks", (await p.$eval(".btabs button.on", b => b.dataset.tab)) === "model" && (await p.$$(".tree .tr")).length >= fix.diagram.blocks.length && (await p.textContent(".tree .tr.b")).includes(fix.state.name));
+  check("the Inspector is hidden until something is selected", !(await p.$(".insp")));
+  check("the bar above the diagram shows the model, run and solver", JSON.stringify(await p.$$eval(".ctx .chip b", bs => bs.map(b => b.textContent))) === JSON.stringify(["MODEL", "RUN", "SOLVER"]) && (await p.textContent(".ctx .crumbs")).includes("Top level"));
+  check("the panel under the diagram has five tabs and starts shut", JSON.stringify(await p.$$eval(".bpanel .ctab", bs => bs.map(b => b.dataset.tab))) === JSON.stringify(["scopes", "console", "scripts", "messages", "results"]) && !!(await p.$(".bpanel.shut")));
+  await p.click('.tree .tr:has-text("PID")');
+  await p.waitForTimeout(150);
+  check("clicking a block in the browser selects it and opens the Inspector", (await p.textContent(".insp header")).includes("PID controller") && !!(await p.$('.tree .tr.on:has-text("PID")')));
+  await p.click(".insp header .ix");
+  await p.waitForTimeout(100);
+  check("× closes the Inspector", !(await p.$(".insp")));
+  await p.click(".tree .tr.b");
+  await p.waitForTimeout(100);
+  check("the model's name shows its run settings in the Inspector", (await p.textContent(".insp")).includes("Stop time"));
+  await p.click(".insp header .ix");
+  await p.click('.btabs button[data-tab="library"]');
+  await p.waitForTimeout(100);
   check("library lists categories with planned blocks dimmed", (await p.$$(".libc")).length >= 8 && (await p.$$(".libi.off")).length >= 1);
   // The library's parts, found by the search box (it searches folded groups too).
   const libHas = async (...names) => {
