@@ -15,6 +15,8 @@ A professional look, step 1: **the window's frame**, built against approved mock
 - **The Inspector appears when you select something**, so the diagram has more room. × or Esc closes it.
 - **The title bar shows the model's facts**: blocks, subsystems, solver and time span.
 
+- **Security:** serde_json updated to 1.0.157 for three new advisories (RUSTSEC-2026-0649, -0650, -0659).
+
 Next: the home page (0.6.7), then importing parameter files (.m) (0.6.8).
 
 ## 0.6.5 — 2026-12-04
