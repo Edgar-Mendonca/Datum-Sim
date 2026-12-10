@@ -289,6 +289,26 @@ impl Session {
         Ok(())
     }
 
+    /// Read a parameter file's plain assignments into the model's variables, as one edit (0.6.9).
+    /// The file is read, never run; the answer lists what was added, changed and skipped.
+    pub fn import_params(&mut self, text: &str) -> Result<Value, String> {
+        let mut known = std::collections::BTreeMap::new();
+        for v in &self.doc.m.vars {
+            if let Ok(x) = crate::expr::eval(&v.expr, &|n| known.get(n).cloned()) {
+                known.insert(v.name.clone(), x);
+            }
+        }
+        let r = crate::mfile::read(text, &known);
+        let (vars, added, changed) = crate::mfile::merge(&self.doc.m.vars, &r.vars);
+        if added + changed > 0 {
+            self.doc.apply(Op::SetVars { vars })?;
+        }
+        Ok(json!({
+            "added": added, "changed": changed, "read": r.vars.iter().map(|v| &v.name).collect::<Vec<_>>(),
+            "skipped": r.skipped.iter().map(|(l, t, w)| json!({ "line": l, "text": t, "why": w })).collect::<Vec<_>>(),
+        }))
+    }
+
     pub fn set_param(&mut self, block: &str, key: &str, value: &str) -> Result<(), String> {
         let id = block_at(&self.doc.m, block)?.id;
         self.doc.apply(Op::SetParam { id, key: key.into(), value: value.into() })?;
@@ -361,6 +381,17 @@ impl Session {
             "set_var" => {
                 self.set_var(s("name")?, &num_or_text(q.get("value").ok_or("'set_var' needs \"value\"")?)?)?;
                 Ok(json!(true))
+            }
+            "import_params" => {
+                let text = match (q.get("text").and_then(Value::as_str), q.get("path").and_then(Value::as_str)) {
+                    (Some(t), _) => t.to_string(),
+                    (None, Some(p)) => {
+                        let b = std::fs::read(p).map_err(|e| format!("Could not read {p}: {e}"))?;
+                        String::from_utf8_lossy(&b).into_owned()
+                    }
+                    _ => return Err("'import_params' needs \"path\" (a parameter file) or \"text\"".into()),
+                };
+                self.import_params(&text)
             }
             "set_param" => {
                 self.set_param(s("block")?, s("key")?, &num_or_text(q.get("value").ok_or("'set_param' needs \"value\"")?)?)?;
@@ -441,7 +472,7 @@ impl Session {
 /// Whether a request changes the model (the app applies it to the open model under its lock;
 /// the others may run on a copy, so a long run does not hold the window up).
 pub fn changes(q: &Value) -> bool {
-    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim" | "add" | "connect" | "link" | "delete" | "rename"))
+    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim" | "add" | "connect" | "link" | "delete" | "rename" | "import_params"))
 }
 
 /// The Python console's requests on the app's open model (0.6.2): the same requests as `serve`,
@@ -467,6 +498,29 @@ mod tests {
     /// Building a model from requests (0.6.4): a first-order loop from nothing runs to its exact
     /// answer 1 − e^(−t); each add is one undo; ports by number or label; physical links; and the
     /// mistakes a script makes get plain errors naming what is there.
+    /// A parameter file into the variables (0.6.9): one undoable edit; an existing name changes,
+    /// new names are added and the run uses them; what cannot be read is listed.
+    #[test]
+    fn import_a_parameter_file() {
+        let mut s = Session::new();
+        s.handle(&json!({ "cmd": "new", "example": "msd" })).unwrap();
+        let k0 = s.doc.m.vars.len();
+        let r = s.handle(&json!({ "cmd": "import_params", "text": "k = 40;  % [N/m] stiffer spring\nwn = sqrt(k/m);\nfor i = 1:3\nend\n" })).unwrap();
+        assert_eq!((r["added"].as_u64(), r["changed"].as_u64()), (Some(1), Some(1)), "{r}");
+        assert_eq!(r["skipped"].as_array().unwrap().len(), 2, "{r}");
+        assert_eq!(s.doc.m.vars.len(), k0 + 1);
+        let k = s.doc.m.vars.iter().find(|v| v.name == "k").unwrap();
+        assert_eq!((k.expr.as_str(), k.unit.as_str(), k.note.as_str()), ("40", "N/m", "stiffer spring"));
+        // The run uses k = 40: x settles at F/k = 10/40.
+        let r = s.run(&BTreeMap::new()).unwrap();
+        let x = *r.y[0].last().unwrap();
+        assert!((x - 0.25).abs() < 0.01, "{x}");
+        // One edit: undo puts the model's own variables back.
+        s.doc.undo();
+        assert_eq!(s.doc.m.vars.len(), k0);
+        assert!(changes(&json!({ "cmd": "import_params" })));
+    }
+
     #[test]
     fn build_a_model_from_requests() {
         let mut s = Session::new();

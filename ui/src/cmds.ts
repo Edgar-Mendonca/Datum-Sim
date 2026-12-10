@@ -138,6 +138,12 @@ export const C = {
   },
   sweep: () => D.sweepDialog(),
   vars: () => setView("vars"),
+  importParams: async () => {
+    if (running()) return toast("Stop the run first.");
+    const r = await invoke<{ out: Out } & D.ImportReport | null>("import_params", { path: null }).catch(e => { toast(String(e)); return null; });
+    if (!r) return;
+    setOut(r.out); refreshView(); D.importReport(r);
+  },
   view: (v: View) => setView(v),
   zoomIn: () => zoomBy(1.2), zoomOut: () => zoomBy(1 / 1.2), fit,
 

@@ -96,7 +96,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.3 ✅ | **Script editor** and **setup scripts** saved with the model, run before every simulation |
 | 0.6.4 ✅ | **Build models from code**: add blocks and wires from Python; scripting examples |
 | 0.6.5 ✅ | **Python block**: a block whose behaviour is a Python function |
-| 0.6.9 | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
+| 0.6.9 ✅ | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
 | **0.7.0** | **Milestone**: verification record, docs |
 
 ### Stage U: easy to find your way (0.7.1 → 0.8.0)

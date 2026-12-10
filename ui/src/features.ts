@@ -26,7 +26,6 @@ export const FEATS: Feat[] = [
   // ---- Stage C: physical components (0.4.x → 0.5.0)
 
   // ---- Stage S: scripting, the Datum way (0.6.x → 0.7.0)
-  f("mimport", "model", "Exchange", "0.6.9", "Import Parameters (.m)", "import", "Read plain assignments (J = 0.01; wn = 2*pi*50;) from a parameter file into model variables. The file is read, never run.", [{ k: "pick", l: "Parameter file", what: "file" }]),
 
   // ---- Stage U: easy to find your way (0.7.x → 0.8.0), its own plan first
 

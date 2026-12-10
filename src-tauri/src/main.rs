@@ -366,6 +366,21 @@ async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Opti
     Ok(Some(out(&a)))
 }
 
+/// Model › Import Parameters (0.6.9): a parameter file's plain assignments into the model's
+/// variables, as one edit. The file is read, never run. The answer is the report and the model.
+#[tauri::command]
+async fn import_params(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Option<Value>> {
+    let Some(path) = path.map(PathBuf::from).or_else(|| pick(&app, "Parameter file", &["m", "txt"])) else { return Ok(None) };
+    let mut a = st.lock();
+    if a.run.running {
+        return Err("Stop the running simulation first.".into());
+    }
+    let mut r = datum_core::api::app_request(&mut a.doc, &json!({ "cmd": "import_params", "path": path.display().to_string() }))?;
+    r["file"] = json!(path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default());
+    r["out"] = serde_json::to_value(out(&a)).map_err(|e| e.to_string())?;
+    Ok(Some(r))
+}
+
 #[tauri::command]
 async fn save(app: AppHandle, st: State<'_, St>, as_new: bool) -> R<Option<Out>> {
     let (known, name) = {
@@ -1039,7 +1054,7 @@ fn main() {
             robot_frames,
             run_pace,
             control::trim,
-            state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, save, save_file,
+            state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params, save, save_file,
             run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop, run_setup,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update
         ])

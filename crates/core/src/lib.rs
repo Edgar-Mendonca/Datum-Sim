@@ -16,6 +16,7 @@ pub mod linalg;
 pub mod linearise;
 pub mod lti;
 pub mod measure;
+pub mod mfile;
 pub mod model;
 pub mod motors;
 pub mod physical;

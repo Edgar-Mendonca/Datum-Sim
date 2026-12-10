@@ -45,6 +45,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
           if (c === "save_myblock" || c === "add_myblock") return c === "save_myblock" ? "/blocks/x.dsimblock" : { ...f.state, created: [998] };
           if (c === "new_model") return f.state;
+          if (c === "import_params") return { file: "C:\\models\\motor_params.m", added: 1, changed: 1, read: ["Kp", "wn"], skipped: [{ line: 7, text: "if x > 1", why: "control flow is not read" }, { line: 9, text: "load('data.mat')", why: "cannot be read: strings" }], out: f.state };
           if (c === "lin_analysis") return f.lin;
           if (c === "trim_info") return [["Level"], 4];
           if (c === "robot_frames") return f.frames6;
@@ -847,6 +848,16 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.tabs > button:text-is("View")');
   await p.click(".plannedchk");
   await p.click('.tabs > button:text-is("Model")');
+
+  // 13d. Import Parameters (0.6.9): the report lists what was read and every skipped line with its number.
+  await p.click('.ribbon button:has-text("Import Parameters")');
+  await p.waitForTimeout(250);
+  const rep = await p.textContent(".dlg .imprep").catch(() => "");
+  check("Import Parameters reports what was read", rep.includes("motor_params.m") && rep.includes("1 added, 1 changed") && rep.includes("Kp, wn"), rep);
+  check("the report lists the skipped lines with their numbers", (await p.$$(".dlg table.skipped tr")).length === 2 && rep.includes("if x > 1") && rep.includes("9"), rep);
+  await p.click(".dlg footer .btn");
+  await p.waitForTimeout(100);
+  check("the report closes", (await p.$$(".dlg .imprep")).length === 0);
 
   // 14. Every view and File page opens without errors.
   for (const v of ["Variables", "Scopes", "Results", "Issues", "Diagram"]) { await p.click(`.side button[title="${v}"]`); await p.waitForTimeout(150); }

@@ -50,6 +50,18 @@ class Api(unittest.TestCase):
                 with ds.open(p) as m2:
                     self.assertEqual(m2.blocks["PID"]["params"]["P"], "50")
 
+    def test_import_params(self):
+        with tempfile.TemporaryDirectory() as d, ds.example("msd") as m:
+            p = os.path.join(d, "params.m")
+            with open(p, "w") as fh:
+                fh.write("k = 40;  % [N/m] stiffer spring\nwn = sqrt(k/m);\ndisp(k)\n")
+            r = m.import_params(p)
+            self.assertEqual((r["added"], r["changed"]), (1, 1))
+            self.assertEqual([s["line"] for s in r["skipped"]], [3])
+            self.assertEqual(m.variables["k"], "40")
+            r = m.run(stop=20)
+            self.assertAlmostEqual(r.final(r.names[0]), 0.25, delta=0.01)
+
     def test_examples_list(self):
         ids = [i for i, _ in ds.examples()]
         self.assertIn("msd", ids)

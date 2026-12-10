@@ -107,12 +107,12 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.5)",
+      "when": "Now (0.6.9)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
         "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
         "Building models from code (0.6.4), and a Python block (0.6.5)",
-        "Importing plain parameter files (.m) into model variables"
+        "Importing plain parameter files (.m) into model variables (0.6.9)"
       ]
     },
     {

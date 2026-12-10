@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.9 — 2026-12-10
+
+Importing parameter files (.m).
+
+- **Import Parameters** (Model › Variables, and on the Variables page) reads a parameter file (.m) into the model's variables. Plain assignments like `J = 0.01;` and `wn = 2*pi*50;` become variables; a value may use names set earlier in the file or already in the model. The file is read, never run.
+- A comment after a value becomes the variable's note, and a unit in brackets at its start (`% [N/m] spring rate`) becomes its unit. `motor.R = 1.2` becomes `motor_R`.
+- Lines that are not plain assignments (if, for, function calls, text, cells) are skipped, and the report lists each one with its line number and the reason.
+- The import is one edit: Undo puts the variables back.
+- Python: `model.import_params("params.m")`.
+
+Next: the 0.7.0 milestone (verification record and docs).
+
 ## 0.6.8 — 2026-12-10
 
 A fix to the new home page.

@@ -47,6 +47,7 @@
 | `crates/core/src/pyblock.rs`, `py/pyblock.py` | The Python block (0.6.5): one Python process per block, started on its first evaluation (a check never starts Python) and shared by its clones; `{"load"}` then `{"t","u"}` lines; continuous (pure f) or sampled (f once per sample, cached between out() and update(), may keep state); errors become the block's `fault()`, which the run loop turns into the run's error. The host sets the interpreter: the app (`py::pyblock_paths`, the runtime unpacked before a run that needs it), the CLI (DATUM_PYTHON or python3/python, the script beside the program or in the repository) |
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
+| `crates/core/src/mfile.rs` | Parameter files (.m): split into statements (comments, `%{ %}`, `...`, `;`/`,`, matrices), translate to `expr` syntax, evaluate, merge into the model's variables (0.6.9) |
 | `crates/core/src/measure.rs` | Value at a time (probe, cursors) and step-response marks (10–90 % rise, peak, overshoot, 2 % settling) |
 | `crates/core/src/linalg.rs` | Dense LU with pivoting (for the stiff solver) |
 | `crates/core/src/route.rs` | Orthogonal wire routing on a sparse grid (bend and shared-segment penalties, user bend points) |
@@ -232,7 +233,8 @@
 | 0.6.6 | A professional look, step 1 (`docs/PLAN-look.md`): coloured icons (`tools/icons.py`), the plain left rail, the browser (Model tree, Library, Results), the bar above the diagram with MODEL/RUN/SOLVER chips, one panel under the diagram with five tabs, the Inspector on selection, the model's facts in the title bar (`ui/src/frame.tsx`) | ✅ |
 | 0.6.7 | A professional look, step 2: the home page in Datum Plot's style. New tiles with drawn pictures and five starter models (`examples::STARTERS`: new-loop, new-drive, new-circuit, new-mech, new-robot; not listed as examples; `verify::starters_run` checks their known answers); Recent with a picture of each saved model's last run (window storage, `keepRecentThumb` in `cmds.ts` finish); Examples with a count, chips, search, sub-headings (`GROUPS` in `backstage.tsx`) and a picture of each example's real result (`ui/src/thumbs.json` from `cargo run --release -p datum-core --example thumbs`; `verify::every_example_has_a_thumbnail`) | ✅ |
 | 0.6.8 | Fix: the File sidebar uses the family's line icons (`SIDEBAR` in `tools/icons.py`, symbols `i-bs-*`, copied from Datum Plot); the coloured set forced to white made filled shapes into blobs | ✅ |
-| 0.6.9–0.7.0 | Stage S continued: `.m` parameter import, milestone | ⬜ |
+| 0.6.9 | Import parameter files (.m) (`mfile.rs`): plain assignments become model variables, read and never run; a `[unit]` at the start of the comment becomes the unit, the rest the note; `s.f` becomes `s_f`; values may use earlier names and the model's; control flow, calls, strings and cells are skipped and listed by line; one edit (undo); session request `import_params` (text or path), shell command `import_params`, Model › Import Parameters and the Variables page, `Model.import_params(path)` in Python | ✅ |
+| 0.7.0 | Milestone: verification record, docs | ⬜ |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
@@ -556,6 +558,14 @@
 - Cause: 0.6.7 forced the coloured icons to white with a CSS filter, so filled shapes (save, new, open, print) became solid blobs.
 - Fix: the sidebar uses the family's plain line icons copied from Datum Plot (`SIDEBAR` in `tools/icons.py` → `i-bs-*`), in the sidebar's text colour; no filter. A UI check asserts every sidebar icon is an `i-bs-` symbol without palette colours and no filter is applied.
 - The `.m` import moved to 0.6.9.
+
+### 2026-12-10: Session 9 continued (0.6.9, importing parameter files)
+- The user: "go ahead with 0.6.9 .m import".
+- Engine: `mfile.rs` reads a parameter file without running it. Each `name = value` statement is translated (`.*` `./` `.^` `**`, `s.f` → `s_f`) and evaluated with `expr::eval` against the model's variables and the names read so far; the last assignment wins. Anything else (control flow, function calls, strings, transposes, cells, handles, errors) is skipped with its line number and reason.
+- Decision: a value is kept as its text (`sqrt(k/m)` stays an expression), so the variable follows later edits like any other; it is evaluated only to check it.
+- Decision: the import is one edit (`Op::SetVars`), so Undo restores the model's variables in one step; a name already in the model takes the new value, unit and note.
+- Window: Model › Variables › Import Parameters and a button on the Variables page; the report dialog lists the counts, the names read and each skipped line. Tell Me entry, help card `mimport`; the planned `mimport` entry left `features.ts`.
+- Checks: `mfile` unit tests, `api::import_a_parameter_file` (msd: k = 40 settles at 0.25; undo), Python `test_import_params`, a UI check of the report, and the real app (msd: picker, report with four skipped lines, run, undo).
 
 ## 5. Known limits and next steps
 

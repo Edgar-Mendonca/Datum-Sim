@@ -98,7 +98,7 @@ export const VarsPage = () => {
           <td><input value={r.unit} onChange={e => put(i(), "unit", e.currentTarget.value)} style={{ width: "90px" }} /></td>
           <td><input value={r.note} onChange={e => put(i(), "note", e.currentTarget.value)} /></td>
           <td><button class="x" title="Remove" onClick={() => setRows(rows().filter((_, j) => j !== i()))}>×</button></td></tr>}</For></tbody></table>
-      <p><button class="btn" onClick={() => setRows([...rows(), { name: "", expr: "0", unit: "", note: "" }])}>+ Add variable</button> <button class="btn pri" onClick={save}>Save variables</button> <button class="btn" onClick={() => setRows(out()?.vars.map(v => ({ ...v })) ?? [])}>Undo changes</button></p>
+      <p><button class="btn" onClick={() => setRows([...rows(), { name: "", expr: "0", unit: "", note: "" }])}>+ Add variable</button> <button class="btn pri" onClick={save}>Save variables</button> <button class="btn" onClick={async () => { await C.importParams(); setRows(out()?.vars.map(v => ({ ...v })) ?? []); }}>Import Parameters…</button> <button class="btn" onClick={() => setRows(out()?.vars.map(v => ({ ...v })) ?? [])}>Undo changes</button></p>
     </div>
   );
 };
@@ -317,6 +317,22 @@ export const glossary = () => openDialog(() => {
 });
 
 /** Recover unsaved work after a crash. */
+/** The report after Import Parameters: what was read and what was skipped. */
+export type ImportReport = { file: string; added: number; changed: number; read: string[]; skipped: { line: number; text: string; why: string }[] };
+export const importReport = (r: ImportReport) => openDialog(() => (
+  <Dialog title="Import Parameters" help="mimport">
+    <div class="imprep">
+      <p>Read <b>{r.file}</b>. The file was read, never run.</p>
+      <p>{r.added} added, {r.changed} changed{r.read.length - r.added - r.changed > 0 ? `, ${r.read.length - r.added - r.changed} unchanged` : ""}. Undo puts the variables back.</p>
+      <Show when={r.read.length}><p class="names">{r.read.join(", ")}</p></Show>
+      <Show when={r.skipped.length} fallback={<p>Every line was read.</p>}>
+        <h4>{r.skipped.length} line{r.skipped.length === 1 ? "" : "s"} not read</h4>
+        <table class="skipped"><tbody><For each={r.skipped}>{s => <tr><td>{s.line}</td><td><code>{s.text}</code></td><td>{s.why}</td></tr>}</For></tbody></table>
+      </Show>
+    </div>
+  </Dialog>
+));
+
 export const recoverDialog = (name: string, saved: string, done: () => void) => openDialog(() => (
   <Dialog title="Recover unsaved work?" okText="Recover" cancel="Discard" ok={async () => { const r = await call<Out>("recover", { keep: true }); if (r) { setOut(r); done(); } }}>
     <p>Datum Sim closed before “{name}” was saved. A copy from {saved} was kept.</p>

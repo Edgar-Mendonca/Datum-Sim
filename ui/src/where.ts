@@ -17,6 +17,7 @@ export const TASKS: Task[] = [
   t("Group blocks into a subsystem", "subsystem group nest", "model", "Subsystems", "Create Subsystem"),
   t("Give a subsystem its own parameters", "mask parameters icon", "model", "Subsystems", "Mask"),
   t("Set model variables (Kp, R, L …)", "variables parameters workspace constants", "model", "Variables", "Variables"),
+  t("Import parameters from a .m file", "import parameters m file script assignments workspace load", "model", "Variables", "Import Parameters"),
   t("Find a block or a signal", "search find locate", "model", "Arrange", "Find"),
   t("Tidy the diagram", "align arrange snap grid fit", "model", "Arrange", "Align Left"),
   t("Type Python commands (variables, runs, control design)", "python console script code command line repl numpy control tf", "model", "Scripting", "Python Console"),
