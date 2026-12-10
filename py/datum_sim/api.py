@@ -167,10 +167,12 @@ class Model:
             self._e.ask("set_var", name=k, value=v)
         return self
 
-    def import_params(self, path):
+    def import_params(self, path, preview=False):
         """Read plain assignments (J = 0.01; wn = 2*pi*50;) from a parameter file (.m) into the model
-        variables. The file is read, never run. Returns {added, changed, read, skipped: [{line, text, why}]}."""
-        return self._e.ask("import_params", path=os.fspath(path))
+        variables. The file is read, never run; each variable keeps the value the file gives it at
+        that line. Returns {applied, added, changed, read, vars: [{line, name, value, formula, unit,
+        note, old, change}], skipped: [{line, text, why}]}. preview=True changes nothing."""
+        return self._e.ask("import_params", path=os.fspath(path), preview=bool(preview))
 
     def set_param(self, block, key, value):
         """Set a block parameter: m.set_param("PID", "P", 120) or ("Motor/Gain", "k", "2*R")."""

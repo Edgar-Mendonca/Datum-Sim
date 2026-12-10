@@ -138,11 +138,16 @@ export const C = {
   },
   sweep: () => D.sweepDialog(),
   vars: () => setView("vars"),
-  importParams: async () => {
+  importParams: async (after?: () => void) => {
     if (running()) return toast("Stop the run first.");
-    const r = await invoke<{ out: Out } & D.ImportReport | null>("import_params", { path: null }).catch(e => { toast(String(e)); return null; });
+    const r = await invoke<D.ImportReport | null>("import_params", { path: null, preview: true }).catch(e => { toast(String(e)); return null; });
     if (!r) return;
-    setOut(r.out); refreshView(); D.importReport(r);
+    D.importPreview(r, async () => {
+      const a = await invoke<{ out: Out; added: number; changed: number } | null>("import_params", { path: r.path, preview: false }).catch(e => { toast(String(e)); return null; });
+      if (!a) return false;
+      setOut(a.out); refreshView(); after?.();
+      toast(`Imported ${r.file}: ${a.added} added, ${a.changed} changed.`);
+    });
   },
   view: (v: View) => setView(v),
   zoomIn: () => zoomBy(1.2), zoomOut: () => zoomBy(1 / 1.2), fit,

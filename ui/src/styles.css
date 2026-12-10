@@ -1129,3 +1129,13 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .imprep table.skipped { border-collapse: collapse; width: 100%; font-size: 12px; }
 .imprep table.skipped td { padding: 3px 6px; border-top: 1px solid var(--line); vertical-align: top; }
 .imprep table.skipped td:first-child { color: var(--muted); text-align: right; width: 3em; }
+.imprep table.impvars { border-collapse: collapse; width: 100%; font-size: 12px; margin: 6px 0 4px; }
+.imprep table.impvars th { text-align: left; font-weight: 600; color: var(--muted); padding: 3px 6px; }
+.imprep table.impvars td { padding: 3px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+.imprep table.impvars td:first-child { color: var(--muted); text-align: right; width: 3em; }
+.imprep table.impvars .f { color: var(--muted); font-size: 11px; }
+.imprep .chg { font-size: 11px; padding: 1px 6px; border-radius: 8px; background: var(--panel2); }
+.imprep tr.added .chg { background: #DDEFD9; color: #24572A; }
+.imprep tr.changed .chg { background: #FBE3D3; color: #8A3A0C; }
+:root[data-theme="dark"] .imprep tr.added .chg { background: #23402A; color: #BFE3C4; }
+:root[data-theme="dark"] .imprep tr.changed .chg { background: #4A2A15; color: #F5C9A8; }

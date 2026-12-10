@@ -82,7 +82,7 @@
 | `tests_ui/run.cjs` | 61 UI checks of the built window with a mocked bridge (the fixture also holds the induction motor start's diagram) |
 | `tests_ui/realapp.sh` | Screenshots of the real app under Xvfb (xdotool steps) |
 | `docs/verification/2026-10-27.md`, `2026-10-28.md`, `2026-10-29.md` | Verification records: 0.1.0 (solvers, blocks), 0.1.2 (motors and drives), 0.1.4 (discrete control, motor extras, power balance): what was checked, numbers, what was not |
-| `docs/PLAN-0.1.md`, `docs/PLAN-0.1.x.md`, `docs/PLAN-0.2.md`, `docs/PLAN-0.3.md`, `docs/COMPARISON.md` (internal: industry comparison at 0.2.0), `docs/site.json`, `CHANGELOG.md` | The plans, the public summary and roadmap, the change log |
+| `docs/PLAN-0.1.md`, `docs/PLAN-0.1.x.md`, `docs/PLAN-0.2.md`, `docs/PLAN-0.3.md`, `docs/COVERAGE.md` (internal: what a simulator is expected to do and what we cover, rewritten at 0.6.10; was the comparison at 0.2.0), `docs/site.json`, `CHANGELOG.md` | The plans, the public summary and roadmap, the change log |
 
 ### Release flow
 
@@ -234,8 +234,12 @@
 | 0.6.7 | A professional look, step 2: the home page in Datum Plot's style. New tiles with drawn pictures and five starter models (`examples::STARTERS`: new-loop, new-drive, new-circuit, new-mech, new-robot; not listed as examples; `verify::starters_run` checks their known answers); Recent with a picture of each saved model's last run (window storage, `keepRecentThumb` in `cmds.ts` finish); Examples with a count, chips, search, sub-headings (`GROUPS` in `backstage.tsx`) and a picture of each example's real result (`ui/src/thumbs.json` from `cargo run --release -p datum-core --example thumbs`; `verify::every_example_has_a_thumbnail`) | ✅ |
 | 0.6.8 | Fix: the File sidebar uses the family's line icons (`SIDEBAR` in `tools/icons.py`, symbols `i-bs-*`, copied from Datum Plot); the coloured set forced to white made filled shapes into blobs | ✅ |
 | 0.6.9 | Import parameter files (.m) (`mfile.rs`): plain assignments become model variables, read and never run; a `[unit]` at the start of the comment becomes the unit, the rest the note; `s.f` becomes `s_f`; values may use earlier names and the model's; control flow, calls, strings and cells are skipped and listed by line; one edit (undo); session request `import_params` (text or path), shell command `import_params`, Model › Import Parameters and the Variables page, `Model.import_params(path)` in Python | ✅ |
-| 0.7.0 | Milestone: verification record, docs | ⬜ |
-| 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
+| 0.6.10 | The import made exact (the technical study's P0): values not formulas (`mfile::literal`, shortest round-trip text), `.*` element-wise in `expr` (`Node::Bin('.')`), nothing read inside if/for/while/switch/try/function blocks however deep, a unit or note change alone counts (`mfile::Change`), a preview first (`import_params` with `preview`, the window's preview dialog with Import) | ✅ |
+| 0.6.11 | Setup parity: one prepare step for Run, sweeps, analyses, command line and Python; the CLI uses the installed app's Python or stops clearly; effective inputs recorded with each run | ⬜ |
+| 0.6.12 | README and support matrix generated from the source | ⬜ |
+| 0.7.0 | Milestone: scripting verification record, packaged-app smoke test, docs | ⬜ |
+| 0.7.1–0.8.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
+| 0.8.1–0.9.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written); then V (diagnostics, reference cases), D, E, F | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
 | 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
 | 0.10.x | Linux and macOS, fast mode, variants | ⬜ |
@@ -309,9 +313,9 @@
 - The user: "plan 0.3 control design". Wrote `docs/PLAN-0.3.md`: analysis points and linearising whole models (central differences on the compiled model; z for single-rate discrete loops); trim (Levenberg–Marquardt); loop Bode and margins, Nyquist, root locus, sensitivity; a PID tuner (bandwidth and phase margin sliders, Ziegler–Nichols, SIMC) with the maths in Rust; live tuning of variables marked tunable, with real-time pacing; buses and algebraic loops as an option. Proposed releases 0.2.1–0.2.5 then 0.3.0. Six questions wait for the user. Nothing built.
 
 ### 2026-11-02: Session 7 (comparisons)
-- Quick comparison in chat with open tools (MatCraft is a MATLAB-like Rust environment, not a block-diagram tool; PathSim/PathView, bdsim, Xcos, OpenModelica, Hopsan).
+- Quick comparison in chat with the open-source block-diagram and modelling tools.
 - Cleanup: style comments no longer name commercial products; trademark line in README and NOTICE.
-- Wrote `docs/COMPARISON.md` in the family pattern (as Plot's PLAN-0.1 §1–2): how Simulink, PLECS, Xcos, OpenModelica and Datum Sim think; feature tables (✓ ◐ — with our release); coverage by area (control design ≈ 25 % today, ≈ 75 % after 0.3); suggestions: keep 0.3 next, add an automation release (command line + Python API), drive extras (FFT/THD, SVPWM, dead time and losses), keep code generation out of scope. Internal document: product names never go into public words.
+- Wrote `docs/COMPARISON.md` (now `docs/COVERAGE.md`, without product names since 2026-12-10) in the family pattern: how the tools think; feature tables (✓ ◐ — with our release); coverage by area (control design ≈ 25 % today, ≈ 75 % after 0.3); suggestions: keep 0.3 next, add an automation release (command line + Python API), drive extras (FFT/THD, SVPWM, dead time and losses), keep code generation out of scope. Internal document: product names never go into public words.
 
 ### 2026-11-02: Session 7 (0.2.1 automation)
 - The user: "automation first". Built `api.rs` (session), `crates/cli` (datum-sim-cli), `py/datum_sim/api.py` and `py/pyproject.toml`, Help › Automation; CI runs the Python tests after cargo test; the release builds the CLI, tests the Python API on the bundled Python and installs the CLI next to the app.
@@ -320,7 +324,7 @@
 
 ### 2026-11-07: Session 9 (comparison and roadmap)
 - The user asked where the app stands, whether an open-source tool stands a chance against the industry standard, and for a plan in small steps without jumping versions (no rush to 1.0).
-- Brought `docs/COMPARISON.md` up to 0.2.1: automation rows, an open-source field table (§4), coverage by stage (§5) and an honest answer (§6): not a replacement for the industry standard (code generation, certification, hardware in the loop, ecosystem); yes as the first free tool to learn, sketch and check dynamic systems and drives, beside the paid tools.
+- Brought `docs/COMPARISON.md (now COVERAGE.md)` up to 0.2.1: automation rows, an open-source field table (§4), coverage by stage (§5) and an honest answer (§6): not a replacement for the industry standard (code generation, certification, hardware in the loop, ecosystem); yes as the first free tool to learn, sketch and check dynamic systems and drives, beside the paid tools.
 - Wrote `docs/ROADMAP.md`: stages A control design (0.2.2–0.3.0, PLAN-0.3 renumbered, drive tuning added as 0.2.6), B drives (0.3.x: FFT/THD, SVPWM, losses, thermal, saturation, nameplate), C physical (0.4.x), D exchange (0.5.x), E studies and logic (0.6.x), F reach and speed (0.7.x). Rules: small patches, fixes take the next number, a minor number closes a stage. Five questions for the user (§6). Nothing built; waiting.
 - Pulled the user's README commit (Datum family section).
 
@@ -566,6 +570,14 @@
 - Decision: the import is one edit (`Op::SetVars`), so Undo restores the model's variables in one step; a name already in the model takes the new value, unit and note.
 - Window: Model › Variables › Import Parameters and a button on the Variables page; the report dialog lists the counts, the names read and each skipped line. Tell Me entry, help card `mimport`; the planned `mimport` entry left `features.ts`.
 - Checks: `mfile` unit tests, `api::import_a_parameter_file` (msd: k = 40 settles at 0.25; undo), Python `test_import_params`, a UI check of the report, and the real app (msd: picker, report with four skipped lines, run, undo).
+
+### 2026-12-10: Session 9 continued (the technical study, 0.6.10)
+- The user asked for a brainstorm of where we stand against what a full simulator offers, then shared their own technical study of 0.6.9 (kept out of the repository by their choice).
+- Checked the study's findings against the code. All four importer cases reproduced: `C=A.*B` became the matrix product with no error; `x=37` inside `if false … end` was imported; `a=2; b=a; a=3;` stored `b = a`, which then failed the check; a unit-only change counted as no change. The setup script runs only for Run in the window (not sweeps, analyses, the CLI or Python), and the README still said 84 blocks.
+- The user's answers: fix the import at once (0.6.10); the CLI uses the installed app's Python for setup scripts or stops clearly; drive studies before stage U; no measured data yet; **no commercial product named anywhere in the repository, internal files included**.
+- Decisions: correctness before breadth; the roadmap gains Drive studies (0.7.x) and stage V (diagnostics and reference cases, after U); D, E and F move down; FMU import comes before export. `docs/COMPARISON.md` became `docs/COVERAGE.md` with no product names; two MEMORY lines lost theirs. Open standards and open-source tools named for their licences stay.
+- 0.6.10 built: values kept (the formula is shown in the preview), `.*` element-wise in the engine, whole control-flow blocks skipped, metadata changes counted, preview before Import (window, session request, `Model.import_params(path, preview=True)`).
+- Checks: `mfile` tests (the study's four cases as `study_cases`), `api::import_a_parameter_file` with a preview, the Python test, UI checks of the preview and the apply call, and the real app (msd: preview of k, wn, A, B, C, m and three skipped lines; Import; C = [5 12; 21 32]).
 
 ## 5. Known limits and next steps
 

@@ -290,8 +290,10 @@ impl Session {
     }
 
     /// Read a parameter file's plain assignments into the model's variables, as one edit (0.6.9).
-    /// The file is read, never run; the answer lists what was added, changed and skipped.
-    pub fn import_params(&mut self, text: &str) -> Result<Value, String> {
+    /// The file is read, never run; the answer lists each variable read (line, value, the formula
+    /// the file wrote, the value before, added/changed/same) and each line skipped. With `apply`
+    /// false it is a preview and the model is not touched (0.6.10).
+    pub fn import_params(&mut self, text: &str, apply: bool) -> Result<Value, String> {
         let mut known = std::collections::BTreeMap::new();
         for v in &self.doc.m.vars {
             if let Ok(x) = crate::expr::eval(&v.expr, &|n| known.get(n).cloned()) {
@@ -299,12 +301,20 @@ impl Session {
             }
         }
         let r = crate::mfile::read(text, &known);
-        let (vars, added, changed) = crate::mfile::merge(&self.doc.m.vars, &r.vars);
-        if added + changed > 0 {
+        let new: Vec<Var> = r.items.iter().map(|i| i.var.clone()).collect();
+        let (vars, what) = crate::mfile::merge(&self.doc.m.vars, &new);
+        let count = |c: crate::mfile::Change| what.iter().filter(|w| w.1 == c).count();
+        let (added, changed) = (count(crate::mfile::Change::Added), count(crate::mfile::Change::Changed));
+        if apply && added + changed > 0 {
             self.doc.apply(Op::SetVars { vars })?;
         }
         Ok(json!({
-            "added": added, "changed": changed, "read": r.vars.iter().map(|v| &v.name).collect::<Vec<_>>(),
+            "applied": apply && added + changed > 0,
+            "added": added, "changed": changed, "read": new.iter().map(|v| &v.name).collect::<Vec<_>>(),
+            "vars": r.items.iter().zip(&what).map(|(i, (old, c))| json!({
+                "line": i.line, "name": i.var.name, "value": i.var.expr, "formula": i.formula, "unit": i.var.unit, "note": i.var.note,
+                "old": old.as_ref().map(|o| json!({ "value": o.expr, "unit": o.unit, "note": o.note })), "change": c,
+            })).collect::<Vec<_>>(),
             "skipped": r.skipped.iter().map(|(l, t, w)| json!({ "line": l, "text": t, "why": w })).collect::<Vec<_>>(),
         }))
     }
@@ -391,7 +401,7 @@ impl Session {
                     }
                     _ => return Err("'import_params' needs \"path\" (a parameter file) or \"text\"".into()),
                 };
-                self.import_params(&text)
+                self.import_params(&text, !q.get("preview").and_then(Value::as_bool).unwrap_or(false))
             }
             "set_param" => {
                 self.set_param(s("block")?, s("key")?, &num_or_text(q.get("value").ok_or("'set_param' needs \"value\"")?)?)?;
@@ -472,7 +482,8 @@ impl Session {
 /// Whether a request changes the model (the app applies it to the open model under its lock;
 /// the others may run on a copy, so a long run does not hold the window up).
 pub fn changes(q: &Value) -> bool {
-    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim" | "add" | "connect" | "link" | "delete" | "rename" | "import_params"))
+    matches!(q.get("cmd").and_then(Value::as_str), Some("set_var" | "set_param" | "set_sim" | "add" | "connect" | "link" | "delete" | "rename"))
+        || (q.get("cmd").and_then(Value::as_str) == Some("import_params") && q.get("preview").and_then(Value::as_bool) != Some(true))
 }
 
 /// The Python console's requests on the app's open model (0.6.2): the same requests as `serve`,
@@ -519,6 +530,13 @@ mod tests {
         s.doc.undo();
         assert_eq!(s.doc.m.vars.len(), k0);
         assert!(changes(&json!({ "cmd": "import_params" })));
+        assert!(!changes(&json!({ "cmd": "import_params", "preview": true })));
+        // A preview reads and reports but leaves the model as it is.
+        let p = s.handle(&json!({ "cmd": "import_params", "preview": true, "text": "k = 50; % [N/m]\nz = 2*k;" })).unwrap();
+        assert_eq!((p["applied"].as_bool(), p["added"].as_u64(), p["changed"].as_u64()), (Some(false), Some(1), Some(1)), "{p}");
+        assert_eq!(p["vars"][0]["old"]["value"], "10");
+        assert_eq!((p["vars"][1]["value"].as_str(), p["vars"][1]["formula"].as_str()), (Some("100"), Some("2*k")));
+        assert_eq!(s.doc.m.vars.len(), k0);
     }
 
     #[test]

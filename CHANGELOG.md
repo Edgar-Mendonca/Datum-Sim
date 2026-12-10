@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.10 — 2026-12-10
+
+Importing parameter files (.m) now gives exactly what the file means, and shows you first.
+
+- **A preview first.** Import Parameters shows each variable before anything changes: its line, its value, the formula the file wrote, the value it had before, and whether it is new or changes. Click Import to apply it, or Cancel.
+- **Values, not formulas.** Each variable keeps the value the file gives it at that line (`wn = 2*pi*50` imports as 314.159…). In `a = 2; b = a; a = 3;`, b is 2, as the file means. Before, b followed a later change of a.
+- **`.*` stays element by element.** `C = A.*B` with two matrices now multiplies each entry. Before, it became the matrix product without a warning. Function blocks understand `.*` too.
+- **Nothing inside an if, for, while, switch, try or function block is read**, however deep. Before, a line inside a block that never runs could still be imported. Each skipped line is listed.
+- **A new unit or note alone counts as a change.**
+- Python: `model.import_params("params.m", preview=True)` reports without changing the model.
+
+Next: the same setup values for every run, sweep and analysis, in the window, the command line and Python (0.6.11).
+
 ## 0.6.9 — 2026-12-10
 
 Importing parameter files (.m).

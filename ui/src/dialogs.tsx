@@ -98,7 +98,7 @@ export const VarsPage = () => {
           <td><input value={r.unit} onChange={e => put(i(), "unit", e.currentTarget.value)} style={{ width: "90px" }} /></td>
           <td><input value={r.note} onChange={e => put(i(), "note", e.currentTarget.value)} /></td>
           <td><button class="x" title="Remove" onClick={() => setRows(rows().filter((_, j) => j !== i()))}>×</button></td></tr>}</For></tbody></table>
-      <p><button class="btn" onClick={() => setRows([...rows(), { name: "", expr: "0", unit: "", note: "" }])}>+ Add variable</button> <button class="btn pri" onClick={save}>Save variables</button> <button class="btn" onClick={async () => { await C.importParams(); setRows(out()?.vars.map(v => ({ ...v })) ?? []); }}>Import Parameters…</button> <button class="btn" onClick={() => setRows(out()?.vars.map(v => ({ ...v })) ?? [])}>Undo changes</button></p>
+      <p><button class="btn" onClick={() => setRows([...rows(), { name: "", expr: "0", unit: "", note: "" }])}>+ Add variable</button> <button class="btn pri" onClick={save}>Save variables</button> <button class="btn" onClick={() => C.importParams(() => setRows(out()?.vars.map(v => ({ ...v })) ?? []))}>Import Parameters…</button> <button class="btn" onClick={() => setRows(out()?.vars.map(v => ({ ...v })) ?? [])}>Undo changes</button></p>
     </div>
   );
 };
@@ -317,14 +317,21 @@ export const glossary = () => openDialog(() => {
 });
 
 /** Recover unsaved work after a crash. */
-/** The report after Import Parameters: what was read and what was skipped. */
-export type ImportReport = { file: string; added: number; changed: number; read: string[]; skipped: { line: number; text: string; why: string }[] };
-export const importReport = (r: ImportReport) => openDialog(() => (
-  <Dialog title="Import Parameters" help="mimport">
+/** Import Parameters (0.6.10): a preview of what the file gives, applied only on Import. */
+export type ImportVar = { line: number; name: string; value: string; formula: string; unit: string; note: string; old: { value: string; unit: string; note: string } | null; change: "added" | "changed" | "same" };
+export type ImportReport = { path: string; file: string; added: number; changed: number; read: string[]; vars: ImportVar[]; skipped: { line: number; text: string; why: string }[] };
+export const importPreview = (r: ImportReport, apply: () => Promise<boolean | void>) => openDialog(() => (
+  <Dialog title="Import Parameters" wide help="mimport" okText="Import" ok={r.added + r.changed ? apply : undefined}>
     <div class="imprep">
-      <p>Read <b>{r.file}</b>. The file was read, never run.</p>
-      <p>{r.added} added, {r.changed} changed{r.read.length - r.added - r.changed > 0 ? `, ${r.read.length - r.added - r.changed} unchanged` : ""}. Undo puts the variables back.</p>
-      <Show when={r.read.length}><p class="names">{r.read.join(", ")}</p></Show>
+      <p>From <b>{r.file}</b>. The file is read, never run. Each variable gets the value the file gives it at that line.</p>
+      <p class="sum">{r.added} to add, {r.changed} to change{r.read.length - r.added - r.changed > 0 ? `, ${r.read.length - r.added - r.changed} already the same` : ""}{r.skipped.length ? `, ${r.skipped.length} line${r.skipped.length === 1 ? "" : "s"} not read` : ""}. Undo puts the variables back.</p>
+      <Show when={r.vars.length}>
+        <table class="impvars"><thead><tr><th>Line</th><th>Name</th><th>Value</th><th>Unit</th><th>Before</th><th /></tr></thead><tbody><For each={r.vars}>{v =>
+          <tr class={v.change}><td>{v.line}</td><td><b>{v.name}</b></td>
+            <td><code>{v.value}</code><Show when={v.formula.replace(/\s+/g, "") !== v.value.replace(/\s+/g, "")}><div class="f">= {v.formula}</div></Show></td>
+            <td>{v.unit}</td><td>{v.old ? <code>{v.old.value}{v.old.unit && v.old.unit !== v.unit ? ` ${v.old.unit}` : ""}</code> : "—"}</td>
+            <td><span class="chg">{v.change === "added" ? "new" : v.change === "changed" ? "changes" : "same"}</span></td></tr>}</For></tbody></table>
+      </Show>
       <Show when={r.skipped.length} fallback={<p>Every line was read.</p>}>
         <h4>{r.skipped.length} line{r.skipped.length === 1 ? "" : "s"} not read</h4>
         <table class="skipped"><tbody><For each={r.skipped}>{s => <tr><td>{s.line}</td><td><code>{s.text}</code></td><td>{s.why}</td></tr>}</For></tbody></table>

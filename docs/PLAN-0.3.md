@@ -100,7 +100,7 @@ About the size of the 0.2 build. As before, each step is pushed as it is done an
 
 ## 8. Automation first (0.2.1, built 2026-11-02)
 
-After the comparison (docs/COMPARISON.md: scripting and batch runs are the one gap every compared tool covers), the user chose "automation first". Built with these defaults:
+After the comparison (docs/COVERAGE.md: scripting and batch runs are the one gap every compared tool covers), the user chose "automation first". Built with these defaults:
 
 - A command-line program **datum-sim-cli** (separate from the window, installed next to it): `run`, `sweep`, `check`, `info`, `examples`, `example`, `serve`. Exit codes 0 done, 1 model errors, 2 wrong command line.
 - A **Python API** (`import datum_sim`, installed with pip from this repository's `py/` folder) that drives `datum-sim-cli serve` over JSON lines: open, set variables and parameters, run (NumPy arrays), sweep, check, save.

@@ -126,6 +126,11 @@ fn lex(s: &str) -> Result<Vec<(Tok, bool)>, String> {
                 "==" => "==",
                 "!=" => "!=",
                 "**" => "^",
+                // Element-wise operators (parameter files): `.*` keeps its meaning on matrices;
+                // `./` and `.^` are the engine's `/` and `^`, which work element by element already.
+                ".*" => ".*",
+                "./" => "/",
+                ".^" => "^",
                 _ => match ch {
                     '+' => "+",
                     '-' => "-",
@@ -143,7 +148,7 @@ fn lex(s: &str) -> Result<Vec<(Tok, bool)>, String> {
                     _ => return Err(format!("unexpected '{}'", ch)),
                 },
             };
-            i += if op.len() == 2 || two == "**" { 2 } else { 1 };
+            i += if op.len() == 2 || matches!(two, "**" | "./" | ".^") { 2 } else { 1 };
             out.push((Tok::Op(op), space));
         }
         space = false;
@@ -221,6 +226,8 @@ impl P {
         loop {
             if self.eat("*") {
                 a = Node::Bin('*', Box::new(a), Box::new(self.unary()?));
+            } else if self.eat(".*") {
+                a = Node::Bin('.', Box::new(a), Box::new(self.unary()?));
             } else if self.eat("/") {
                 a = Node::Bin('/', Box::new(a), Box::new(self.unary()?));
             } else {
@@ -431,6 +438,7 @@ impl Node {
                     '-' => zip('-', a, b, |x, y| x - y)?,
                     '/' => zip('/', a, b, |x, y| x / y)?,
                     '^' => zip('^', a, b, f64::powf)?,
+                    '.' => zip('*', a, b, |x, y| x * y)?,
                     _ => {
                         if a.is_scalar() || b.is_scalar() {
                             zip('*', a, b, |x, y| x * y)?
@@ -523,7 +531,7 @@ impl Node {
                 match op {
                     '+' => x + y,
                     '-' => x - y,
-                    '*' => x * y,
+                    '*' | '.' => x * y,
                     '/' => x / y,
                     _ => x.powf(y),
                 }

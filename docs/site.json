@@ -107,16 +107,30 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.9)",
+      "when": "Now (0.6.10)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
         "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
         "Building models from code (0.6.4), and a Python block (0.6.5)",
-        "Importing plain parameter files (.m) into model variables (0.6.9)"
+        "Importing plain parameter files (.m) into model variables (0.6.9), with a preview and exact values (0.6.10)",
+        "The same setup values for every run, sweep and analysis, in the window, the command line and Python",
+        "A verification record for scripting"
       ]
     },
     {
       "v": "0.7.x → 0.8",
+      "title": "Drive studies",
+      "when": "Next",
+      "items": [
+        "A table of cases (commands, disturbances, overrides) that runs the same in the window, the command line and Python",
+        "Pass/fail checks on signals, with the time and the value of every failure",
+        "Inputs marked as measured, assumed, fitted or default, with their source",
+        "Comparing runs against a baseline, and a report another engineer can rerun",
+        "First studies: a PMSM drive, an induction motor start and an inverter heating up"
+      ]
+    },
+    {
+      "v": "0.8.x → 0.9",
       "title": "Easy to find your way",
       "when": "Then",
       "items": [
@@ -126,17 +140,28 @@
       ]
     },
     {
-      "v": "0.8.x → 0.9",
+      "v": "0.9.x → 0.10",
+      "title": "Diagnostics and reference cases",
+      "when": "Then",
+      "items": [
+        "A timeline of solver events and rejected steps, with the blocks involved",
+        "Published reference cases with their data and scripts, checked against closed forms and independent open-source solvers",
+        "Units on the ports of drive templates (rpm and rad/s, RMS and peak, °C and K)"
+      ]
+    },
+    {
+      "v": "0.10.x → 0.11",
       "title": "Exchange",
       "when": "Later",
       "items": [
-        "FMU export and import",
+        "FMU import, then export",
+        "Physical parts inside subsystems",
         "Results as MAT and HDF5",
         "Modelica through an external compiler"
       ]
     },
     {
-      "v": "0.9.x → 0.10",
+      "v": "0.11.x → 0.12",
       "title": "Studies and logic",
       "when": "Later",
       "items": [
@@ -146,7 +171,7 @@
       ]
     },
     {
-      "v": "0.10.x → 0.11",
+      "v": "0.12.x → 0.13",
       "title": "Reach and speed",
       "when": "Later",
       "items": [

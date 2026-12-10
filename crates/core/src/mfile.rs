@@ -1,20 +1,32 @@
-//! Parameter files (.m) read into model variables (0.6.9). The file is read, never run: only plain
-//! assignments become variables (`J = 0.01;`, `wn = 2*pi*50;`, `A = [0 1; -k/m -c/m];`,
-//! `motor.R = 1.2;` as `motor_R`). A `%` comment on the line becomes the variable's note, and a unit
-//! in square brackets at the start of that comment (`% [kg·m²] rotor inertia`) its unit. Anything
-//! else (control flow, function calls the engine does not have, text, commands) is listed with its
-//! line number and why, and nothing from it is imported.
+//! Parameter files (.m) read into model variables (0.6.9, made exact in 0.6.10). The file is read,
+//! never run: only plain assignments become variables (`J = 0.01;`, `wn = 2*pi*50;`,
+//! `A = [0 1; -k/m -c/m];`, `motor.R = 1.2;` as `motor_R`). Each is evaluated in file order, as the
+//! file would run, and the model keeps the **value** (`wn = 314.159…`), so reordering or later
+//! assignments cannot change what a variable means. `.*` `./` `.^` work element by element.
+//! A `%` comment on the line becomes the variable's note, and a unit in square brackets at the start
+//! of that comment (`% [kg·m²] rotor inertia`) its unit. Anything else (control flow and every line
+//! inside it, function calls the engine does not have, text, commands) is listed with its line
+//! number and why, and nothing from it is imported.
 
 use crate::expr::{self, Mat};
 use crate::model::Var;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+/// One variable read: the line it was set on, the variable (its value as `expr`) and the formula
+/// the file wrote.
+#[derive(Debug, Clone, Serialize)]
+pub struct Item {
+    pub line: usize,
+    pub var: Var,
+    pub formula: String,
+}
+
 /// What a parameter file gave.
 #[derive(Debug, Default, Serialize)]
 pub struct Read {
-    /// The variables, in file order (a name assigned twice keeps the last value).
-    pub vars: Vec<Var>,
+    /// The variables, in file order (a name assigned twice keeps its last value and line).
+    pub items: Vec<Item>,
     /// Lines not read: (line number, the text, why).
     pub skipped: Vec<(usize, String, String)>,
 }
@@ -26,7 +38,10 @@ struct Stmt {
     comment: String,
 }
 
-const KEYWORDS: &[&str] = &["if", "elseif", "else", "end", "for", "while", "switch", "case", "otherwise", "function", "return", "break", "continue", "try", "catch", "global", "persistent"];
+/// Words that open a block closed by `end`: nothing inside such a block is read.
+const OPENERS: &[&str] = &["if", "for", "parfor", "while", "switch", "function", "try", "spmd"];
+/// Other control words, skipped where they stand.
+const KEYWORDS: &[&str] = &["elseif", "else", "end", "case", "otherwise", "return", "break", "continue", "catch", "global", "persistent"];
 
 /// Split the text into statements: `%` comments removed (outside text in quotes), `...` joins
 /// lines, `;` and `,` end a statement only outside brackets.
@@ -136,7 +151,7 @@ fn translate(e: &str) -> Result<String, String> {
     if e.contains('{') || e.contains('@') {
         return Err("a cell array or a function handle".into());
     }
-    let s = e.replace(".*", "*").replace("./", "/").replace(".^", "^").replace("**", "^");
+    let s = e;
     // Struct fields read as name_field (motor.R → motor_R); a dot between letters only.
     let mut out = String::new();
     let cs: Vec<char> = s.chars().collect();
@@ -169,13 +184,45 @@ fn unit_of(comment: &str) -> (String, String) {
     (String::new(), c.to_string())
 }
 
+/// A value as the engine writes it back: the shortest text that reads as the same number.
+pub fn literal(m: &Mat) -> String {
+    let num = |x: f64| {
+        let a = x.abs();
+        if a != 0.0 && !(1e-4..1e15).contains(&a) { format!("{x:e}") } else { format!("{x}") }
+    };
+    if m.is_scalar() {
+        return num(m.d[0]);
+    }
+    let rows: Vec<String> = (0..m.r).map(|i| (0..m.c).map(|j| num(m.at(i, j))).collect::<Vec<_>>().join(" ")).collect();
+    format!("[{}]", rows.join("; "))
+}
+
 /// Read a parameter file. `known` holds the model's own variables, so lines may use them.
 pub fn read(text: &str, known: &BTreeMap<String, Mat>) -> Read {
     let mut r = Read::default();
     let mut env = known.clone();
+    // Open blocks: (the word that opened it, its line).
+    let mut open: Vec<(String, usize)> = vec![];
     for s in statements(text) {
         let skip = |r: &mut Read, why: &str| r.skipped.push((s.line, s.code.clone(), why.to_string()));
         let first = s.code.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
+        if OPENERS.contains(&first) {
+            skip(&mut r, &match open.last() {
+                Some((w, l)) => format!("inside the {w} block from line {l}: not read"),
+                None => format!("the {first} block is not read (the file is never run); nothing inside it is imported"),
+            });
+            open.push((first.to_string(), s.line));
+            continue;
+        }
+        if first == "end" && !open.is_empty() {
+            let (w, l) = open.pop().unwrap();
+            skip(&mut r, &format!("end of the {w} block from line {l}"));
+            continue;
+        }
+        if let Some((w, l)) = open.last() {
+            skip(&mut r, &format!("inside the {w} block from line {l}: not read"));
+            continue;
+        }
         if KEYWORDS.contains(&first) {
             skip(&mut r, "control flow is not read (the file is never run)");
             continue;
@@ -203,11 +250,13 @@ pub fn read(text: &str, known: &BTreeMap<String, Mat>) -> Read {
             }
         };
         match expr::eval(&e, &|n| env.get(n).cloned()) {
+            Ok(v) if v.d.iter().any(|x| !x.is_finite()) => skip(&mut r, "the value is not a finite number"),
             Ok(v) => {
-                env.insert(name.clone(), v);
                 let (unit, note) = unit_of(&s.comment);
-                r.vars.retain(|x| x.name != name);
-                r.vars.push(Var { name, expr: e, unit, note, ..Default::default() });
+                let value = literal(&v);
+                env.insert(name.clone(), v);
+                r.items.retain(|x| x.var.name != name);
+                r.items.push(Item { line: s.line, var: Var { name, expr: value, unit, note, ..Default::default() }, formula: e });
             }
             Err(why) => skip(&mut r, &format!("cannot be read: {why}")),
         }
@@ -215,18 +264,26 @@ pub fn read(text: &str, known: &BTreeMap<String, Mat>) -> Read {
     r
 }
 
+/// What an import does to one variable.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Change {
+    Added,
+    Changed,
+    Same,
+}
+
 /// The model's variables after an import: a name already in the model takes the file's value
-/// (and its unit and note when the file gives them); new names are added at the end. Also says
-/// how many were added and how many changed.
-pub fn merge(old: &[Var], new: &[Var]) -> (Vec<Var>, usize, usize) {
+/// (and its unit and note when the file gives them); new names are added at the end. Also says,
+/// for each variable read, what it was before (None if new) and whether its value, unit or note
+/// changed.
+pub fn merge(old: &[Var], new: &[Var]) -> (Vec<Var>, Vec<(Option<Var>, Change)>) {
     let mut vars = old.to_vec();
-    let (mut added, mut changed) = (0, 0);
+    let mut what = vec![];
     for n in new {
         match vars.iter_mut().find(|v| v.name == n.name) {
             Some(v) => {
-                if v.expr != n.expr {
-                    changed += 1;
-                }
+                let before = v.clone();
                 v.expr = n.expr.clone();
                 if !n.unit.is_empty() {
                     v.unit = n.unit.clone();
@@ -234,19 +291,31 @@ pub fn merge(old: &[Var], new: &[Var]) -> (Vec<Var>, usize, usize) {
                 if !n.note.is_empty() {
                     v.note = n.note.clone();
                 }
+                let c = if (&v.expr, &v.unit, &v.note) != (&before.expr, &before.unit, &before.note) { Change::Changed } else { Change::Same };
+                what.push((Some(before), c));
             }
             None => {
                 vars.push(n.clone());
-                added += 1;
+                what.push((None, Change::Added));
             }
         }
     }
-    (vars, added, changed)
+    (vars, what)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn get<'a>(r: &'a Read, n: &str) -> &'a Item {
+        r.items.iter().find(|v| v.var.name == n).unwrap_or_else(|| panic!("{n}: {:?}", r.items.iter().map(|v| &v.var.name).collect::<Vec<_>>()))
+    }
+    fn why(r: &Read, line: usize) -> String {
+        r.skipped.iter().find(|s| s.0 == line).map(|s| s.2.clone()).unwrap_or_else(|| panic!("line {line} not reported: {:?}", r.skipped))
+    }
+    fn num(r: &Read, n: &str) -> Mat {
+        expr::eval(&get(r, n).var.expr, &|_| None).unwrap()
+    }
 
     /// Every supported form, and the unsupported lines reported with their line numbers.
     #[test]
@@ -272,48 +341,74 @@ mod tests {
             %{\n\
             x = 99;\n\
             %}\n\
-            g = Kmissing * 2;\n";
+            g = Kmissing * 2;\n\
+            tiny = 1e-20; big = 2.5e20;\n";
         let mut known = BTreeMap::new();
         known.insert("m".to_string(), Mat::scalar(1.0));
         let r = read(text, &known);
-        let get = |n: &str| r.vars.iter().find(|v| v.name == n).unwrap_or_else(|| panic!("{n}: {:?}", r.vars.iter().map(|v| &v.name).collect::<Vec<_>>()));
-        assert_eq!(get("J").expr, "0.01");
-        assert_eq!(get("J").unit, "kg*m^2");
-        assert_eq!(get("J").note, "rotor inertia");
-        assert_eq!(get("b").note, "viscous friction");
-        assert_eq!(get("wn").expr, "2*pi*50");
-        assert_eq!(get("Ki").expr, "10");
-        assert_eq!(get("Kp").expr, "4", "the last assignment wins (the one inside if is not read)");
-        assert_eq!(get("A").expr, "[0 1; -wn^2 -2*0.7*wn]");
-        assert_eq!(get("B").expr, "[0; 1]");
-        assert_eq!(get("motor_R").expr, "1.2");
-        assert_eq!(get("motor_R").note, "armature");
-        assert_eq!(get("P").expr, "motor_R * 2 ^ 2");
-        // Each value evaluates in the engine to what the file means.
-        let mut env = known.clone();
-        for v in &r.vars {
-            env.insert(v.name.clone(), expr::eval(&v.expr, &|n| env.get(n).cloned()).unwrap());
-        }
-        assert!((env["P"].d[0] - 4.8).abs() < 1e-12);
-        let a = &env["A"];
+        assert_eq!(get(&r, "J").var.expr, "0.01");
+        assert_eq!((get(&r, "J").var.unit.as_str(), get(&r, "J").var.note.as_str()), ("kg*m^2", "rotor inertia"));
+        assert_eq!(get(&r, "b").var.note, "viscous friction");
+        // The value is kept, the formula reported.
+        assert_eq!(get(&r, "wn").formula, "2*pi*50");
+        assert!((num(&r, "wn").d[0] - 100.0 * std::f64::consts::PI).abs() < 1e-12);
+        assert_eq!((get(&r, "Kp").var.expr.as_str(), get(&r, "Kp").line), ("4", 18), "the last assignment wins (the one inside if is not read)");
+        let a = num(&r, "A");
         assert_eq!((a.r, a.c), (2, 2));
         assert!((a.d[2] + (100.0 * std::f64::consts::PI).powi(2)).abs() < 1e-6);
-        assert!(!r.vars.iter().any(|v| v.name == "x" || v.name == "name" || v.name == "K" || v.name == "g"));
-        let why = |line: usize| r.skipped.iter().find(|s| s.0 == line).map(|s| s.2.as_str()).unwrap_or_else(|| panic!("line {line} not reported: {:?}", r.skipped));
-        assert_eq!(why(2), "not an assignment"); // clear; clc
-        assert!(why(13).contains("text"));
-        assert!(why(14).contains("control flow"));
-        assert!(why(17).contains("unknown function"), "{}", why(17));
-        assert!(why(22).contains("Kmissing"), "{}", why(22));
+        assert_eq!(get(&r, "B").var.expr, "[0; 1]");
+        assert_eq!((get(&r, "motor_R").var.expr.as_str(), get(&r, "motor_R").var.note.as_str()), ("1.2", "armature"));
+        assert!((num(&r, "P").d[0] - 4.8).abs() < 1e-12);
+        assert_eq!((get(&r, "tiny").var.expr.as_str(), get(&r, "big").var.expr.as_str()), ("1e-20", "2.5e20"));
+        assert!(!r.items.iter().any(|v| ["x", "name", "K", "g"].contains(&v.var.name.as_str())));
+        assert_eq!(why(&r, 2), "not an assignment"); // clear; clc
+        assert!(why(&r, 13).contains("text"));
+        assert!(why(&r, 14).contains("if block"));
+        assert!(why(&r, 15).contains("inside the if block from line 14"));
+        assert!(why(&r, 17).contains("unknown function"), "{}", why(&r, 17));
+        assert!(why(&r, 22).contains("Kmissing"), "{}", why(&r, 22));
         assert_eq!(r.skipped.iter().filter(|s| s.0 == 2).count(), 2, "clear and clc are two statements");
+    }
+
+    /// The four cases of the 0.6.9 technical study: each gives what the file means, or a skip.
+    #[test]
+    fn study_cases() {
+        let none = BTreeMap::new();
+        // 1. Element-wise multiply stays element-wise.
+        let r = read("A=[1 2;3 4]; B=[5 6;7 8]; C=A.*B; D=A*B; E=A./B; F=A.^2;", &none);
+        assert_eq!(get(&r, "C").var.expr, "[5 12; 21 32]");
+        assert_eq!(get(&r, "D").var.expr, "[19 22; 43 50]", "* is still the matrix product");
+        assert_eq!(get(&r, "E").var.expr, format!("[0.2 {}; {} 0.5]", 2.0 / 6.0, 3.0 / 7.0));
+        assert_eq!(get(&r, "F").var.expr, "[1 4; 9 16]");
+        // 2. Nothing inside a false branch (or any block) gets in, however deep.
+        let r = read("if false\nx=37;\nend\nfor i = 1:3\n  while 1\n    y = 2;\n  end\n  z = 3;\nend\nw = 1;\n", &none);
+        assert_eq!(r.items.iter().map(|v| v.var.name.as_str()).collect::<Vec<_>>(), ["w"]);
+        assert_eq!(r.skipped.iter().map(|s| s.0).collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        assert!(why(&r, 8).contains("for block from line 4"));
+        // A function file: nothing after `function` is read.
+        let r = read("function p = params()\np.k = 2;\n", &none);
+        assert!(r.items.is_empty());
+        // 3. Sequential meaning: b keeps the value a had when b was set.
+        let r = read("a=2; b=a; a=3;", &none);
+        assert_eq!((get(&r, "a").var.expr.as_str(), get(&r, "b").var.expr.as_str()), ("3", "2"));
+        // 4. A change of unit or note alone is a change.
+        let old = vec![Var { name: "J".into(), expr: "1".into(), unit: "kg".into(), note: "old".into(), ..Default::default() }];
+        let r = read("J=1; % [kg*m^2] new", &none);
+        let new: Vec<Var> = r.items.iter().map(|i| i.var.clone()).collect();
+        let (v, what) = merge(&old, &new);
+        assert_eq!(what[0].1, Change::Changed);
+        assert_eq!((v[0].unit.as_str(), v[0].note.as_str()), ("kg*m^2", "new"));
+        let (_, what) = merge(&v, &new);
+        assert_eq!(what[0].1, Change::Same, "importing the same file again changes nothing");
     }
 
     #[test]
     fn merge_updates_and_adds() {
         let old = vec![Var { name: "J".into(), expr: "1".into(), unit: "kg".into(), ..Default::default() }];
         let new = vec![Var { name: "J".into(), expr: "2".into(), ..Default::default() }, Var { name: "b".into(), expr: "3".into(), ..Default::default() }];
-        let (v, added, changed) = merge(&old, &new);
-        assert_eq!((added, changed), (1, 1));
+        let (v, what) = merge(&old, &new);
+        assert_eq!(what.iter().map(|w| w.1).collect::<Vec<_>>(), [Change::Changed, Change::Added]);
+        assert_eq!(what[0].0.as_ref().unwrap().expr, "1");
         assert_eq!((v[0].expr.as_str(), v[0].unit.as_str(), v[1].name.as_str()), ("2", "kg", "b"));
     }
 }

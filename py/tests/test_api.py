@@ -55,8 +55,11 @@ class Api(unittest.TestCase):
             p = os.path.join(d, "params.m")
             with open(p, "w") as fh:
                 fh.write("k = 40;  % [N/m] stiffer spring\nwn = sqrt(k/m);\ndisp(k)\n")
+            r = m.import_params(p, preview=True)
+            self.assertEqual((r["applied"], m.variables["k"]), (False, "10"))
             r = m.import_params(p)
             self.assertEqual((r["added"], r["changed"]), (1, 1))
+            self.assertEqual([v["change"] for v in r["vars"]], ["changed", "added"])
             self.assertEqual([s["line"] for s in r["skipped"]], [3])
             self.assertEqual(m.variables["k"], "40")
             r = m.run(stop=20)
