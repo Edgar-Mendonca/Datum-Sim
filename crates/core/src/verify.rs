@@ -1346,6 +1346,44 @@ mod tests {
         assert!((at(&r1, 0, 5.0) - 1.0).abs() < 0.02);
     }
 
+    /// The starter models on the File page (0.6.7) run and give their known answers.
+    #[test]
+    fn starters_run() {
+        for id in examples::STARTERS {
+            let m = examples::get(id).unwrap_or_else(|| panic!("{id}"));
+            assert!(!examples::list().iter().any(|e| e.id == id), "{id} is a starter, not an example");
+            let r = simulate(&m, None, &none()).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            assert!(r.y.iter().all(|y| y.iter().all(|v| v.is_finite())), "{id}");
+            let last = |k: usize| r.y[k][r.t.len() - 1];
+            match id {
+                // PID on 1/(s+1)²: the integral action removes the error.
+                "new-loop" => assert!((last(0) - 1.0).abs() < 0.01, "loop {}", last(0)),
+                // The motor holds 100 rad/s through the load step.
+                "new-drive" => assert!((last(0) - 100.0).abs() < 0.5, "drive {}", last(0)),
+                // RC charging: v = 10·(1 − e^(−t/τ)), τ = 1 s, at 5 s; i = (10 − v)/R.
+                "new-circuit" => {
+                    let v = 10.0 * (1.0 - (-5.0f64).exp());
+                    assert!((last(0) - v).abs() < 2e-3 && (last(1) - (10.0 - v) / 1000.0).abs() < 1e-5, "circuit {} {}", last(0), last(1));
+                }
+                // x = F/k once it settles (ζ = 0.2, 4.5 s after the push: e^(−ζωn·t) ≈ 1e-4).
+                "new-mech" => assert!((last(0) - 0.1).abs() < 1e-3, "mech {}", last(0)),
+                _ => {}
+            }
+        }
+    }
+
+    /// The File page's tiles have a picture of every example's result (ui/src/thumbs.json, made by
+    /// `cargo run --release -p datum-core --example thumbs`).
+    #[test]
+    fn every_example_has_a_thumbnail() {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui/src/thumbs.json");
+        let th: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        for ex in examples::list().iter().filter(|e| e.id != "blank") {
+            let y = th[ex.id]["y"].as_array().unwrap_or_else(|| panic!("no thumbnail for {}: run the thumbs example", ex.id));
+            assert!(!y.is_empty() && y.iter().all(|s| s.as_array().is_some_and(|s| s.len() == 120)), "{}", ex.id);
+        }
+    }
+
     /// Every example compiles and runs, and its loops settle where they should.
     #[test]
     fn examples_run() {

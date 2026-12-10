@@ -467,7 +467,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.exchip:has-text("Physical parts")');
   await p.waitForTimeout(100);
   const nphys = fix.examples_list.filter(x => x.topic === "Physical parts").length;
-  const shown = (await p.$$(".home .tile")).length - 1;
+  const shown = (await p.$$(".home .tile.ex")).length;
   check("the File page groups examples by topic, and a chip filters them", heads.length === 4 && nphys === 6 && shown === nphys, `${JSON.stringify(heads)} ${shown}/${nphys}`);
   await p.click('.exchip:has-text("All")');
   await p.click(".bs aside .back");

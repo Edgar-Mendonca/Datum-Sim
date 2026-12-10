@@ -3,7 +3,9 @@ import { For, Show, createSignal, createResource, onMount, JSX } from "solid-js"
 import { PAPERS, PrintPage } from "./print";
 import { RoadmapPage } from "./roadmap";
 import { Options, Out, Example, listen, invoke } from "./api";
-import { backstage, setBackstage, call, loadOut, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme, results } from "./store";
+import { backstage, setBackstage, call, loadOut, out, setOut, opts, setOpts, toast, setThemeRaw, applyTheme, results, setBottom } from "./store";
+import { OKABE } from "./scope";
+import thumbs from "./thumbs.json";
 import { C } from "./cmds";
 import * as D from "./dialogs";
 import { Icon, Text, Pick, Check } from "./ui";
@@ -30,70 +32,124 @@ const md = (s: string) => s.split("\n").map(l => {
   return l.startsWith("## ") ? `<h3>${e.slice(3)}</h3>` : l.startsWith("- ") ? `<li>${e.slice(2)}</li>` : e.trim() ? `<p>${e}</p>` : "";
 }).join("");
 
-/** A small drawing for each example tile. */
-const ExampleArt = (p: { id: string }) => {
-  const s = { fill: "none", stroke: "var(--blue)", "stroke-width": 2, "stroke-linecap": "round" as const, "stroke-linejoin": "round" as const };
-  const curves: Record<string, string> = {
-    blank: "M10 40h80",
-    msd: "M8 46H24C32 46 34 14 42 14S52 38 58 38 66 22 72 24 82 30 92 29",
-    dcmotor: "M8 46c6 0 8-30 16-30s10 6 18 6h20c4 0 4 8 8 8s4-6 8-6h14",
-    dcpos: "M8 46H14C22 46 26 16 36 15S50 16 92 16",
-    pmsm: "M8 46C20 46 22 16 32 16H58C62 16 62 24 66 24S72 16 92 16",
-    imdol: "M8 46H12C24 46 36 42 46 30S56 14 62 13 66 16 70 16H92",
-    imvf: "M8 46L54 16H68C70 21 72 19 76 19H92",
-    pmsmfoc: "M8 46H12L30 16H62C64 22 66 18 70 17H92",
-    bldc: "M8 46C14 46 18 16 28 16H62C64 22 66 18 70 17H92",
-    syncmotor: "M8 20H34C38 20 38 34 42 34S46 14 50 14 54 28 58 28 62 18 66 18 70 24 74 24 78 22 92 22",
-    dcseries: "M8 46C30 44 44 24 60 20S80 16 92 16",
-    stepper: "M8 46h10v-6h10v-6h10v-6h10v-6h10v-6h10v-6h14",
-    pmsmdigital: "M8 46h4v-6h4v-8h4v-8h4v-6h4v-2h40v4h4v6h4v6h4v6h4v6h4",
-    dcdigital: "M8 46h6v-10h6v-8h6v-6h6v-4h6v-2h48",
-    srm: "M8 46C16 46 20 18 30 18H56L60 26 66 20 72 22 92 21",
-    masked: "M8 46C14 46 16 14 26 14H92M8 46C22 46 30 30 44 30H92",
-    tank: "M8 34H30C40 34 44 16 56 16H92",
-    cruise: "M8 32H24C34 32 40 18 52 18H92",
-    thermostat: "M8 46C18 26 24 20 36 20L44 28 52 20 60 28 68 20 76 28 84 20 92 28",
-    robotarm: "M20 50H40M30 50L44 26 70 18M70 18L78 12M70 18L80 22",
-    arm6swing: "M20 50H40M30 50V30L56 22 60 40 74 44",
-    pick6: "M10 50H90M20 50V30L44 18 60 36M60 36V44M70 44H80V50",
-    pick7: "M10 50H90M20 50V28L36 16 54 24 62 40M62 40V44M70 44H80V50",
-    drivethermal: "M8 46H20C30 46 34 30 44 26S70 20 92 18",
-    harmonics: "M8 30L14 14 20 46 26 14 32 46 38 14 44 46 50 14 56 46 62 14 68 46 74 14 80 46 86 30",
-    imsat: "M8 46C14 46 18 10 24 10S30 40 36 38 44 30 50 30 60 31 92 31",
-  };
-  return <svg viewBox="0 0 100 60" class="exart"><path d="M6 6v48h88" fill="none" stroke="var(--line3)" stroke-width="1.2" /><path d={curves[p.id] ?? curves.blank} {...s} /></svg>;
+/** A picture of a result: up to two series on a uniform time grid, with light axes (0.6.7). */
+export type Thumb = { t0: number; t1: number; y: number[][] };
+const fmt = (v: number) => { const a = Math.abs(v); return a === 0 ? "0" : a >= 1000 || a < 0.01 ? v.toExponential(1).replace("e+", "e") : String(+v.toPrecision(3)); };
+export const Spark = (p: { th: Thumb; w?: number; h?: number; axes?: boolean }) => {
+  const W = p.w ?? 200, H = p.h ?? 96, ax = p.axes ?? true;
+  const [l, r, t, b] = ax ? [34, 6, 6, 13] : [2, 2, 3, 3];
+  const all = p.th.y.flat().filter(Number.isFinite);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (!(hi - lo > 1e-12)) { hi += 1; lo -= 1; }
+  const m = (hi - lo) * 0.08, y0 = lo - m, y1 = hi + m;
+  const X = (i: number, n: number) => l + (i / (n - 1)) * (W - l - r), Y = (v: number) => t + ((y1 - v) / (y1 - y0)) * (H - t - b);
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} class="spark" preserveAspectRatio="none">
+      <Show when={ax}>
+        <path d={`M${l} ${t}V${H - b}H${W - r}`} class="sax" />
+        <text x={l - 4} y={t + 7} text-anchor="end" class="stk">{fmt(hi)}</text>
+        <text x={l - 4} y={H - b} text-anchor="end" class="stk">{fmt(lo)}</text>
+        <text x={l} y={H - 2} class="stk">{fmt(p.th.t0)}</text>
+        <text x={W - r} y={H - 2} text-anchor="end" class="stk">{fmt(p.th.t1)} s</text>
+      </Show>
+      <For each={p.th.y}>{(s, k) => <polyline points={s.map((v, i) => `${X(i, s.length).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")} fill="none" stroke={OKABE[k() % OKABE.length]} stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke" />}</For>
+    </svg>
+  );
+};
+const THUMBS = thumbs as unknown as Record<string, Thumb>;
+
+/** Pictures of the last run of each saved model, for Recent (kept in this window's storage). */
+const RECENT_KEY = "datumsim.recent.thumbs.v1";
+export const recentThumbs = (): Record<string, Thumb> => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) ?? "{}"); } catch { return {}; } };
+export const keepRecentThumb = (path: string, th: Thumb) => {
+  try { const all = recentThumbs(); delete all[path]; const keys = Object.keys(all).slice(-19); const keep: Record<string, Thumb> = {}; keys.forEach(k => keep[k] = all[k]); keep[path] = th; localStorage.setItem(RECENT_KEY, JSON.stringify(keep)); } catch { /* private window */ }
 };
 
+/** Drawn pictures for the New tiles. */
+const NewArt = (p: { k: string }) => {
+  const box = (x: number, y: number, w: number, h: number, c = "o") => <rect x={x} y={y} width={w} height={h} rx="3" class={`na na-${c}`} />;
+  const ln = (d: string, c = "ink", w = 1.5) => <path d={d} class={`nl nl-${c}`} stroke-width={w} />;
+  const art: Record<string, () => any> = {
+    blank: () => <rect x="62" y="14" width="76" height="68" class="na-dash" />,
+    loop: () => <>{box(18, 34, 30, 22, "w")}<circle cx="72" cy="45" r="9" class="na-w" />{box(96, 34, 34, 22)}{box(150, 34, 34, 22, "b")}{ln("M48 45h15M81 45h15M130 45h20M184 45h8v30H72V54")}<text x="113" y="49" class="nt">PID</text></>,
+    motor: () => <>{box(20, 32, 40, 28)}<circle cx="118" cy="46" r="20" class="na-b" />{ln("M60 46h38M138 46h40", "ink", 2)}<text x="40" y="50" class="nt">PI</text><text x="118" y="50" class="nt nt-b">M</text></>,
+    circuit: () => <>{ln("M30 70V24h40", "b", 1.8)}{ln("M70 24l5-7 6 14 6-14 6 14 6-14 5 7h20", "b", 1.8)}{ln("M130 24h30v18M150 42h20M150 48h20M160 48v22H30", "b", 1.8)}<circle cx="30" cy="46" r="9" class="na-w nb" />{ln("M26 46h8M30 42v8", "b", 1.4)}</>,
+    mech: () => <>{box(40, 30, 34, 32, "s")}{ln("M74 46h12l4-8 6 16 6-16 6 16 6-16 4 8h12", "s", 1.6)}{box(128, 30, 40, 32, "g")}{ln("M20 80h160", "s", 1)}</>,
+    robot: () => <>{ln("M60 84h50", "ink", 3)}{ln("M85 84V58l34-22 30 16", "b", 5)}<circle cx="85" cy="58" r="5" class="na-o" /><circle cx="119" cy="36" r="5" class="na-o" />{ln("M149 52l8 6M149 52l4-9", "ink", 2)}</>,
+    script: () => <><rect x="44" y="14" width="112" height="68" rx="4" class="na-term" /><text x="56" y="36" class="ncode">&gt;&gt;&gt; m.add("PID")</text><text x="56" y="52" class="ncode">&gt;&gt;&gt; m.connect(…)</text><text x="56" y="68" class="ncode ny">&gt;&gt;&gt; m.run()</text></>,
+    open: () => <path d="M60 26h28l8 8h46v44H60z" class="na-a" />,
+  };
+  return <svg viewBox="0 0 200 96" class="newart">{art[p.k]()}</svg>;
+};
 
+/** The New row: drawn tiles for a blank model, five starter models, a script, and Open. */
+const NEW: [string, string, string, () => void][] = [
+  ["blank", "Blank model", "An empty diagram: add blocks from the Library or with Add Block.", () => C.newModel(null)],
+  ["loop", "Control loop", "A set point, a PID and a plant, with a scope: change the plant and tune.", () => C.newModel("new-loop")],
+  ["motor", "Motor drive", "A DC motor with its speed loop; pick a typical rating or another motor.", () => C.newModel("new-drive")],
+  ["circuit", "Circuit", "A source, a resistor and a capacitor with ground, as physical parts.", () => C.newModel("new-circuit")],
+  ["mech", "Mechanism", "A mass on a spring and a damper pushed by a force, with a sensor.", () => C.newModel("new-mech")],
+  ["robot", "Robot arm", "A two-link arm following a trajectory under a controller, with its view.", () => C.newModel("new-robot")],
+  ["script", "From a script", "An empty model with the Python console open, to build it in code.", () => C.newModel(null).then(() => setBottom("console"))],
+  ["open", "Open…", "A .dsim model from your computer, or one of the recent ones below.", () => C.open()],
+];
+
+/** Examples by topic and, within each, by kind (0.6.7). An example not listed goes under More. */
 const TOPICS = ["Getting started", "Motors and drives", "Robotics", "Physical parts"];
+const GROUPS: Record<string, [string, string[]][]> = {
+  "Getting started": [["First models", ["msd", "tank", "cruise", "thermostat"]], ["Subsystems and scripting", ["masked", "scripting"]]],
+  "Motors and drives": [["DC machines", ["dcmotor", "dcpos", "dcseries", "dcdigital"]], ["AC machines", ["pmsm", "imdol", "imvf", "syncmotor", "bldc", "stepper", "srm", "imsat"]], ["Drives and inverters", ["pmsmfoc", "pmsmdigital", "drivethermal", "harmonics"]]],
+  "Robotics": [["Robot arms", ["robotarm", "pick6", "pick7", "arm6swing"]]],
+  "Physical parts": [["Mechanics", ["gearbox", "robotjoint"]], ["Circuits", ["buck", "hbridge"]], ["Heat and fluids", ["motorheat", "press"]]],
+};
+const groupsOf = (tp: string, list: Example[]): [string, Example[]][] => {
+  const named = (GROUPS[tp] ?? []).map(([g, ids]) => [g, ids.map(id => list.find(e => e.id === id)).filter((e): e is Example => !!e)] as [string, Example[]]);
+  const listed = new Set((GROUPS[tp] ?? []).flatMap(g => g[1]));
+  const rest = list.filter(e => !listed.has(e.id));
+  return [...named, ...(rest.length ? [["More", rest] as [string, Example[]]] : [])].filter(g => g[1].length);
+};
 const [topic, setTopic] = createSignal("All");
 
 const Home = () => {
   const [ex] = createResource(() => call<Example[]>("examples_list"));
   const [recent] = createResource(() => call<{ path: string; name: string; modified: string }[]>("recent"));
+  const [q, setQ] = createSignal("");
+  const rth = recentThumbs();
+  const exs = () => (ex() ?? []).filter(e => e.id !== "blank");
+  const hit = (e: Example) => { const s = q().trim().toLowerCase(); return !s || e.name.toLowerCase().includes(s) || e.what.toLowerCase().includes(s); };
   return (
     <div class="home">
       <div>
         <h1>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 18 ? "afternoon" : "evening"}</h1>
-        {/* Examples by topic (0.6.1): chips filter, headings group. */}
-        <div class="exchips">
-          <For each={["All", ...TOPICS]}>{c => <button class="exchip" classList={{ on: topic() === c }} onClick={() => setTopic(c)}>{c}<small>{c === "All" ? (ex() ?? []).length : (ex() ?? []).filter(x => x.topic === c).length}</small></button>}</For>
-        </div>
-        <For each={TOPICS.filter(tp => topic() === "All" || topic() === tp)}>{tp => (
-          <Show when={(ex() ?? []).some(x => x.topic === tp)}>
-            <h3 class="topic">{tp}</h3>
-            <div class="tiles">
-              <For each={(ex() ?? []).filter(x => x.topic === tp)}>{t => <button class="tile" onClick={() => C.newModel(t.id === "blank" ? null : t.id)}><div class="pic"><ExampleArt id={t.id} /></div><b>{t.name}</b><span>{t.what}</span></button>}</For>
-            </div>
-          </Show>
-        )}</For>
-        <div class="tiles">
-          <button class="tile" onClick={() => setBackstage("roadmap")}><div class="pic"><svg class="ic"><use href="#i-list" /></svg></div><b>Roadmap</b><span>Everything Datum Sim will do, and when.</span></button>
+        <h2>New</h2>
+        <div class="tiles four">
+          <For each={NEW}>{([k, name, what, go]) => <button class="tile new" data-new={k} onClick={go}><div class="pic"><NewArt k={k} /></div><b>{name}</b><span>{what}</span></button>}</For>
         </div>
         <h2>Recent</h2>
-        <table class="recent"><tbody>
-          <For each={recent() ?? []} fallback={<tr><td class="muted">Models you open or save appear here.</td></tr>}>{r => <tr class="f" onClick={() => loadOut("open", { path: r.path })}><td><b>{r.name}</b><div class="p">{r.path}</div></td><td class="p">{r.modified}</td></tr>}</For>
-        </tbody></table>
+        <div class="recent">
+          <For each={recent() ?? []} fallback={<p class="muted rnone">Models you open or save appear here, with a picture of their last run.</p>}>{r =>
+            <button class="rrow" onClick={() => loadOut("open", { path: r.path })} title={r.path}>
+              <div class="rpic"><Show when={rth[r.path]} fallback={<Icon n="diagram" size={20} />}><Spark th={rth[r.path]} w={64} h={34} axes={false} /></Show></div>
+              <div class="rt"><b>{r.name}</b><span class="mono">{r.path}</span></div><span class="rd">{r.modified}</span>
+            </button>}</For>
+        </div>
+        <h2>Examples <small>{exs().length} ready-made models, each shown with its result</small></h2>
+        <div class="exchips">
+          <For each={["All", ...TOPICS]}>{c => <button class="exchip" classList={{ on: topic() === c }} onClick={() => setTopic(c)}>{c}<small>{c === "All" ? exs().length : exs().filter(x => x.topic === c).length}</small></button>}</For>
+          <label class="exq"><Icon n="search" /><input placeholder="Search examples" value={q()} onInput={e => setQ(e.currentTarget.value)} /></label>
+        </div>
+        <For each={TOPICS.filter(tp => topic() === "All" || topic() === tp)}>{tp => (
+          <Show when={exs().some(x => x.topic === tp && hit(x))}>
+            <h3 class="topic">{tp}</h3>
+            <For each={groupsOf(tp, exs().filter(x => x.topic === tp && hit(x)))}>{([g, list]) => <>
+              <h4 class="exgroup">{g}</h4>
+              <div class="tiles four">
+                <For each={list}>{t => <button class="tile ex" onClick={() => C.newModel(t.id)}><div class="pic"><Show when={THUMBS[t.id]} fallback={<Icon n="diagram" />}><Spark th={THUMBS[t.id]} /></Show></div><b>{t.name}</b><span>{t.what}</span></button>}</For>
+              </div>
+            </>}</For>
+          </Show>
+        )}</For>
+        <Show when={q() && !exs().some(hit)}><p class="muted">No example matches “{q()}”.</p></Show>
       </div>
       <UpdateCard />
     </div>

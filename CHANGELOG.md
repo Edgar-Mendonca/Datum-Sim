@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.6.7 — 2026-12-10
+
+A professional look, step 2: **the home page** (File › Home), built against the approved mock-up.
+
+- **New**: drawn tiles to start from.
+  - **Blank model**.
+  - **Five starter models**, each small, working, and with a known answer checked in the tests:
+    - **control loop**: a set point, a PID with Kp, Ki and Kd as variables, a plant and a scope;
+    - **motor drive**: a DC motor with a limited PI speed loop and a load step; pick a typical rating in the Inspector;
+    - **circuit**: a source charging a capacitor through a resistor, as physical parts;
+    - **mechanism**: a mass on a spring and a damper pushed by a force, as physical parts;
+    - **robot arm**: a two-link arm with a trajectory, a controller and its view.
+  - **From a script**: a blank model with the Python console open.
+  - **Open…**.
+- **Recent** models show a small picture of their last run.
+- **Examples**:
+  - "32 ready-made models", with topic chips and a search box;
+  - sub-headings within each topic (DC machines, AC machines, drives and inverters; mechanics, circuits, heat and fluids…);
+  - each tile shows **the example's real result**, computed by the engine.
+- The File page's sidebar icons are white on the orange, and the dark theme's sidebar is orange too.
+
+Next: importing parameter files (.m) (0.6.8).
+
 ## 0.6.6 — 2026-12-10
 
 A professional look, step 1: **the window's frame**, built against approved mock-ups.

@@ -1,4 +1,5 @@
 // Commands: what the ribbon, menus, keys and Tell Me run.
+import { keepRecentThumb } from "./backstage";
 import { batch } from "solid-js";
 import { invoke, listen, Out, Started, Live, Done, ResultsInfo, Issue, Pt, num } from "./api";
 import { consoleNote } from "./console";
@@ -184,6 +185,10 @@ const finish = async (d: Done) => {
   });
   if (d.files.length) toast(`Wrote ${d.files.join(", ")}`, true);
   refreshView();
+  // A picture of this run for File › Recent (0.6.7): the first two logged signals.
+  const path = out()?.path, ks = r ? r.chans.map((c, i) => [c, i] as const).filter(([c]) => !c.probe).slice(0, 2).map(([, i]) => i) : [];
+  if (path && r && ks.length) invoke<{ t: number[]; y: number[][] }>("series", { chans: ks, t0: r.t0, t1: r.t1, buckets: 60 })
+    .then(sr => keepRecentThumb(path, { t0: r.t0, t1: r.t1, y: sr.y.map(y => y.map(v => +v.toPrecision(4))) })).catch(() => {});
 };
 
 export const ALL_CMDS: [string, () => void, string?][] = [

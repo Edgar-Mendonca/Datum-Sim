@@ -24,11 +24,12 @@ Mock-ups (window, home, icon sheet) were made from real data and shown; answers:
 - The Inspector only while something is selected; × or Esc closes it.
 - The title bar shows the model's facts: blocks, subsystems, solver, time span.
 
-## 0.6.7: the home page (next)
+## 0.6.7: the home page (done)
 - New: drawn tiles (Blank, Control loop, Motor drive, Circuit, Mechanism, Robot arm, From a script, Open). The five starter models are built in the engine (`examples.rs`-style builders, each with a test that it checks and runs).
 - Recent: each model with a small picture of its last result (kept beside the recent list).
 - Examples: the count, topic chips, a search box, sub-headings within topics, and a thumbnail of each example's real result (computed when the example list is built; cached).
-- The right card: logo, version, updates, links, engine status, What's new.
+- The right card: logo, version, updates, links, What's new. (The engine-status line was left out: showing it would start Python on the File page.)
+- As built: the starters are `examples::STARTERS` (not listed as examples, with known answers in `verify::starters_run`); the example pictures are made once by `cargo run --release -p datum-core --example thumbs` into `ui/src/thumbs.json` (a test checks every example has one); Recent pictures are kept in the window's storage after each run of a saved model.
 
 ## Later
 Diagram symbols for physical parts and block glyphs (stage C's look), then the `.m` import (0.6.8) and the scripting milestone (0.7.0).

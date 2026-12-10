@@ -12,7 +12,7 @@
   "steps": [
     {
       "title": "Draw the model",
-      "text": "Drag blocks, motors and your own saved blocks from the library, wire them together and set their parameters, or pick a typical rating. Name signals, add notes and colour the blocks."
+      "text": "Start from a blank model, a starter or an example. Drag blocks, motors and your own saved blocks from the library, wire them together and set their parameters, or pick a typical rating. Name signals, add notes and colour the blocks."
     },
     {
       "title": "Run",
@@ -27,6 +27,7 @@
     "Draw a model as blocks and wires, press Run and watch live scopes",
     "Easy to find your way: tabs in working order (build, run, analyse, results), one home for every tool, the library and the examples grouped by topic, and Help › Where Is…? to find any everyday task",
     "A clear window: coloured icons, a browser beside the diagram listing the model's blocks, variables, scripts and runs, chips that show whether the model is checked and how the last run went, one panel under the diagram for scopes, the Python console, scripts, messages and results, and the Inspector only when you select something",
+    "A File page to start from: a blank model or a starter (control loop, motor drive, circuit, mechanism, robot arm, or a script), recent models with a picture of their last run, and 32 examples by topic, each shown with its result",
     "Control design on the whole model: analysis points on wires, loop Bode with gain and phase margins, Nyquist, root locus, sensitivity, closed-loop step and impulse",
     "Trim finds operating points; a PID tuner with two sliders (speed and robustness), Ziegler–Nichols and SIMC; one-click tuning of motor drives",
     "Live tuning: move variables on sliders while the model runs, in real time or faster",

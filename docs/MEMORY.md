@@ -230,7 +230,7 @@
 | 0.6.4 | Build from code: session requests add, connect, link, delete, rename, kinds (also in `serve` and the Python API: `ds.new()`, `Model.add/connect/link/delete/rename/kinds`); example `scripting`; Tell Me matches every word | ✅ |
 | 0.6.5 | Python block (`pyblock.rs`, `py/pyblock.py`): f(t, u), continuous or sampled (state allowed); `Rt::fault` stops a run with a block's own error; code box in the Inspector | ✅ |
 | 0.6.6 | A professional look, step 1 (`docs/PLAN-look.md`): coloured icons (`tools/icons.py`), the plain left rail, the browser (Model tree, Library, Results), the bar above the diagram with MODEL/RUN/SOLVER chips, one panel under the diagram with five tabs, the Inspector on selection, the model's facts in the title bar (`ui/src/frame.tsx`) | ✅ |
-| 0.6.7 | A professional look, step 2: the home page in Datum Plot's style (New tiles with five new starter models, recent models with result pictures, examples by topic with result thumbnails, the version card) | 🔜 |
+| 0.6.7 | A professional look, step 2: the home page in Datum Plot's style. New tiles with drawn pictures and five starter models (`examples::STARTERS`: new-loop, new-drive, new-circuit, new-mech, new-robot; not listed as examples; `verify::starters_run` checks their known answers); Recent with a picture of each saved model's last run (window storage, `keepRecentThumb` in `cmds.ts` finish); Examples with a count, chips, search, sub-headings (`GROUPS` in `backstage.tsx`) and a picture of each example's real result (`ui/src/thumbs.json` from `cargo run --release -p datum-core --example thumbs`; `verify::every_example_has_a_thumbnail`) | ✅ |
 | 0.6.8–0.7.0 | Stage S continued: `.m` parameter import, milestone | ⬜ |
 | 0.7.1–0.8.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
@@ -540,6 +540,15 @@
   - the title bar shows the model's facts (blocks, subsystems, solver, time span).
 - Checks: 9 new UI checks (frame); the whole UI suite passes; the real app opened the DC motor, selected PID from the browser, ran, and printed from the console tab.
 - The `.m` import moved to 0.6.8.
+- serde_json updated to 1.0.157 (RUSTSEC-2026-0649, -0650, -0659); the first 0.6.6 release build was cancelled so the release carries it. 0.6.6 published.
+- Built 0.6.7 (step 2, the home page) against the home mock-up:
+  - New: eight drawn tiles; five starter models built in the engine (control loop with Kp/Ki/Kd variables, DC motor drive with a limited PI, RC circuit, mass–spring–damper of physical parts, the two-link arm), each with a known answer in `starters_run` (loop error 0; drive at 100 rad/s; RC v = 10·(1 − e⁻⁵) and i = (10 − v)/R; mass at F/k = 0.1 m);
+  - From a script opens a blank model with the console tab;
+  - Recent rows with a picture of the last run (saved per path in the window's storage after each run of a saved model);
+  - Examples: "N ready-made models", topic chips with counts, a search box, sub-headings within topics, and tiles showing each example's real result (thumbs.json, 120 points of the first two logged signals);
+  - the sidebar icons white on the orange, and the dark theme's sidebar orange (it was a leftover blue).
+- Not built: the engine-status line on the version card (it would start Python just to show it).
+- Checks: Rust `starters_run` and `every_example_has_a_thumbnail`; the UI suite; the real app opened the control loop, circuit and mechanism starters from the New tiles and ran them.
 
 ## 5. Known limits and next steps
 

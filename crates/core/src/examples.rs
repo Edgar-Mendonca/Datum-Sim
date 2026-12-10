@@ -141,9 +141,22 @@ impl B {
     }
 }
 
+/// The starter models on the File page's New row (0.6.7): small working models to build on. They
+/// are not listed with the examples.
+pub const STARTERS: [&str; 5] = ["new-loop", "new-drive", "new-circuit", "new-mech", "new-robot"];
+
 pub fn get(id: &str) -> Option<Model> {
     Some(match id {
         "blank" => Model::new(),
+        "new-loop" => start_loop(),
+        "new-drive" => start_drive(),
+        "new-circuit" => start_circuit(),
+        "new-mech" => start_mech(),
+        "new-robot" => {
+            let mut m = robot_arm();
+            m.name = "Robot arm".into();
+            m
+        }
         "msd" => msd(),
         "scripting" => scripting(),
         "robotarm" => robot_arm(),
@@ -178,6 +191,107 @@ pub fn get(id: &str) -> Option<Model> {
         "thermostat" => thermostat(),
         _ => return None,
     })
+}
+
+/// Starter: a set point, a PID and a plant in a loop, with a scope.
+fn start_loop() -> Model {
+    let mut b = B::new(
+        "Control loop",
+        "A PID holds the plant's output at the set point. Replace the plant (double-click it to set its numerator and denominator) and tune the gains: Analyze › PID Tuner, or change Kp, Ki and Kd in Variables.",
+        10.0,
+    );
+    b.var("Kp", "2", "", "Proportional gain");
+    b.var("Ki", "1", "1/s", "Integral gain");
+    b.var("Kd", "0.5", "s", "Derivative gain");
+    let r = b.blk("Step", "Set point", 30.0, 80.0, &[("time", "1"), ("final", "1")]);
+    let e = b.blk("Sum", "Error", 150.0, 82.0, &[("signs", "+-")]);
+    let c = b.blk("PID", "PID", 230.0, 78.0, &[("P", "Kp"), ("I", "Ki"), ("D", "Kd")]);
+    let p = b.blk("TransferFcn", "Plant", 380.0, 78.0, &[("num", "[1]"), ("den", "[1 2 1]")]);
+    let sc = b.blk("Scope", "Output", 560.0, 70.0, &[("n", "2")]);
+    b.w(r, 0, e, 0);
+    b.w(e, 0, c, 0);
+    b.w(c, 0, p, 0);
+    b.w(p, 0, e, 1);
+    b.w(p, 0, sc, 0);
+    b.w(r, 0, sc, 1);
+    b.done()
+}
+
+/// Starter: a DC motor with a speed loop; the motor block offers typical ratings.
+fn start_drive() -> Model {
+    let mut b = B::new(
+        "Motor drive",
+        "A DC motor held at speed by a PI controller, with its voltage limited to the supply. Select the motor and pick a typical rating in the Inspector, or swap it for another motor from Library › Motors.",
+        2.0,
+    );
+    b.var("Vdc", "24", "V", "Supply voltage: the PI output is limited to ±Vdc");
+    let r = b.blk("Step", "Speed reference", 30.0, 80.0, &[("time", "0.1"), ("final", "100")]);
+    let e = b.blk("Sum", "Error", 150.0, 82.0, &[("signs", "+-")]);
+    let c = b.blk("PID", "Speed PI", 230.0, 78.0, &[("P", "0.5"), ("I", "10"), ("D", "0"), ("upper", "Vdc"), ("lower", "-Vdc")]);
+    let tl = b.blk("Step", "Load torque", 230.0, 170.0, &[("time", "1"), ("final", "0.05")]);
+    let m = b.blk("DCMotor", "Motor", 380.0, 80.0, &[("R", "1"), ("L", "0.005"), ("Ke", "0.1"), ("Kt", "0.1"), ("J", "1e-3"), ("b", "1e-4")]);
+    let s1 = b.blk("Scope", "Speed", 580.0, 40.0, &[("n", "2")]);
+    let s2 = b.blk("Scope", "Voltage and current", 580.0, 170.0, &[("n", "2")]);
+    b.w(r, 0, e, 0);
+    b.w(e, 0, c, 0);
+    b.w(c, 0, m, 0);
+    b.w(tl, 0, m, 1);
+    b.w(m, 0, e, 1);
+    b.w(m, 0, s1, 0);
+    b.w(r, 0, s1, 1);
+    b.w(c, 0, s2, 0);
+    b.w(m, 1, s2, 1);
+    b.done()
+}
+
+/// Starter: a source charging a capacitor through a resistor, as physical parts.
+fn start_circuit() -> Model {
+    let mut b = B::new(
+        "Circuit",
+        "A 10 V source charges a 1 mF capacitor through a 1 kΩ resistor: τ = R·C = 1 s, so the voltage reaches 63 % in 1 s and 99 % in 5 s. Add parts from Library › Physical parts › Electrical and join their ports.",
+        5.0,
+    );
+    let v = b.blk("DCVoltage", "10 V", 60.0, 150.0, &[("V", "10")]);
+    let r = b.blk("Resistor", "R 1 kΩ", 180.0, 60.0, &[("R", "1000")]);
+    let c = b.blk("Capacitor", "C 1 mF", 440.0, 150.0, &[("C", "1e-3")]);
+    let g = b.blk("Ground", "Ground", 260.0, 280.0, &[]);
+    let am = b.blk("CurrentSensor", "Current", 320.0, 60.0, &[]);
+    let vs = b.blk("VoltageSensor", "Capacitor voltage", 580.0, 150.0, &[]);
+    let sc = b.blk("Scope", "Voltage and current", 740.0, 100.0, &[("n", "2")]);
+    plink(&mut b, (v, 0), (r, 0));
+    plink(&mut b, (r, 1), (am, 0));
+    plink(&mut b, (am, 1), (c, 0));
+    plink(&mut b, (c, 1), (g, 0));
+    plink(&mut b, (v, 1), (g, 0));
+    plink(&mut b, (vs, 0), (c, 0));
+    plink(&mut b, (vs, 1), (g, 0));
+    b.w(vs, 0, sc, 0);
+    b.w(am, 0, sc, 1);
+    b.done()
+}
+
+/// Starter: a mass on a spring and a damper pushed by a force, as physical parts.
+fn start_mech() -> Model {
+    let mut b = B::new(
+        "Mechanism",
+        "A 1 kg mass on a 100 N/m spring and a 4 N·s/m damper, pushed by 10 N from t = 0.5 s: it rings at ωn = 10 rad/s (ζ = 0.2) and settles at F/k = 0.1 m. Add parts from Library › Physical parts and join their ports.",
+        5.0,
+    );
+    let f = b.blk("Step", "Push", 30.0, 130.0, &[("time", "0.5"), ("final", "10")]);
+    let fs = b.blk("ForceSource", "Force", 170.0, 130.0, &[]);
+    let m = b.blk("Mass", "Mass 1 kg", 330.0, 130.0, &[("m", "1")]);
+    let k = b.blk("TransSpring", "Spring", 500.0, 70.0, &[("k", "100")]);
+    let d = b.blk("TransDamper", "Damper", 500.0, 200.0, &[("d", "4")]);
+    let ps = b.blk("PosSensor", "Position", 330.0, 280.0, &[]);
+    let sc = b.blk("Scope", "Position and velocity", 520.0, 300.0, &[("n", "2")]);
+    b.w(f, 0, fs, 0);
+    plink(&mut b, (fs, 0), (m, 0));
+    plink(&mut b, (k, 0), (m, 0));
+    plink(&mut b, (d, 0), (m, 0));
+    plink(&mut b, (ps, 0), (m, 0));
+    b.w(ps, 1, sc, 0);
+    b.w(ps, 0, sc, 1);
+    b.done()
 }
 
 fn msd() -> Model {
