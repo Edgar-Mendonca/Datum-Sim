@@ -48,7 +48,7 @@
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `src-tauri/src/smoke.rs`, `ui/src/smoke.ts` | The smoke test (0.7.0): `--smoke FILE` makes the window drive the real bridge (open, check, run with a setup script, sweep, console, analysis engine) and write a report; exit 0/1/2 (passed, failed, timed out) |
-| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); `width_hint` lets the body → gravity loop settle in `compile.rs` |
 | `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
 | `crates/core/src/mfile.rs` | Parameter files (.m): split into statements (comments, `%{ %}`, `...`, `;`/`,`, matrices), translate to `expr` syntax, evaluate, merge into the model's variables (0.6.9) |
@@ -244,6 +244,7 @@
 | 0.7.0 | Milestone: the scripting verification record (`docs/verification/2026-12-11-scripting.md`); the smoke test of the real bridge (`src-tauri/src/smoke.rs`, `ui/src/smoke.ts`; `datum-sim --smoke FILE`), run on the installed app by `release.yml` before publishing; the sweep dialog's plain lists fixed | ✅ |
 | 0.7.1 | Cross product (`Cross`), matrix product (`MatMul`, matrices row by row), band-limited white noise (`BandNoise`, variance PSD/ts, one seeded sequence per element); known-answer tests for them and for the 2-D lookup table | ✅ |
 | 0.7.2 | Flight module begins (`flight.rs`): Rigid body 6DOF, Standard atmosphere, Gravity; the Flight family in the library and group in Modules | ✅ |
+| 0.7.3 | Air data, Aerodynamics, Propeller and engine, Actuator; the Datum Trainer (`flight::TRAINER`); the Glide example (Flight topic) | ✅ |
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
@@ -644,6 +645,34 @@
 - Decision: flight blocks have fixed output widths (`flight::width_hint`), used by the width inference like the robot's, so body → gravity → body settles.
 - Decision: earth axes are flat and do not turn (a light plane over a few kilometres); Euler angles are outputs only, the state is a quaternion.
 - Tests: `verify.rs` `rigid_body_free_fall` (½gt² in three attitudes, ½v² + gh constant), `rigid_body_constant_force` (R·F/m in three attitudes), `rigid_body_torque_free_spin` (ψ = r·t; least- and most-inertia spins hold, the middle one turns over; energy and |H| to 1e-6; a non-positive-definite J is refused), `standard_atmosphere` (the published table at 0, 1, 5, 11, 20 km to 2e-4, and a +15 K day), `gravity_with_height`; `flight.rs` `quaternion_and_euler_round_trip`, `quaternion_norm_holds` (1000 s of tumbling, |q| − 1 < 1e-9). UI checks: the library has the flight blocks; five families; Modules › Flight › Body and Air adds a block.
+
+### 2026-12-11: Session 9 continued (0.7.3, aerodynamics and the Datum Trainer)
+- 0.7.2 released (CI and the release build green).
+- New blocks in `flight.rs`:
+  - **Air data** (`AirData`): v_b, Euler angles, wind (NED), ρ, a → V, α, β, q̄, Mach.
+  - **Aerodynamics** (`Aerodynamics`): V, α, β, q̄, ω, δ = [δe δa δr δf] → F_a, M_a in body axes about the CG. Stability derivatives as vectors (CL, CD, CY, Cl, Cm, Cn). Past the stall, CL blends into a flat plate (σ(α) with an angle and a sharpness). A reference point moves the moments by r × F (for the centre-of-gravity sweep in 0.7.6). Signs: +δe nose down, +δa roll right, +δr yaw left.
+  - **Propeller and engine** (`Propeller`): throttle, V, ρ → T, Q, rpm. CT and CP are quadratics in J; the engine gives throttle × full power with a density lapse ((σ − (1 − σ)/7.55)); its state is the shaft speed.
+  - **Actuator**: second order per element, with rate and travel limits.
+- **The Datum Trainer** lives in one place, `flight::TRAINER` (name, value, unit, note). It supplies the block defaults (test `defaults_are_the_trainer`) and the examples' variables (`examples::trainer_vars`). Its numbers:
+  - CL at cruise 0.38, α trim 1.5°;
+  - static margin 19 % of chord (Cmα/CLα);
+  - best glide 1 in 11.4 at α 5.7°;
+  - stall CL about 1.4 at 16°;
+  - cruise needs about 70 kW, so throttle 0.7 at 1500 m.
+- **Glide example** (`glide`, topic Flight): the Trainer, engine off, elevator −0.038 rad.
+  - In the real app it sinks steadily, and the phugoid oscillation is visible and damps out.
+  - Modules › Flight gained Glide Example, Forces and Flight Examples.
+- Tests in `verify.rs`:
+  - `air_data`: three cases with wind and attitude.
+  - `aerodynamics_by_hand`: the build-up with rates and surfaces, and the reference-point shift.
+  - `trainer_glide`: constant ρ; γ = −atan(CD/CL) at the zero-moment α to 1e-6, and V from lift = weight·cos γ.
+  - `propeller_steady`: static closed form, and bisection at 55 m/s; torque × speed = engine power.
+  - `actuator_limits`: second-order step to 1e-8, rate-limited slope, travel limit.
+  - `glide_example`: within 0.05° with the real atmosphere.
+- UI checks:
+  - the library has the seven flight blocks;
+  - Glide Example opens the model;
+  - five example topics on the File page and in the Examples menu.
 
 ## 5. Known limits and next steps
 

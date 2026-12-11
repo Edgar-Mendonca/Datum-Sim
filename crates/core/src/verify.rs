@@ -2768,4 +2768,221 @@ mod tests {
         let want = 2.0 * 9.80665 * (6371.0_f64 / 6471.0).powi(2);
         assert!((last(&r, 2) - want).abs() < 1e-9 && last(&r, 0).abs() < 1e-12, "{}", last(&r, 2));
     }
+
+
+    /// Air data (0.7.3): airspeed, angles, dynamic pressure and Mach from the body velocity, with
+    /// and without wind.
+    #[test]
+    fn air_data() {
+        // (v_b, Euler angles, wind NED, ρ, a) → air-relative velocity in body axes
+        for (vb, e, w, va) in [
+            ([50.0, 5.0, 3.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [50.0f64, 5.0, 3.0]),
+            // Heading east into a 10 m/s wind blowing from the east (air moving west): +10 airspeed.
+            ([40.0, 0.0, 2.0], [0.0, 0.0, std::f64::consts::FRAC_PI_2], [0.0, -10.0, 0.0], [50.0, 0.0, 2.0]),
+            // Rolled 90° right, body y points down: air sinking at 4 m/s moves along body +y, so the
+            // aircraft meets it at −4 m/s sideways.
+            ([30.0, 0.0, 0.0], [std::f64::consts::FRAC_PI_2, 0.0, 0.0], [0.0, 0.0, 4.0], [30.0, -4.0, 0.0]),
+        ] {
+            let mut m = Mk::new(0.1, "rk4");
+            let c = |m: &mut Mk, v: [f64; 3]| m.add("Constant", &[("value", &format!("[{} {} {}]", v[0], v[1], v[2]))]);
+            let (cv, ce, cw) = (c(&mut m, vb), c(&mut m, e), c(&mut m, w));
+            let rho = m.add("Constant", &[("value", "1.1")]);
+            let a = m.add("Constant", &[("value", "330")]);
+            let ad = m.add("AirData", &[]);
+            let sc = m.add("Scope", &[("n", "5")]);
+            for (k, b) in [cv, ce, cw, rho, a].into_iter().enumerate() {
+                m.wire(b, 0, ad, k);
+            }
+            for k in 0..5 {
+                m.wire(ad, k, sc, k);
+            }
+            let r = m.run();
+            let v = (va[0] * va[0] + va[1] * va[1] + va[2] * va[2]).sqrt();
+            let want = [v, va[2].atan2(va[0]), (va[1] / v).asin(), 0.5 * 1.1 * v * v, v / 330.0];
+            for k in 0..5 {
+                assert!((last(&r, k) - want[k]).abs() < 1e-9, "{vb:?} {e:?} {w:?}: output {k} = {} not {}", last(&r, k), want[k]);
+            }
+        }
+    }
+
+    /// Aerodynamics (0.7.3) against the coefficient build-up by hand, and the reference point:
+    /// moving it moves the moment by r × F.
+    #[test]
+    fn aerodynamics_by_hand() {
+        let (s, b, c) = (16.0, 10.5, 1.5);
+        let (cl, cd, cy, croll, cm, cn) = ([0.25, 4.8, 3.9, 0.43, 0.6], [0.031, 0.0616, 0.03], [-0.31, -0.037, 0.21, 0.187], [-0.089, -0.47, 0.096, 0.178, 0.0147], [0.04, -0.9, -12.4, -1.28, -0.1], [0.065, -0.03, -0.099, -0.0053, -0.0657]);
+        let (v, al, be, qb) = (50.0, 0.1, 0.05, 1500.0);
+        for (w, d, rf) in [([0.0; 3], [0.0; 4], [0.0; 3]), ([0.1, 0.2, -0.1], [0.05, -0.02, 0.03, 0.1], [0.0; 3]), ([0.1, 0.2, -0.1], [0.05, -0.02, 0.03, 0.1], [0.3, 0.0, 0.1])] {
+            let mut m = Mk::new(0.1, "rk4");
+            let k = |m: &mut Mk, x: f64| m.add("Constant", &[("value", &x.to_string())]);
+            let ins = [k(&mut m, v), k(&mut m, al), k(&mut m, be), k(&mut m, qb)];
+            let cw = m.add("Constant", &[("value", &format!("[{} {} {}]", w[0], w[1], w[2]))]);
+            let cdl = m.add("Constant", &[("value", &format!("[{} {} {} {}]", d[0], d[1], d[2], d[3]))]);
+            // The stall far away, so the coefficients are the linear ones.
+            let ae = m.add("Aerodynamics", &[("stall", "[1.5 50]"), ("ref", &format!("[{} {} {}]", rf[0], rf[1], rf[2]))]);
+            let sc = m.add("Scope", &[("n", "2")]);
+            for (i, x) in ins.into_iter().enumerate() {
+                m.wire(x, 0, ae, i);
+            }
+            m.wire(cw, 0, ae, 4);
+            m.wire(cdl, 0, ae, 5);
+            m.wire(ae, 0, sc, 0);
+            m.wire(ae, 1, sc, 1);
+            let r = m.run();
+            let (ph, qh, rh) = (w[0] * b / (2.0 * v), w[1] * c / (2.0 * v), w[2] * b / (2.0 * v));
+            let lift = cl[0] + cl[1] * al + cl[2] * qh + cl[3] * d[0] + cl[4] * d[3];
+            let drag = cd[0] + cd[1] * lift * lift + cd[2] * d[3];
+            let side = cy[0] * be + cy[1] * ph + cy[2] * rh + cy[3] * d[2];
+            let roll = croll[0] * be + croll[1] * ph + croll[2] * rh + croll[3] * d[1] + croll[4] * d[2];
+            let pitch = cm[0] + cm[1] * al + cm[2] * qh + cm[3] * d[0] + cm[4] * d[3];
+            let yaw = cn[0] * be + cn[1] * ph + cn[2] * rh + cn[3] * d[1] + cn[4] * d[2];
+            let qs = qb * s;
+            let f = [qs * (-drag * al.cos() + lift * al.sin()), qs * side, qs * (-drag * al.sin() - lift * al.cos())];
+            let mo = [qs * b * roll + rf[1] * f[2] - rf[2] * f[1], qs * c * pitch + rf[2] * f[0] - rf[0] * f[2], qs * b * yaw + rf[0] * f[1] - rf[1] * f[0]];
+            for k in 0..3 {
+                assert!((last(&r, k) - f[k]).abs() < 1e-9 * qs, "{w:?} {d:?} {rf:?}: force {k} = {} not {}", last(&r, k), f[k]);
+                assert!((last(&r, 3 + k) - mo[k]).abs() < 1e-9 * qs * b, "{w:?} {d:?} {rf:?}: moment {k} = {} not {}", last(&r, 3 + k), mo[k]);
+            }
+        }
+    }
+
+    /// The Datum Trainer gliding (0.7.3): from its trim the steady glide angle is atan(CD/CL) at the
+    /// angle of attack where the pitching moment is zero, and the body stays there (constant air
+    /// density, so the steady state is exact).
+    #[test]
+    fn trainer_glide() {
+        let (mass, rho, de): (f64, f64, f64) = (1000.0, 1.0581, -0.0384);
+        let (cl, cd, cm, stall): ([f64; 5], [f64; 3], [f64; 5], [f64; 2]) = ([0.25, 4.8, 3.9, 0.43, 0.6], [0.031, 0.0616, 0.03], [0.04, -0.9, -12.4, -1.28, -0.1], [0.28, 50.0]);
+        let al = -(cm[0] + cm[3] * de) / cm[1];
+        let e1 = (-stall[1] * (al - stall[0])).exp();
+        let e2 = (stall[1] * (al + stall[0])).exp();
+        let sg = (1.0 + e1 + e2) / ((1.0 + e1) * (1.0 + e2));
+        let lift = (1.0 - sg) * (cl[0] + cl[1] * al) + sg * 2.0 * al.sin().powi(2) * al.cos() + cl[3] * de;
+        let drag = cd[0] + cd[1] * lift * lift + sg * 2.0 * al.sin().powi(2);
+        let gam = -(drag / lift).atan();
+        let v = (2.0 * mass * crate::flight::G0 * gam.cos() / (rho * 16.0 * lift)).sqrt();
+        let mut m = Mk::new(600.0, "rk45");
+        let body = m.add("RigidBody6DOF", &[("x0", "[0 0 -3000]"), ("v0", &format!("[{} 0 {}]", v * al.cos(), v * al.sin())), ("e0", &format!("[0 {} 0]", al + gam))]);
+        let g = m.add("Gravity", &[]);
+        let ad = m.add("AirData", &[]);
+        let ae = m.add("Aerodynamics", &[]);
+        let fs = m.add("Sum", &[("signs", "++")]);
+        let wind = m.add("Constant", &[("value", "[0 0 0]")]);
+        let cr = m.add("Constant", &[("value", &rho.to_string())]);
+        let ca = m.add("Constant", &[("value", "340")]);
+        let sf = m.add("Constant", &[("value", &format!("[{de} 0 0 0]"))]);
+        m.wire(body, 3, ad, 0);
+        m.wire(body, 2, ad, 1);
+        m.wire(wind, 0, ad, 2);
+        m.wire(cr, 0, ad, 3);
+        m.wire(ca, 0, ad, 4);
+        for k in 0..4 {
+            m.wire(ad, k, ae, k);
+        }
+        m.wire(body, 4, ae, 4);
+        m.wire(sf, 0, ae, 5);
+        m.wire(body, 2, g, 0);
+        m.wire(body, 5, g, 1);
+        m.wire(ae, 0, fs, 0);
+        m.wire(g, 0, fs, 1);
+        m.wire(fs, 0, body, 0);
+        m.wire(ae, 1, body, 1);
+        let sc = m.add("Scope", &[("n", "3")]);
+        m.wire(body, 1, sc, 0);
+        m.wire(ad, 0, sc, 1);
+        m.wire(ad, 1, sc, 2);
+        let r = m.run();
+        let ve = [last(&r, 0), last(&r, 1), last(&r, 2)];
+        let got = (-ve[2]).atan2((ve[0] * ve[0] + ve[1] * ve[1]).sqrt());
+        assert!((got - gam).abs() < 1e-6, "glide angle {got} not {gam}");
+        assert!((last(&r, 4) - al).abs() < 1e-6, "α {} not {al}", last(&r, 4));
+        assert!((last(&r, 3) - v).abs() < 1e-5, "V {} not {v}", last(&r, 3));
+        assert!(gam < -0.08 && gam > -0.1, "the Trainer glides about 1 in 11 ({gam})");
+    }
+
+    /// The propeller and engine (0.7.3): standing still, the shaft settles where full power meets
+    /// CP0·ρn³D⁵, giving CT0·ρn²D⁴ of thrust; moving, where P = CP(J)·ρn³D⁵ (solved here by
+    /// bisection).
+    #[test]
+    fn propeller_steady() {
+        let (d, pmax, rho) = (1.9, 120_000.0, 1.0581);
+        let (ct, cp) = ([0.1, -0.075, 0.0], [0.055, -0.018, 0.0]);
+        let s = rho / 1.225;
+        let p = 0.8 * pmax * (s - (1.0 - s) / 7.55);
+        for v in [0.0, 55.0] {
+            let mut m = Mk::new(20.0, "rk45");
+            let th = m.add("Constant", &[("value", "0.8")]);
+            let cv = m.add("Constant", &[("value", &v.to_string())]);
+            let cr = m.add("Constant", &[("value", &rho.to_string())]);
+            let pr = m.add("Propeller", &[]);
+            let sc = m.add("Scope", &[("n", "3")]);
+            m.wire(th, 0, pr, 0);
+            m.wire(cv, 0, pr, 1);
+            m.wire(cr, 0, pr, 2);
+            for k in 0..3 {
+                m.wire(pr, k, sc, k);
+            }
+            let r = m.run();
+            let pw = |n: f64| {
+                let j = v / (n * d);
+                (cp[0] + cp[1] * j + cp[2] * j * j) * rho * n.powi(3) * d.powi(5)
+            };
+            let (mut lo, mut hi) = (5.0, 100.0);
+            for _ in 0..200 {
+                let mid = 0.5 * (lo + hi);
+                if pw(mid) > p { hi = mid } else { lo = mid }
+            }
+            let n = 0.5 * (lo + hi);
+            if v == 0.0 {
+                assert!((n - (p / (cp[0] * rho * d.powi(5))).cbrt()).abs() < 1e-9);
+            }
+            let j = v / (n * d);
+            let t = (ct[0] + ct[1] * j + ct[2] * j * j) * rho * n * n * d.powi(4);
+            assert!((last(&r, 2) - n * 60.0).abs() < 1e-4, "V = {v}: {} rpm not {}", last(&r, 2), n * 60.0);
+            assert!((last(&r, 0) - t).abs() < 1e-4, "V = {v}: thrust {} not {t}", last(&r, 0));
+            assert!((last(&r, 1) * n * 2.0 * std::f64::consts::PI - p).abs() < 1e-3, "V = {v}: torque × speed is the engine's power");
+        }
+    }
+
+    /// The actuator (0.7.3): a small step follows the second-order response; a large one moves at
+    /// the rate limit and stops at the travel limit.
+    #[test]
+    fn actuator_limits() {
+        let (wn, z) = (40.0, 0.7);
+        let run = |cmd: &str| {
+            let mut m = Mk::new(1.0, "rk45");
+            let st = m.add("Step", &[("time", "0"), ("initial", "0"), ("final", cmd)]);
+            let a = m.add("Actuator", &[("lo", "-0.44"), ("hi", "0.44")]);
+            let sc = m.add("Scope", &[]);
+            m.wire(st, 0, a, 0);
+            m.wire(a, 0, sc, 0);
+            m.run()
+        };
+        let r = run("0.01");
+        let wd = wn * (1.0f64 - z * z).sqrt();
+        let e = max_err(&r, 0, |t| 0.01 * (1.0 - (-z * wn * t).exp() * ((wd * t).cos() + z * wn / wd * (wd * t).sin())));
+        assert!(e < 1e-8, "small step: error {e}");
+        let r = run("1");
+        let slope = (at(&r, 0, 0.3) - at(&r, 0, 0.1)) / 0.2;
+        assert!((slope - 1.0).abs() < 1e-6, "rate-limited slope {slope}");
+        assert!((last(&r, 0) - 0.44).abs() < 1e-9, "travel limit: {}", last(&r, 0));
+    }
+
+    /// The Glide example (0.7.3): the Trainer settles at the angle of attack where the pitching
+    /// moment is zero and glides at atan(CD/CL) there, losing height all the way. (The air thickens
+    /// as it sinks, so the steady state is near, not exact: within 0.05°.)
+    #[test]
+    fn glide_example() {
+        let m = examples::get("glide").unwrap();
+        let r = simulate(&m, None, &none()).unwrap();
+        let ix = |name: &str| r.chans.iter().position(|c| c.name == name).unwrap_or_else(|| panic!("{name}: {:?}", r.chans.iter().map(|c| &c.name).collect::<Vec<_>>()));
+        let de = -0.038f64;
+        let al = (0.04 - 1.28 * de) / 0.9;
+        let lift = 0.25 + 4.8 * al + 0.43 * de;
+        let gam = -(0.031f64 + 0.0616 * lift * lift).atan2(lift).to_degrees();
+        let (ga, a, h) = (r.y[ix("Glide angle (°)")].last().unwrap(), r.y[ix("α (°)")].last().unwrap(), &r.y[ix("Trainer.h")]);
+        assert!((ga - gam).abs() < 0.05, "glide angle {ga}° not {gam}°");
+        assert!((a - al.to_degrees()).abs() < 0.05, "α {a}° not {}°", al.to_degrees());
+        assert!(h.last().unwrap() < &1000.0 && h.windows(2).skip(h.len() / 3).all(|w| w[1] < w[0]), "it sinks steadily");
+    }
 }

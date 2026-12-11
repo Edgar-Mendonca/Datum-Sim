@@ -1,11 +1,13 @@
-//! The flight module (0.7.2): a rigid body with six degrees of freedom, the standard atmosphere and
-//! gravity. Later releases add air data, aerodynamics, a propeller, sensors and an autopilot.
+//! The flight module: a rigid body with six degrees of freedom, the standard atmosphere and gravity
+//! (0.7.2); air data, aerodynamics, a propeller and control-surface actuators (0.7.3). The default
+//! parameters are the Datum Trainer, an invented light plane (see `TRAINER`).
 //!
 //! Axes: the earth frame is north, east, down (NED), flat and not rotating; the body frame is x
 //! forward, y right, z down. Attitude is a unit quaternion (q0 scalar first); the Euler angles
 //! shown are roll φ, pitch θ and yaw ψ (z-y-x order).
 
 use crate::rt::{Ctx, Pv, Rt};
+use std::f64::consts::PI;
 
 /// Standard gravity, m/s².
 pub const G0: f64 = 9.80665;
@@ -174,6 +176,245 @@ impl Rt for Gravity {
     }
 }
 
+/// The Datum Trainer, an invented two-seat light plane (stage FL): the defaults of the flight
+/// blocks and the variables of the flight examples. (name, value, unit, note)
+pub const TRAINER: &[(&str, &str, &str, &str)] = &[
+    ("m", "1000", "kg", "Mass"),
+    ("J", "[1300 0 0; 0 1800 0; 0 0 2800]", "kg·m²", "Inertia about the centre of gravity, body axes"),
+    ("S", "16", "m²", "Wing area"),
+    ("b", "10.5", "m", "Wing span"),
+    ("c", "1.5", "m", "Mean chord"),
+    ("CL", "[0.25 4.8 3.9 0.43 0.6]", "", "Lift: CL0, CLα, CLq, CLδe, CLδf"),
+    ("CD", "[0.031 0.0616 0.03]", "", "Drag: CD0, k (CD = CD0 + k·CL²), CDδf"),
+    ("CY", "[-0.31 -0.037 0.21 0.187]", "", "Side force: CYβ, CYp, CYr, CYδr"),
+    ("Cl", "[-0.089 -0.47 0.096 0.178 0.0147]", "", "Roll: Clβ, Clp, Clr, Clδa, Clδr"),
+    ("Cm", "[0.04 -0.9 -12.4 -1.28 -0.1]", "", "Pitch: Cm0, Cmα, Cmq, Cmδe, Cmδf"),
+    ("Cn", "[0.065 -0.03 -0.099 -0.0053 -0.0657]", "", "Yaw: Cnβ, Cnp, Cnr, Cnδa, Cnδr"),
+    ("stall", "[0.28 50]", "", "Stall angle (rad, 0.28 = 16°) and how sharp the stall is"),
+    ("Dp", "1.9", "m", "Propeller diameter"),
+    ("CT", "[0.1 -0.075 0]", "", "Thrust coefficient against advance ratio J: CT0, CT1, CT2"),
+    ("CP", "[0.055 -0.018 0]", "", "Power coefficient against J: CP0, CP1, CP2"),
+    ("Pmax", "120000", "W", "Engine power at sea level, full throttle"),
+    ("Jp", "2.5", "kg·m²", "Engine and propeller inertia"),
+];
+
+/// The Trainer's value of a variable (for the blocks' defaults and tests).
+pub fn trainer(name: &str) -> &'static str {
+    TRAINER.iter().find(|t| t.0 == name).map_or("", |t| t.1)
+}
+
+/// Air data: true airspeed V, angle of attack α, sideslip β, dynamic pressure q̄ and Mach from the
+/// body velocity, the attitude, the wind (earth axes) and the air.
+#[derive(Clone)]
+struct AirData;
+impl Rt for AirData {
+    fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        let c = dcm(quat([u[3], u[4], u[5]]));
+        let w = [u[6], u[7], u[8]];
+        // Wind in body axes: Cᵀ·w.
+        let wb = [0, 1, 2].map(|i| c[0][i] * w[0] + c[1][i] * w[1] + c[2][i] * w[2]);
+        let va = [u[0] - wb[0], u[1] - wb[1], u[2] - wb[2]];
+        let v = (va[0] * va[0] + va[1] * va[1] + va[2] * va[2]).sqrt();
+        y[0] = v;
+        y[1] = va[2].atan2(va[0]);
+        y[2] = if v > 0.0 { (va[1] / v).clamp(-1.0, 1.0).asin() } else { 0.0 };
+        y[3] = 0.5 * u[9] * v * v;
+        y[4] = if u[10] > 0.0 { v / u[10] } else { 0.0 };
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+/// The aircraft's aerodynamic coefficients.
+#[derive(Clone)]
+pub struct Coef {
+    pub s: f64,
+    pub b: f64,
+    pub c: f64,
+    pub cl: [f64; 5],
+    pub cd: [f64; 3],
+    pub cy: [f64; 4],
+    pub croll: [f64; 5],
+    pub cm: [f64; 5],
+    pub cn: [f64; 5],
+    pub stall: [f64; 2],
+}
+
+impl Coef {
+    /// How far into the stall: 0 below it, 1 well past it (a smooth blend).
+    pub fn sigma(&self, a: f64) -> f64 {
+        let [a0, m] = self.stall;
+        let e1 = (-m * (a - a0)).min(700.0).exp();
+        let e2 = (m * (a + a0)).min(700.0).exp();
+        (1.0 + e1 + e2) / ((1.0 + e1) * (1.0 + e2))
+    }
+    /// Forces and moments (body axes, about the coefficients' reference point) for V, α, β, q̄,
+    /// body rates and surfaces [δe, δa, δr, δf].
+    pub fn loads(&self, v: f64, a: f64, beta: f64, qbar: f64, w: [f64; 3], d: [f64; 4]) -> ([f64; 3], [f64; 3]) {
+        let (ph, qh, rh) = if v > 0.1 { (w[0] * self.b / (2.0 * v), w[1] * self.c / (2.0 * v), w[2] * self.b / (2.0 * v)) } else { (0.0, 0.0, 0.0) };
+        let [de, da, dr, df] = d;
+        let sg = self.sigma(a);
+        let (sa, ca) = a.sin_cos();
+        let lin = self.cl[0] + self.cl[1] * a;
+        let cl = (1.0 - sg) * lin + sg * 2.0 * a.signum() * sa * sa * ca + self.cl[2] * qh + self.cl[3] * de + self.cl[4] * df;
+        let cd = self.cd[0] + self.cd[1] * cl * cl + self.cd[2] * df + sg * 2.0 * sa * sa;
+        let cy = self.cy[0] * beta + self.cy[1] * ph + self.cy[2] * rh + self.cy[3] * dr;
+        let cr = self.croll[0] * beta + self.croll[1] * ph + self.croll[2] * rh + self.croll[3] * da + self.croll[4] * dr;
+        let cm = self.cm[0] + self.cm[1] * a + self.cm[2] * qh + self.cm[3] * de + self.cm[4] * df;
+        let cn = self.cn[0] * beta + self.cn[1] * ph + self.cn[2] * rh + self.cn[3] * da + self.cn[4] * dr;
+        let qs = qbar * self.s;
+        (
+            [qs * (-cd * ca + cl * sa), qs * cy, qs * (-cd * sa - cl * ca)],
+            [qs * self.b * cr, qs * self.c * cm, qs * self.b * cn],
+        )
+    }
+}
+
+/// Aerodynamic forces and moments about the centre of gravity.
+#[derive(Clone)]
+struct Aero {
+    k: Coef,
+    r: [f64; 3],
+}
+impl Rt for Aero {
+    fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        let (f, m) = self.k.loads(u[0], u[1], u[2], u[3], [u[4], u[5], u[6]], [u[7], u[8], u[9], u[10]]);
+        // Moved from the reference point to the centre of gravity: M + r × F.
+        let rf = cross(self.r, f);
+        y[0..3].copy_from_slice(&f);
+        for i in 0..3 {
+            y[3 + i] = m[i] + rf[i];
+        }
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+/// A fixed-pitch propeller on a piston engine. State: shaft speed ω (rad/s).
+#[derive(Clone)]
+struct Prop {
+    d: f64,
+    ct: [f64; 3],
+    cp: [f64; 3],
+    pmax: f64,
+    jp: f64,
+    w0: f64,
+}
+impl Prop {
+    /// Thrust and torque of the propeller at shaft speed ω, airspeed V and density ρ.
+    fn loads(&self, w: f64, v: f64, rho: f64) -> (f64, f64) {
+        let n = (w / (2.0 * PI)).max(1.0);
+        let j = v.max(0.0) / (n * self.d);
+        let ct = self.ct[0] + self.ct[1] * j + self.ct[2] * j * j;
+        let cp = self.cp[0] + self.cp[1] * j + self.cp[2] * j * j;
+        (ct * rho * n * n * self.d.powi(4), cp * rho * n * n * self.d.powi(5) / (2.0 * PI))
+    }
+    /// The engine's power: throttle times full power, falling with density (Gagg–Ferrar).
+    pub fn power(&self, throttle: f64, rho: f64) -> f64 {
+        let s = rho / 1.225;
+        throttle.clamp(0.0, 1.0) * self.pmax * (s - (1.0 - s) / 7.55).max(0.0)
+    }
+}
+impl Rt for Prop {
+    fn nx(&self) -> usize {
+        1
+    }
+    fn init(&mut self, x: &mut [f64]) {
+        x[0] = self.w0;
+    }
+    fn out(&self, _: &Ctx, x: &[f64], u: &[f64], y: &mut [f64]) {
+        let (t, q) = self.loads(x[0], u[1], u[2]);
+        y[0] = t;
+        y[1] = q;
+        y[2] = x[0] * 60.0 / (2.0 * PI);
+    }
+    fn deriv(&self, _: &Ctx, x: &[f64], u: &[f64], dx: &mut [f64]) {
+        let (_, q) = self.loads(x[0], u[1], u[2]);
+        let qe = self.power(u[0], u[2]) / x[0].max(20.0);
+        dx[0] = (qe - q) / self.jp;
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+/// Control-surface actuators: second order, with rate and position limits, one per element.
+/// States: deflection and its rate, for each element.
+#[derive(Clone)]
+struct Actuator {
+    wn: Vec<f64>,
+    z: Vec<f64>,
+    rate: Vec<f64>,
+    lo: Vec<f64>,
+    hi: Vec<f64>,
+    x0: Vec<f64>,
+}
+impl Rt for Actuator {
+    fn nx(&self) -> usize {
+        2 * self.wn.len()
+    }
+    fn init(&mut self, x: &mut [f64]) {
+        let n = self.wn.len();
+        x[..n].copy_from_slice(&self.x0);
+        x[n..].fill(0.0);
+    }
+    fn feed(&self) -> bool {
+        false
+    }
+    fn out(&self, _: &Ctx, x: &[f64], _: &[f64], y: &mut [f64]) {
+        for (i, y) in y.iter_mut().enumerate() {
+            *y = x[i].clamp(self.lo[i], self.hi[i]);
+        }
+    }
+    fn deriv(&self, _: &Ctx, x: &[f64], u: &[f64], dx: &mut [f64]) {
+        let n = self.wn.len();
+        for i in 0..n {
+            let v = x[n + i];
+            dx[i] = v.clamp(-self.rate[i], self.rate[i]);
+            let cmd = u[i].clamp(self.lo[i], self.hi[i]);
+            dx[n + i] = self.wn[i] * self.wn[i] * (cmd - x[i]) - 2.0 * self.z[i] * self.wn[i] * v;
+        }
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+fn arr<const N: usize>(p: &Pv, k: &str, what: &str) -> Result<[f64; N], String> {
+    let v = p.v(k)?;
+    v.try_into().map_err(|v: Vec<f64>| format!("{k} takes {N} values ({what}), not {}", v.len()))
+}
+
+fn per(v: Vec<f64>, n: usize, what: &str) -> Result<Vec<f64>, String> {
+    match v.len() {
+        1 => Ok(vec![v[0]; n]),
+        k if k == n => Ok(v),
+        k => Err(format!("{what} takes one value or {n} (one per input element), not {k}")),
+    }
+}
+
+/// The coefficients of an Aerodynamics block.
+pub fn coef(p: &Pv) -> Result<Coef, String> {
+    let k = Coef {
+        s: p.s("S")?,
+        b: p.s("b")?,
+        c: p.s("c")?,
+        cl: arr(p, "CL", "CL0, CLα, CLq, CLδe, CLδf")?,
+        cd: arr(p, "CD", "CD0, k, CDδf")?,
+        cy: arr(p, "CY", "CYβ, CYp, CYr, CYδr")?,
+        croll: arr(p, "Cl", "Clβ, Clp, Clr, Clδa, Clδr")?,
+        cm: arr(p, "Cm", "Cm0, Cmα, Cmq, Cmδe, Cmδf")?,
+        cn: arr(p, "Cn", "Cnβ, Cnp, Cnr, Cnδa, Cnδr")?,
+        stall: arr(p, "stall", "stall angle and sharpness")?,
+    };
+    if k.s <= 0.0 || k.b <= 0.0 || k.c <= 0.0 {
+        return Err("the wing area, span and chord must be positive".into());
+    }
+    Ok(k)
+}
+
 fn v3(p: &Pv, k: &str) -> Result<[f64; 3], String> {
     let v = p.v(k)?;
     if v.len() != 3 {
@@ -218,6 +459,9 @@ pub fn width_hint(kind: &str) -> Option<Vec<usize>> {
         "RigidBody6DOF" => Some(vec![3, 3, 3, 3, 3, 1]),
         "Atmosphere" => Some(vec![1; 4]),
         "Gravity" => Some(vec![3]),
+        "AirData" => Some(vec![1; 5]),
+        "Aerodynamics" => Some(vec![3, 3]),
+        "Propeller" => Some(vec![1; 3]),
         _ => None,
     }
 }
@@ -258,10 +502,49 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Option<Result<(Box<dyn Rt>, Ve
                 }
                 Ok((Box::new(Gravity { m, g: p.s("g")?, fall }), vec![3]))
             }
+            "AirData" => {
+                if iw != [3, 3, 3, 1, 1] {
+                    return Err("its inputs must be the body velocity v_b, the Euler angles, the wind in earth axes (width 3 each), the density ρ and the speed of sound a (width 1 each)".into());
+                }
+                Ok((Box::new(AirData), vec![1; 5]))
+            }
+            "Aerodynamics" => {
+                if iw != [1, 1, 1, 1, 3, 4] {
+                    return Err("its inputs must be V, α, β, q̄ (width 1 each), the body rates ω (width 3) and the surfaces δe, δa, δr, δf (width 4)".into());
+                }
+                Ok((Box::new(Aero { k: coef(p)?, r: v3(p, "ref")? }), vec![3, 3]))
+            }
+            "Propeller" => {
+                if iw != [1, 1, 1] {
+                    return Err("its inputs must be the throttle (0 to 1), the airspeed V and the density ρ (width 1 each)".into());
+                }
+                let pr = Prop { d: p.s("D")?, ct: arr(p, "CT", "CT0, CT1, CT2")?, cp: arr(p, "CP", "CP0, CP1, CP2")?, pmax: p.s("Pmax")?, jp: p.s("Jp")?, w0: p.s("rpm0")? * 2.0 * PI / 60.0 };
+                if pr.d <= 0.0 || pr.jp <= 0.0 || pr.pmax < 0.0 {
+                    return Err("the diameter and inertia must be positive, and the power not negative".into());
+                }
+                if pr.w0 <= 0.0 {
+                    return Err("the starting speed must be positive (the engine is running)".into());
+                }
+                Ok((Box::new(pr), vec![1; 3]))
+            }
+            "Actuator" => {
+                let n = iw.first().cloned().unwrap_or(1);
+                if iw.len() != 1 {
+                    return Err("it takes one input, the commands".into());
+                }
+                let a = Actuator { wn: per(p.v("wn")?, n, "wn")?, z: per(p.v("zeta")?, n, "ζ")?, rate: per(p.v("rate")?, n, "the rate limit")?, lo: per(p.v("lo")?, n, "the lower limit")?, hi: per(p.v("hi")?, n, "the upper limit")?, x0: per(p.v("x0")?, n, "the initial deflection")? };
+                if a.wn.iter().chain(&a.rate).any(|v| *v <= 0.0) || a.z.iter().any(|v| *v < 0.0) {
+                    return Err("the natural frequency and rate limit must be positive, and the damping not negative".into());
+                }
+                if a.lo.iter().zip(&a.hi).any(|(l, h)| l > h) {
+                    return Err("the lower limit is above the upper one".into());
+                }
+                Ok((Box::new(a), vec![n]))
+            }
             _ => unreachable!(),
         }
     };
-    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity").then(r)
+    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator").then(r)
 }
 
 #[cfg(test)]
@@ -315,5 +598,22 @@ mod tests {
         }
         let n = x[6..10].iter().map(|v| v * v).sum::<f64>().sqrt();
         assert!((n - 1.0).abs() < 1e-9, "|q| = {n} after 1000 s");
+    }
+
+    /// The flight blocks' defaults are the Datum Trainer's data (one owner: `TRAINER`).
+    #[test]
+    fn defaults_are_the_trainer() {
+        let lib = crate::blocks::library();
+        let def = |kind: &str, key: &str| lib.iter().find(|d| d.kind == kind).and_then(|d| d.params.iter().find(|p| p.key == key)).map(|p| p.def).unwrap_or_else(|| panic!("{kind}.{key}"));
+        for k in ["S", "b", "c", "CL", "CD", "CY", "Cl", "Cm", "Cn", "stall"] {
+            assert_eq!(def("Aerodynamics", k), trainer(k), "Aerodynamics.{k}");
+        }
+        for (k, t) in [("D", "Dp"), ("CT", "CT"), ("CP", "CP"), ("Pmax", "Pmax"), ("Jp", "Jp")] {
+            assert_eq!(def("Propeller", k), trainer(t), "Propeller.{k}");
+        }
+        for k in ["m", "J"] {
+            assert_eq!(def("RigidBody6DOF", k), trainer(k), "RigidBody6DOF.{k}");
+        }
+        assert_eq!(def("Gravity", "m"), trainer("m"));
     }
 }

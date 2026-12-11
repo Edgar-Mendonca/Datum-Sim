@@ -5,8 +5,8 @@ use serde::Serialize;
 
 #[derive(Serialize)]
 pub struct Example {
-    /// The topic it is listed under: "Getting started", "Motors and drives", "Robotics" or
-    /// "Physical parts" (0.6.1).
+    /// The topic it is listed under: "Getting started", "Motors and drives", "Robotics",
+    /// "Flight" (0.7.3) or "Physical parts" (0.6.1).
     pub topic: &'static str,
     pub id: &'static str,
     pub name: &'static str,
@@ -18,6 +18,7 @@ pub fn topic(id: &str) -> &'static str {
     match id {
         "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" | "scripting" => "Getting started",
         "robotarm" | "pick6" | "pick7" | "arm6swing" => "Robotics",
+        "glide" => "Flight",
         "gearbox" | "hbridge" | "buck" | "motorheat" | "press" | "robotjoint" => "Physical parts",
         _ => "Motors and drives",
     }
@@ -52,6 +53,7 @@ fn all() -> Vec<Example> {
         Example { topic: "", id: "masked", name: "A masked motor block, used twice", what: "The DC motor built from blocks, masked as a block of its own with parameters and typical ratings, and used for two different motors in one model." },
         Example { topic: "", id: "tank", name: "Pump and tank level control", what: "A pump fills a tank that drains through a valve (flow ∝ √level); a PI controller holds the level." },
         Example { topic: "", id: "cruise", name: "Vehicle cruise control", what: "A car with aerodynamic drag and rolling resistance; a PI controller sets the drive force to hold the speed." },
+        Example { topic: "", id: "glide", name: "Glide: the Datum Trainer with the engine off", what: "An invented light plane glides from 1500 m: the rigid body, the standard atmosphere, air data, aerodynamics and the surface actuators. It settles at about 1 in 11, the angle whose tangent is drag over lift." },
         Example { topic: "", id: "robotarm", name: "Robot arm: pick and place", what: "A two-link arm follows a smooth joint trajectory through four way points under computed-torque control; the Arm view animates the motion." },
         Example { topic: "", id: "gearbox", name: "Physical parts: motor, gearbox and flexible shaft", what: "Drawn as it is built: a motor's inertia, a 5:1 gearbox, a flexible shaft (spring and damper) and a load with friction, connected by physical ports. A PID holds the motor speed through a torque source." },
         Example { topic: "", id: "hbridge", name: "Physical parts: DC motor from an H-bridge, with a gearbox", what: "Four switches driven by PWM make an H-bridge that drives a physical DC motor; a 10:1 gearbox turns a load with friction. A PI holds the load speed." },
@@ -160,6 +162,7 @@ pub fn get(id: &str) -> Option<Model> {
         "msd" => msd(),
         "scripting" => scripting(),
         "robotarm" => robot_arm(),
+        "glide" => glide(),
         "arm6swing" => arm6_swing(),
         "gearbox" => gearbox(),
         "hbridge" => hbridge(),
@@ -906,6 +909,70 @@ fn arm6_swing() -> Model {
     b.w(z, 0, a, 0);
     b.w(a, 0, v, 0);
     b.w(a, 0, s, 0);
+    b.done()
+}
+
+/// The Datum Trainer's data as model variables (stage FL): the ones named, or all when none are.
+fn trainer_vars(b: &mut B, names: &[&str]) {
+    for (n, v, u, note) in crate::flight::TRAINER {
+        if names.is_empty() || names.contains(n) {
+            b.var(n, v, u, note);
+        }
+    }
+}
+
+/// Glide (0.7.3): the Datum Trainer without its engine, trimmed for its best glide.
+fn glide() -> Model {
+    let mut b = B::new(
+        "Glide: the Datum Trainer with the engine off",
+        "The Datum Trainer, an invented 1000 kg two-seat light plane, glides with its engine off from 1500 m. The elevator is set for the angle of attack of the best glide (about 5.7°), so the aircraft settles at about 40 m/s, sinking 3.5 m/s: a glide angle of about 5°, whose tangent is drag over lift. It starts a little fast and nose-high, so first it rises and slows, then a long, slow oscillation (the phugoid) dies away. Its data are the model's variables: try another elevator (de), a heavier aircraft (m), or flaps (the fourth surface).",
+        180.0,
+    );
+    trainer_vars(&mut b, &["m", "J", "S", "b", "c", "CL", "CD", "CY", "Cl", "Cm", "Cn", "stall"]);
+    b.var("de", "-0.038", "rad", "Elevator for the best glide (trailing edge up is negative)");
+    let cmd = b.blk("Constant", "Surfaces", 20.0, 300.0, &[("value", "[de 0 0 0]")]);
+    let act = b.blk("Actuator", "Actuators", 140.0, 300.0, &[]);
+    let ae = b.blk("Aerodynamics", "Aerodynamics", 240.0, 60.0, &[("S", "S"), ("b", "b"), ("c", "c"), ("CL", "CL"), ("CD", "CD"), ("CY", "CY"), ("Cl", "Cl"), ("Cm", "Cm"), ("Cn", "Cn"), ("stall", "stall")]);
+    let fs = b.blk("Sum", "Forces", 400.0, 66.0, &[("signs", "++")]);
+    let body = b.blk("RigidBody6DOF", "Trainer", 480.0, 50.0, &[("m", "m"), ("J", "J"), ("x0", "[0 0 -1500]"), ("v0", "[42 0 2]"), ("e0", "[0 0.05 0]")]);
+    let g = b.blk("Gravity", "Weight", 470.0, 240.0, &[("m", "m")]);
+    b.flip(g);
+    let at = b.blk("Atmosphere", "Air", 660.0, 240.0, &[]);
+    let wind = b.blk("Constant", "Still air", 660.0, 160.0, &[("value", "[0 0 0]")]);
+    let ad = b.blk("AirData", "Air data", 780.0, 40.0, &[]);
+    let dm = b.blk("Demux", "Split", 660.0, 360.0, &[("n", "3")]);
+    let ga = b.blk("Fcn", "Glide angle (°)", 720.0, 370.0, &[("expr", "atan2(-u3, sqrt(u1^2 + u2^2))*180/pi"), ("n", "3")]);
+    let sh = b.blk("Scope", "Height", 940.0, 180.0, &[]);
+    let sv = b.blk("Scope", "Airspeed", 940.0, 260.0, &[]);
+    let sa = b.blk("Scope", "Angle of attack and glide angle (°)", 940.0, 340.0, &[("n", "2")]);
+    let al = b.blk("Gain", "α (°)", 900.0, 100.0, &[("k", "180/pi")]);
+    b.w(cmd, 0, act, 0);
+    b.w(act, 0, ae, 5);
+    for k in 0..4 {
+        b.w(ad, k, ae, k);
+    }
+    b.w(body, 4, ae, 4);
+    b.w(ae, 0, fs, 0);
+    b.w(g, 0, fs, 1);
+    b.w(fs, 0, body, 0);
+    b.w(ae, 1, body, 1);
+    b.w(body, 2, g, 0);
+    b.w(body, 5, g, 1);
+    b.w(body, 5, at, 0);
+    b.w(body, 3, ad, 0);
+    b.w(body, 2, ad, 1);
+    b.w(wind, 0, ad, 2);
+    b.w(at, 2, ad, 3);
+    b.w(at, 3, ad, 4);
+    b.w(body, 1, dm, 0);
+    for k in 0..3 {
+        b.w(dm, k, ga, k);
+    }
+    b.w(body, 5, sh, 0);
+    b.w(ad, 0, sv, 0);
+    b.w(ad, 1, al, 0);
+    b.w(al, 0, sa, 0);
+    b.w(ga, 0, sa, 1);
     b.done()
 }
 

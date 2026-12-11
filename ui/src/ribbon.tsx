@@ -102,7 +102,7 @@ const fitRibbon = (el: HTMLElement) => {
 };
 
 type ExampleRow = { id: string; name: string; topic: string };
-const EX_TOPICS = ["Getting started", "Motors and drives", "Robotics", "Physical parts"];
+const EX_TOPICS = ["Getting started", "Motors and drives", "Robotics", "Flight", "Physical parts"];
 /** The examples, grouped by topic (0.6.1): one submenu per topic, or one topic's list. */
 const exampleItems = async (only?: string): Promise<Item[]> => {
   const list = await invoke<ExampleRow[]>("examples_list").catch(() => [] as ExampleRow[]);
@@ -176,8 +176,11 @@ export const Ribbon = () => (
           <B i="solver" l="Motion" dd={menuOf([add("Joint trajectory", "ArmTrajectory"), add("Tool path", "ToolPath"), add("Inverse kinematics (any arm)", "ArmIKN"), add("Inverse kinematics (two-link)", "ArmIK"), add("Task scheduler", "TaskScheduler")])} />
           <B i="specs" l="Control" dd={menuOf([add("Controller (any arm)", "ArmControllerN"), add("Controller (two-link)", "ArmController"), add("Gravity torques", "ArmGravity"), add("Inverse dynamics", "ArmInvDyn")])} /></S>
         <S><B i="scope" l="Views" dd={menuOf([add("3D view", "RobotView"), add("Arm view (two-link)", "ArmView")])} /><B i="open" l="Robot Examples" dd={e => exampleMenu(e, "Robotics")} /></S></G>
-      <G l="Flight" h="flight"><S><B i="block" l="Flight Blocks" run={libCat("Flight")} title="Rigid body (six degrees of freedom), standard atmosphere, gravity" />
-        <B i="block" l="Body and Air" dd={menuOf([add("Rigid body, six degrees of freedom", "RigidBody6DOF"), add("Standard atmosphere", "Atmosphere"), add("Gravity", "Gravity")])} /></S></G>
+      <G l="Flight" h="flight"><B big i="motor" l="Glide Example" run={() => C.newModel("glide")} title="The Datum Trainer, an invented light plane, gliding with its engine off" />
+        <S><B i="block" l="Body and Air" dd={menuOf([add("Rigid body, six degrees of freedom", "RigidBody6DOF"), add("Standard atmosphere", "Atmosphere"), add("Gravity", "Gravity"), add("Air data", "AirData")])} />
+          <B i="solver" l="Forces" dd={menuOf([add("Aerodynamics (Datum Trainer)", "Aerodynamics"), add("Propeller and engine (Datum Trainer)", "Propeller"), add("Actuators", "Actuator")])} />
+          <B i="block" l="Flight Blocks" run={libCat("Flight")} title="The flight library" /></S>
+        <S><B i="open" l="Flight Examples" dd={e => exampleMenu(e, "Flight")} /></S></G>
       <G l="Physical Parts" h="physical"><S><B i="block" l="Rotational" run={libCat("Rotational")} title="Inertias, springs, gears, friction" /><B i="block" l="Translational" run={libCat("Translational")} title="Masses, springs, end stops, rack and pinion" /><B i="block" l="Electrical" run={libCat("Electrical")} title="R, L, C, sources, switches, diodes" /></S>
         <S><B i="block" l="Thermal" run={libCat("Thermal")} title="Heat capacity, conduction, convection, radiation" /><B i="block" l="Hydraulic" run={libCat("Hydraulic")} title="Pumps, valves, cylinders" /><B i="open" l="Physical Examples" dd={e => exampleMenu(e, "Physical parts")} /></S></G>
       <PlannedGroups tab="modules" />

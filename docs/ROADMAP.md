@@ -50,7 +50,7 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
 | S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
-| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | **now** (0.7.2 done) |
+| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | **now** (0.7.3 done) |
 | **DS** | 0.8.1 → 0.9.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | then |
 | U | 0.9.1 → 0.10.0 | **Easy to find your way** | then |
 | V | 0.10.1 → 0.11.0 | Diagnostics and reference cases | then |
@@ -112,7 +112,7 @@ The user, 2026-12-11: a complicated airplane example module to show what the app
 | --- | --- |
 | 0.7.1 ✅ | **Cross Product**, **Matrix Product**, **Band-Limited Noise**; a known-answer test for the 2-D lookup table |
 | 0.7.2 ✅ | **Rigid Body 6DOF**, **Atmosphere**, **Gravity**; the Flight group in Modules |
-| 0.7.3 | **Air Data**, **Aerodynamics**, **Propeller**, **Actuator**; the invented Datum Trainer; the **Glide** example |
+| 0.7.3 ✅ | **Air Data**, **Aerodynamics**, **Propeller**, **Actuator**; the invented Datum Trainer; the **Glide** example |
 | 0.7.4 | Aircraft **trim** (level, climb, turn), linearisation, the **flight modes** table; the **Trimmed cruise and modes** example |
 | 0.7.5 | **Wind** and gusts, **sensors**, the **Autopilot** and **Aircraft** subsystems; the **Autopilot** example |
 | 0.7.6 | The **Mission** example: waypoints from a setup script, sweeps of mass and centre of gravity, export to Datum Plot, a home-page tile |

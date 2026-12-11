@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-170 blocks in 18 groups: 125 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 32 worked examples, 81 verification tests.
+174 blocks in 18 groups: 129 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 33 worked examples, 87 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -25,7 +25,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Sinks | 6 | 1 | 0 | 0 | 5 |
 | Lookup tables | 2 | 2 | 0 | 0 | 0 |
 | Robot arm | 16 | 10 | 3 | 0 | 3 |
-| Flight | 3 | 3 | 0 | 0 | 0 |
+| Flight | 7 | 7 | 0 | 0 | 0 |
 | Subsystems | 3 | 1 | 2 | 0 | 0 |
 | Motors | 17 | 16 | 0 | 0 | 1 |
 | Drives | 13 | 10 | 3 | 0 | 0 |
@@ -41,8 +41,8 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Constant | `Constant` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 39 more |
-| Step | `Step` | Verified | `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations`, `verify::discrete_pid_derivative_and_windup` and 14 more |
+| Constant | `Constant` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::algebraic_loop_is_reported` and 43 more |
+| Step | `Step` | Verified | `verify::actuator_limits`, `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations` and 15 more |
 | Ramp | `Ramp` | Verified | `verify::encoder_quantises` |
 | Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::python_block`, `verify::signal_backlash` and 1 more |
 | Pulse | `Pulse` | Verified | `verify::electrical_parts`, `verify::fast_pulse_edges`, `verify::integrator_reset` |
@@ -61,7 +61,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Gain | `Gain` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_link_and_inverter_current` and 11 more |
-| Sum | `Sum` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_motor_subsystem_matches_block` and 5 more |
+| Sum | `Sum` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_motor_subsystem_matches_block` and 6 more |
 | Product | `Product` | Verified | `verify::machines_on_ports` |
 | Divide | `Divide` | Shipped |  |
 | Abs | `Abs` | Shipped |  |
@@ -125,7 +125,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors`, `verify::band_limited_noise` and 56 more |
+| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 61 more |
 | XY graph | `XY` | Shipped |  |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -163,9 +163,13 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Rigid body, six degrees of freedom | `RigidBody6DOF` | Verified | `verify::lookup_2d` |
+| Rigid body, six degrees of freedom | `RigidBody6DOF` | Verified | `verify::lookup_2d`, `verify::trainer_glide` |
 | Standard atmosphere | `Atmosphere` | Verified | `verify::standard_atmosphere` |
-| Gravity | `Gravity` | Verified | `verify::gravity_with_height`, `verify::lookup_2d` |
+| Gravity | `Gravity` | Verified | `verify::gravity_with_height`, `verify::lookup_2d`, `verify::trainer_glide` |
+| Air data | `AirData` | Verified | `verify::air_data`, `verify::trainer_glide` |
+| Aerodynamics | `Aerodynamics` | Verified | `verify::aerodynamics_by_hand`, `verify::trainer_glide` |
+| Propeller and engine | `Propeller` | Verified | `verify::propeller_steady` |
+| Actuator | `Actuator` | Verified | `verify::actuator_limits` |
 
 ### Subsystems
 
@@ -301,9 +305,9 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Solver | Setting | Status | Checked by |
 | --- | --- | --- | --- |
-| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 51 more |
+| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved` and 54 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
-| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::band_limited_noise`, `verify::bus_picks_by_name`, `verify::cross_product` and 12 more |
+| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::band_limited_noise` and 14 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |
 | Euler, fixed step | `euler` | Verified | `verify::first_order_step_all_solvers` |
 
@@ -331,6 +335,7 @@ Every example is run by the tests (`verify::examples_run`).
 | A masked motor block, used twice (`masked`) | Getting started | Verified | `verify::examples_run` |
 | Pump and tank level control (`tank`) | Getting started | Verified | `verify::examples_run` |
 | Vehicle cruise control (`cruise`) | Getting started | Verified | `verify::examples_run` |
+| Glide: the Datum Trainer with the engine off (`glide`) | Flight | Verified | `verify::glide_example` |
 | Robot arm: pick and place (`robotarm`) | Robotics | Verified | `verify::robot_arm_tracks` |
 | Physical parts: motor, gearbox and flexible shaft (`gearbox`) | Physical parts | Verified | `verify::examples_run`, `verify::physical_errors` |
 | Physical parts: DC motor from an H-bridge, with a gearbox (`hbridge`) | Physical parts | Verified | `verify::examples_run` |

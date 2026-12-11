@@ -166,7 +166,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
   // 0.7.2: the flight blocks, in their own family, with a Flight group on the Modules tab.
-  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 3 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
+  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 7 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
   // 0.6.1: the library in families (four, flight the fifth in 0.7.2); at first the signal blocks are open and the other
   // families list their groups only; a family folds and stays folded.
   const fams = await p.$$eval(".libf", bs => bs.map(b => b.dataset.fam));
@@ -479,7 +479,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.ribbon button:has-text("Examples")');
   await p.waitForTimeout(150);
   const topics = await p.$$eval(".menu > button, .menu > .mi", els => els.map(e => e.textContent.replace("▸", "").trim()));
-  check("the Examples menu is grouped by topic", ["Getting started", "Motors and drives", "Robotics", "Physical parts"].every(t => topics.some(x => x.startsWith(t))), JSON.stringify(topics));
+  check("the Examples menu is grouped by topic", ["Getting started", "Motors and drives", "Robotics", "Flight", "Physical parts"].every(t => topics.some(x => x.startsWith(t))), JSON.stringify(topics));
   await p.keyboard.press("Escape");
   await p.mouse.click(5, 5);
   // The File page: topic headings, and chips that filter.
@@ -490,7 +490,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(100);
   const nphys = fix.examples_list.filter(x => x.topic === "Physical parts").length;
   const shown = (await p.$$(".home .tile.ex")).length;
-  check("the File page groups examples by topic, and a chip filters them", heads.length === 4 && nphys === 6 && shown === nphys, `${JSON.stringify(heads)} ${shown}/${nphys}`);
+  check("the File page groups examples by topic, and a chip filters them", heads.length === 5 && nphys === 6 && shown === nphys, `${JSON.stringify(heads)} ${shown}/${nphys}`);
   await p.click('.exchip:has-text("All")');
   await p.click(".bs aside .back");
 
@@ -810,6 +810,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const fa = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
   check("Modules › Flight › Body and Air adds a flight block", fa?.Add?.kind === "Atmosphere", JSON.stringify(fa));
+  // 0.7.3: Modules › Flight › Glide Example opens the glide model.
+  await p.click('.ribbon button:has-text("Glide Example")');
+  await p.waitForTimeout(300);
+  const nmg = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
+  check("Modules › Flight › Glide Example opens the glide model", JSON.stringify(nmg?.[1] ?? {}).includes("glide"), JSON.stringify(nmg));
   await p.click('.tabs > button:text-is("Model")');
 
   // 13b9. Physical ports (0.5.1): drawn as squares in their domain's colour; connections have no

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.3 — 2026-12-11
+
+The flight module gets its aerodynamics, and an aircraft to fly: the **Datum Trainer**, an invented 1000 kg two-seat light plane.
+
+- **Air data**: turns the body's velocity, attitude, the wind and the air into airspeed, angle of attack, sideslip, dynamic pressure and Mach number.
+- **Aerodynamics**: the forces and moments on the aircraft from its stability derivatives (lift, drag, side force, roll, pitch and yaw), the body rates and the four surfaces (elevator, aileron, rudder, flap). Past about 16° the wing stalls smoothly. A reference point moves the moments, for centre-of-gravity studies.
+- **Propeller and engine**: a fixed-pitch propeller on a piston engine. You get thrust, torque and shaft speed, the engine loses power in thin air, and the shaft speed settles where engine and propeller agree.
+- **Actuator**: moves the control surfaces like a servo, with rate and travel limits.
+- **The Datum Trainer**: its data (mass, inertia, wing, coefficients, propeller) are the blocks' defaults and the example's variables, so you can change any of them.
+- **Glide example** (Modules › Flight › Glide Example, and a new Flight topic in the examples): the Trainer glides with its engine off from 1500 m. It settles at about 1 in 11, and you can watch the long phugoid oscillation die away.
+- Each block is checked against known answers. For example, the steady glide angle equals atan(drag/lift) at the trimmed angle of attack, and the propeller's torque times speed equals the engine's power.
+
+Next: trim for level flight, climbs and turns, and a table of the aircraft's flight modes (0.7.4).
+
 ## 0.7.2 — 2026-12-11
 
 The flight module begins: a new **Flight** group in the library and on the Modules tab, with the three blocks every aircraft model is built on.
