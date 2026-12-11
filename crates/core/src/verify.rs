@@ -2446,4 +2446,51 @@ mod tests {
         }
         assert!((last(&r, 1) - 10.0).abs() <= q / 0.001 + 1e-9, "speed {}", last(&r, 1));
     }
+
+    /// The signal Backlash (0.6.12 bug: since 0.5.1 it took the rotational backlash's ports and
+    /// could not be used). A sine of amplitude 2 through a dead band of 1: the output follows
+    /// u − 0.5 while rising, holds at the top until u has come back down by the band, then follows u + 0.5.
+    #[test]
+    fn signal_backlash() {
+        let mut m = Mk::new(2.0, "rk4");
+        let s = m.add("Sine", &[("amp", "2"), ("freq", "0.25")]);
+        let b = m.add("Backlash", &[("width", "1")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(s, 0, b, 0);
+        m.wire(b, 0, sc, 0);
+        let r = m.run();
+        let u = |t: f64| 2.0 * (std::f64::consts::PI * t / 2.0).sin();
+        for (t, want) in [(0.1, 0.0), (0.8, u(0.8) - 0.5), (1.0, 1.5), (1.5, 1.5), (2.0, 0.5)] {
+            assert!((at(&r, 0, t) - want).abs() < 2e-3, "t = {t}: {} not {want}", at(&r, 0, t));
+        }
+    }
+
+    /// Every block kind is one block: two definitions with one kind would make one unreachable.
+    #[test]
+    fn block_kinds_unique() {
+        let mut seen = std::collections::BTreeSet::new();
+        for d in crate::blocks::library() {
+            assert!(seen.insert(d.kind), "two blocks have the kind {}", d.kind);
+        }
+    }
+
+    /// A file saved before 0.6.12 calls the rotational backlash "Backlash"; it opens as RotBacklash
+    /// (known by its own parameters or its physical wires), while a signal Backlash stays a signal block.
+    #[test]
+    fn old_rotational_backlash_opens() {
+        let mut m = Mk::new(1.0, "stiff");
+        let a = m.add("RotBacklash", &[("gap", "0.05")]);
+        let b = m.add("Backlash", &[("width", "2")]);
+        let mut j = serde_json::to_value(&m.d.m).unwrap();
+        let blocks = j["root"]["blocks"].as_array_mut().unwrap();
+        for x in blocks.iter_mut() {
+            if x["id"] == a {
+                x["kind"] = "Backlash".into();
+            }
+        }
+        let back = crate::model::from_json(&j.to_string()).unwrap();
+        let kind = |id: u32| back.root.blocks.iter().find(|x| x.id == id).unwrap().kind.clone();
+        assert_eq!(kind(a), "RotBacklash");
+        assert_eq!(kind(b), "Backlash");
+    }
 }

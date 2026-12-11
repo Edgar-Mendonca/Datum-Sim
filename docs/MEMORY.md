@@ -47,6 +47,7 @@
 | `crates/core/src/pyblock.rs`, `py/pyblock.py` | The Python block (0.6.5): one Python process per block, started on its first evaluation (a check never starts Python) and shared by its clones; `{"load"}` then `{"t","u"}` lines; continuous (pure f) or sampled (f once per sample, cached between out() and update(), may keep state); errors become the block's `fault()`, which the run loop turns into the run's error. The host sets the interpreter: the app (`py::pyblock_paths`, the runtime unpacked before a run that needs it), the CLI (DATUM_PYTHON or python3/python, the script beside the program or in the repository) |
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
+| `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
 | `crates/core/src/mfile.rs` | Parameter files (.m): split into statements (comments, `%{ %}`, `...`, `;`/`,`, matrices), translate to `expr` syntax, evaluate, merge into the model's variables (0.6.9) |
 | `crates/core/src/measure.rs` | Value at a time (probe, cursors) and step-response marks (10–90 % rise, peak, overshoot, 2 % settling) |
@@ -237,7 +238,7 @@
 | 0.6.9 | Import parameter files (.m) (`mfile.rs`): plain assignments become model variables, read and never run; a `[unit]` at the start of the comment becomes the unit, the rest the note; `s.f` becomes `s_f`; values may use earlier names and the model's; control flow, calls, strings and cells are skipped and listed by line; one edit (undo); session request `import_params` (text or path), shell command `import_params`, Model › Import Parameters and the Variables page, `Model.import_params(path)` in Python | ✅ |
 | 0.6.10 | The import made exact (the technical study's P0): values not formulas (`mfile::literal`, shortest round-trip text), `.*` element-wise in `expr` (`Node::Bin('.')`), nothing read inside if/for/while/switch/try/function blocks however deep, a unit or note change alone counts (`mfile::Change`), a preview first (`import_params` with `preview`, the window's preview dialog with Import) | ✅ |
 | 0.6.11 | Setup parity: the setup script runs inside `compile::compile` (`compile::prepare`; `setup.rs` with one long-lived `py/setup_runner.py` process, 60 s limit, answers cached per script and inputs), so Run, sweeps (per case), the check, analyses, live tuning, the CLI and Python agree; order model → setup → the run's overrides; the CLI uses DATUM_PYTHON or the installed app's Python (`%LOCALAPPDATA%/com.edgarmendonca.datumsim/runtime/N`), else stops with a clear message; every run keeps its `Inputs` (engine version, each variable's value and source, the setup outcome, the settings), in the run JSON, Python `Results.inputs` and the Results page | ✅ |
-| 0.6.12 | README and support matrix generated from the source | ⬜ |
+| 0.6.12 | README and support matrix generated from the source (`support.rs`, `examples/support.rs` → `docs/SUPPORT.md` and the README's facts block; `support_is_current` fails when stale, and checks site.json's counts); the signal Backlash fixed (the rotational one is now `RotBacklash`, old files upgraded); `model::SOLVERS` owns the solver list | ✅ |
 | 0.7.0 | Milestone: scripting verification record, packaged-app smoke test, docs | ⬜ |
 | 0.7.1–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
@@ -596,6 +597,15 @@
 - The user's answers: before drive studies; a light plane; invented data; reusable blocks; the 3D view last; extras as needed.
 - Wrote `docs/PLAN-flight.md` (stage FL, 0.7.1 → 0.8.0, seven patches and a milestone; the invented Datum Trainer; blocks, examples and the known answers each is checked against).
 - Renumbered: drive studies 0.8.1 → 0.9.0, U 0.9.1, V 0.10.1, D 0.11.x, E 0.12.x, F 0.13.x, in ROADMAP, site.json, features.ts (planned versions) and here. 0.6.12 and 0.7.0 still close stage S first.
+
+### 2026-12-11: Session 9 continued (0.6.12, README and support matrix)
+- The user: "go ahead with 0.6.12".
+- `support.rs` reads the engine's source: each test's string literals name the block kinds and examples it builds. A block is **verified** when a test in `verify.rs` or `solve.rs` names it, **in a verified example** when such a test runs an example that uses it, **unit-tested** when another module's test names it (not the robustness tests, which check no numbers), else **shipped**. **Validated** (measured data, independent tools): none yet, stage V. Planned items come from `ui/src/features.ts` and the library's dimmed blocks. Notes are not counted.
+- Decision: the generated files are checked by a test (`support::support_is_current`) instead of being written by CI, so a stale page fails `cargo test` locally. The test also checks that site.json quotes the same block and example counts.
+- The README was out of date (84 blocks, no robotics, physical parts or Python). Its "What it does" was rewritten from what ships, without numbers; the numbers live in the generated facts block.
+- Bug found by the matrix: two library blocks had the kind "Backlash". Since 0.5.1 the signal Backlash took the rotational one's ports and could not be wired. The rotational one is now `RotBacklash`; files saved before are upgraded on opening (by their physical wires or their own parameters). Tests: `signal_backlash` (known answer), `block_kinds_unique`, `old_rotational_backlash_opens`.
+- The library's FMU block said 0.8; now 0.11.1, as in the roadmap.
+- The matrix also showed that lookup tables and a Noise block already ship, which the flight plan had missed: its 0.7.1 is now vector maths, band-limited noise and a known-answer test for the 2-D table.
 
 ## 5. Known limits and next steps
 

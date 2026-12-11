@@ -102,7 +102,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.9 ✅ | **Import parameter files (.m)**: plain assignments become model variables (read, never run) |
 | 0.6.10 ✅ | **The import made exact** (the study's P0): values not formulas, `.*` element-wise, nothing read inside control-flow blocks, unit or note changes count, a preview before anything changes |
 | 0.6.11 ✅ | **Setup parity** (the study's P0): one prepare step for Run, sweeps, analyses, the command line and Python; the command line uses the installed app's Python or stops with a clear error; each run records the values it used |
-| 0.6.12 | **README and support matrix** generated from the source: shipped, verified, validated, planned |
+| 0.6.12 ✅ | **README and support matrix** generated from the source: shipped, verified, validated, planned |
 | **0.7.0** | **Milestone**: the scripting verification record, a smoke test of the packaged app through the real bridge, docs |
 
 ### Stage FL: flight (0.7.1 → 0.8.0)
@@ -110,7 +110,7 @@ The user, 2026-12-11: a complicated airplane example module to show what the app
 
 | Release | What it adds |
 | --- | --- |
-| 0.7.1 | **Lookup tables** (1-D, 2-D) and a seeded **Noise** block |
+| 0.7.1 | **Cross Product**, **Matrix Product**, **Band-Limited Noise**; a known-answer test for the 2-D lookup table |
 | 0.7.2 | **Rigid Body 6DOF**, **Atmosphere**, **Gravity**; the Flight group in Modules |
 | 0.7.3 | **Air Data**, **Aerodynamics**, **Propeller**, **Actuator**; the invented Datum Trainer; the **Glide** example |
 | 0.7.4 | Aircraft **trim** (level, climb, turn), linearisation, the **flight modes** table; the **Trimmed cruise and modes** example |

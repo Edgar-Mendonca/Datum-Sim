@@ -20,7 +20,9 @@ The engine already has:
 - sweeps, setup scripts, the Python block, the console and the CLI;
 - a WebGL 3D view (the robot arm's), which the aircraft view will follow.
 
-Missing, and built here: lookup tables, a noise source, a 6-DOF rigid body, an atmosphere, wind, aerodynamics, a propeller, aircraft sensors, a flight-modes display and an aircraft 3D view.
+It also has 1-D and 2-D lookup tables and a seeded Noise block (the support matrix of 0.6.12 showed this plan had missed them; the 2-D table has no known-answer test yet).
+
+Missing, and built here: vector maths for the body (cross product, matrix product), band-limited noise for turbulence, a 6-DOF rigid body, an atmosphere, wind, aerodynamics, a propeller, aircraft sensors, a flight-modes display and an aircraft 3D view.
 
 ## 3. The aircraft: the Datum Trainer
 
@@ -38,8 +40,8 @@ The data live in one variable set with units and notes, so a setup script or a s
 
 | Block | In | Out | Notes |
 | --- | --- | --- | --- |
-| **Lookup Table** (1-D), **Lookup Table 2-D** | x (and y) | f | Linear interpolation; ends held or extrapolated; breakpoints checked strictly increasing. General purpose, in the Signals family. |
-| **Noise** | — | n | Band-limited white noise, seeded, so runs repeat. General purpose. |
+| **Cross Product**, **Matrix Product** | vectors, matrices | vector, matrix | General purpose, in Math. (The existing 1-D and 2-D lookup tables carry the aero tables.) |
+| **Band-Limited Noise** | — | n | White noise of a set power density, seeded, so runs repeat; drives the turbulence filters. General purpose. |
 | **Rigid Body 6DOF** | forces and moments (body axes), mass and inertia optional | position (north, east, down), velocity, attitude (quaternion and Euler angles), body rates, accelerations | Flat, non-rotating Earth; quaternion inside with renormalisation; Euler angles for output only. |
 | **Atmosphere** | altitude | density, pressure, temperature, speed of sound | Standard atmosphere up to 20 km. |
 | **Wind** | position, time | wind in body and earth axes | Steady wind, a (1 − cos) gust, and turbulence (Dryden filters driven by the Noise block). |
@@ -71,7 +73,7 @@ The data live in one variable set with units and notes, so a setup script or a s
 
 | Release | What it adds |
 | --- | --- |
-| 0.7.1 | **Lookup tables** (1-D, 2-D) and the **Noise** block, with tests |
+| 0.7.1 | **Cross Product**, **Matrix Product** and **Band-Limited Noise**, with tests; a known-answer test for the existing 2-D lookup table |
 | 0.7.2 | **Rigid Body 6DOF**, **Atmosphere**, **Gravity**, with the verification cases; the Flight group of the Modules tab |
 | 0.7.3 | **Air Data**, **Aerodynamics**, **Propeller**, **Actuator**; the Datum Trainer data; the **Glide** example |
 | 0.7.4 | Aircraft **trim** (level, climb, turn), linearisation and the **flight modes** table; the **Trimmed cruise and modes** example |
@@ -91,8 +93,9 @@ Ground contact is added in 0.7.5 or 0.7.6 only if an example needs it (a take-of
   - spin about the intermediate axis is unstable; about the other two it is stable;
   - the quaternion norm stays 1, and kinetic energy is conserved without forces.
 - **Atmosphere:** the standard-atmosphere table at 0, 1, 5, 11 and 20 km.
-- **Lookup tables:** exact at the breakpoints and linear between them; ends held.
-- **Noise:** the same seed gives the same signal; the variance matches the power asked for.
+- **Lookup Table 2-D:** exact at the breakpoints and bilinear between them; ends held.
+- **Vector maths:** cross and matrix products against hand results.
+- **Band-limited noise:** the same seed gives the same signal; the variance matches the power asked for.
 - **Aerodynamics:**
   - at zero rates and surfaces, the force equals q·S·C for hand-set coefficients;
   - the moment reference point moves the pitching moment by force × arm.

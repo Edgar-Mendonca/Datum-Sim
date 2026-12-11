@@ -26,15 +26,42 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 
 ## What it does
 
-- **Block diagrams**: 84 blocks (sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, scopes, discrete control, motors and drives). Wires find their own way around the blocks; move their segments, branch from them and name the signals they carry. Notes, block colours and Find (Ctrl+F) on the diagram.
-- **Discrete control**: discrete transfer function, state space, integrator and PID, rate transition; the diagram can colour every block by its sample time.
-- **Motors**: DC (permanent-magnet, separately excited, shunt, series, compound), induction (squirrel-cage, double-cage, wound-rotor), synchronous (permanent-magnet, reluctance, wound-field with dampers), switched reluctance, BLDC and stepper motors, with typical values for low, medium and high voltage ratings.
-- **Drives**: three-phase source, inverter (average or switched), DC link, PWM, Clarke and Park transforms, encoder, current sensor; worked examples from a direct-on-line start to field-oriented control.
-- **Subsystems**: group blocks into one, open them, nest them; give them a **mask** (parameters of their own, help, typical ratings) and keep them in **My blocks**, your own library. Goto/From tags send signals without wires.
-- **Five solvers**: from fixed-step Euler to variable-step and stiff; the variable-step solvers find switching times exactly.
-- **Live scopes** with two measuring cursors, step-response marks, comparison of earlier runs, stacked plots and PNG or SVG pictures; a probe reads any wire after a run. Parameter sweeps, and results as CSV for Datum Plot.
-- **Analysis** from the built-in Python engine: Bode plots and stability margins, step responses, poles and zeros, rise time, overshoot and settling time.
-- **Checked**: the solvers, main blocks and motors are tested against known answers. See the verification records for [0.1.0](docs/verification/2026-10-27.md), [the motors](docs/verification/2026-10-28.md) and [discrete control](docs/verification/2026-10-29.md).
+- **Block diagrams**: sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, discrete control, buses and routing. Wires find their own way around the blocks; move their segments, branch from them and name the signals they carry. Notes, block colours and Find (Ctrl+F) on the diagram.
+- **Subsystems** with **masks** (parameters of their own, help, typical ratings), kept in **My blocks**, your own library. Goto/From tags send signals without wires.
+- **Solvers** from fixed-step Euler to variable-step and stiff; the variable-step solvers find switching times exactly. Discrete blocks run at their own sample times.
+- **Motors and drives**: DC, induction, synchronous, switched reluctance, BLDC and stepper motors with typical values for low, medium and high voltage ratings; inverters (average or switched), PWM and space-vector PWM, losses and junction temperature, Clarke and Park transforms; spectrum and THD.
+- **Robot arms** with any number of joints, or read from URDF files: a 3D view, inverse kinematics, controllers, a gripper and a task scheduler for pick and place.
+- **Physical parts** drawn as they are built and joined by ports: rotational and translational mechanics, electrical circuits, heat and hydraulics. The app writes their equations.
+- **Control design** on the whole model: analysis points on wires, loop Bode with gain and phase margins, Nyquist, root locus, sensitivity, closed-loop responses; trim finds operating points; a PID tuner and one-click drive tuning; live tuning on sliders while the model runs.
+- **Scopes** with measuring cursors, step-response marks, comparison of earlier runs and PNG or SVG pictures; a probe reads any wire after a run. Parameter sweeps; results as CSV or sent to Datum Plot.
+- **Python, for those who want it**: a console beside the diagram with the open model ready to use, scripts saved with the model, a **setup script** that computes parameters before every run, sweep and analysis, a Python block, building models from code, and import of plain `.m` parameter files. Every run records the inputs it used.
+- **Checked in public**: blocks, solvers and examples are tested against known answers; the [support matrix](docs/SUPPORT.md) lists, for each one, the test that checks it. The verification records are in [docs/verification](docs/verification).
+
+### In numbers
+
+<!-- facts:start (generated: cargo run -p datum-core --example support) -->
+**164 blocks** in 17 groups, **5 solvers** and **32 worked examples**. 118 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
+
+| Group | Blocks |
+| --- | --- |
+| Sources | Constant, Step, Ramp, Sine wave, Pulse, Clock, From table, From file (CSV), Square wave, Triangle wave, Chirp (frequency sweep), Repeating sequence, Random noise |
+| Math | Gain, Sum, Product, Divide, Abs, Sign, Min / Max, Python block, Function, Saturation |
+| Continuous | Integrator, Derivative, Transfer function, Zero-pole-gain, State space, PID controller, Transport delay |
+| Discontinuities | Dead zone, Rate limiter, Relay, Backlash, Quantiser |
+| Discrete | Zero-order hold, Unit delay, Discrete transfer function, Discrete state space, Discrete integrator, Discrete PID, Rate transition |
+| Routing | Mux, Demux, Switch, Selector, Goto, From, Bus Creator, Bus Selector |
+| Sinks | Terminator, Scope, XY graph, Display, To file (CSV), To Datum Plot |
+| Lookup tables | 1-D lookup table, 2-D lookup table |
+| Robot arm | Robot arm, two links, Robot arm, any joints, Arm controller (any arm), Gravity torques, Inverse dynamics, Payload and table, Task scheduler, Joint motors, Joint trajectory, Arm controller, Inverse kinematics, Inverse kinematics (any arm), Tool path, 3D view, Arm view, Joint flange |
+| Subsystems | Subsystem, In, Out |
+| Motors | DC motor, PMSM (d–q), DC motor, separately excited, DC motor, shunt, DC motor, series, DC motor, compound, Induction motor, squirrel-cage, Induction motor, double-cage, Induction motor, wound-rotor, PMSM, three-phase, Synchronous reluctance motor, Synchronous motor, wound field, BLDC motor, Stepper motor, hybrid, Switched reluctance motor, DC motor (physical), PMSM d–q (physical) |
+| Drives | Three-phase source, Inverter, three-phase, PWM, Inverter losses, Thermal network, DC link, Inverter DC current, Current sensor, abc → αβ, αβ → abc, αβ → dq, dq → αβ, Encoder |
+| Rotational | Inertia, Torsion spring, Rotational damper, Rotational friction, Rotational backlash, Gear, Fixed flange, Torque source, Speed source, Speed and angle sensor, Torque sensor |
+| Translational | Mass, Spring, Damper, Friction, Hard stop, Fixed point, Force source, Velocity source, Velocity and position sensor, Force sensor, Rack and pinion, Lead screw |
+| Electrical | Resistor, Capacitor, Inductor, Ground, DC voltage source, Voltage source, DC current source, Current source, Switch, Diode, Ideal transformer, Op-amp, Voltage sensor, Current sensor |
+| Thermal | Heat capacity, Conduction, Convection, Radiation, Ambient, Temperature source, Heat flow source, Thermometer, Heat flow sensor |
+| Hydraulic | Tank, Pump, Orifice, Valve, Pipe, Fluid volume, Accumulator, Cylinder, Relief valve, Pressure sensor, Flow sensor |
+<!-- facts:end -->
 
 ![Scopes of a permanent-magnet motor's speed control](docs/images/scopes.png)
 

@@ -497,7 +497,7 @@ fn exec(m: &mut Model, op: Op, created: &mut Vec<u32>) -> Result<(), String> {
             if !(sim.step > 0.0 && sim.rtol > 0.0 && sim.atol > 0.0 && sim.max_step >= 0.0) || !sim.step.is_finite() {
                 return Err("Step and tolerances must be positive numbers.".into());
             }
-            if !["rk45", "stiff", "rk4", "heun", "euler"].contains(&sim.solver.as_str()) {
+            if !crate::model::SOLVERS.iter().any(|x| x.0 == sim.solver) {
                 return Err("Unknown solver.".into());
             }
             m.sim = sim;

@@ -107,13 +107,14 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.11)",
+      "when": "Now (0.6.12)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
         "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
         "Building models from code (0.6.4), and a Python block (0.6.5)",
         "Importing plain parameter files (.m) into model variables (0.6.9), with a preview and exact values (0.6.10)",
         "The same setup values for every run, sweep and analysis, in the window, the command line and Python, and every run keeps the inputs it used (0.6.11)",
+        "A support matrix generated from the source: every block, solver and example with the test that checks it (0.6.12)",
         "A verification record for scripting"
       ]
     },
@@ -122,7 +123,7 @@
       "title": "Flight",
       "when": "Next",
       "items": [
-        "Lookup tables and a seeded noise source",
+        "Vector maths (cross and matrix products) and band-limited noise for turbulence",
         "A six-degree-of-freedom rigid body, a standard atmosphere, aerodynamics and a propeller, as blocks",
         "An invented light trainer aircraft to fly, with its data as model variables",
         "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes",

@@ -73,7 +73,7 @@ const glyph = (kind: string, w: number, h: number): JSX.Element | null => {
     case "DeadZone": return P(`M${x0} ${y0}L${cx - gw / 5} ${cy}H${cx + gw / 5}L${x1} ${y1}`);
     case "Relay": return P(`M${x0} ${y0}H${cx + 4}V${y1}H${x1}M${x1 - 6} ${y1}H${cx - 4}V${y0}`);
     case "RateLimiter": return P(`M${x0} ${y0}L${x1} ${y1}M${x0} ${y0}H${x1}`);
-    case "Backlash": return P(`M${x0} ${y0}L${cx - 4} ${cy}M${cx - 4} ${cy - 5}V${cy + 5}M${cx + 4} ${cy - 5}V${cy + 5}M${cx + 4} ${cy}L${x1} ${y1}`);
+    case "Backlash": case "RotBacklash": return P(`M${x0} ${y0}L${cx - 4} ${cy}M${cx - 4} ${cy - 5}V${cy + 5}M${cx + 4} ${cy - 5}V${cy + 5}M${cx + 4} ${cy}L${x1} ${y1}`);
     case "Quantizer": return P(`M${x0} ${y0}h7v-5h7v-5h7v-5h7v-5h6`);
     case "Abs": return P(`M${x0} ${y1}L${cx} ${y0}L${x1} ${y1}`);
     case "Sign": return P(`M${x0} ${y0}H${cx}V${y1}H${x1}`);

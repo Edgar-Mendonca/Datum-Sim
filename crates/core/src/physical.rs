@@ -639,7 +639,7 @@ pub fn ports_of(kind: &str) -> Option<&'static [PortSpec]> {
     use Dom::*;
     Some(match kind {
         "RotInertia" => &[("flange", Rot, false)],
-        "RotSpring" | "RotDamper" | "RotFriction" | "Backlash" => &[("a", Rot, false), ("b", Rot, true)],
+        "RotSpring" | "RotDamper" | "RotFriction" | "RotBacklash" => &[("a", Rot, false), ("b", Rot, true)],
         "Gear" => &[("in", Rot, false), ("out", Rot, false)],
         "RotFixed" => &[("flange", Rot, false)],
         "TorqueSource" | "SpeedSource" => &[("a", Rot, false), ("b", Rot, true)],
@@ -740,7 +740,7 @@ pub fn part(kind: &str, p: &crate::rt::Pv, name: &str) -> Result<Part, String> {
             }
             pt.prims.push(Prim::Res { a: 0, b: 1, law: Law::Friction { fc, fs, ws, c }, mode: 0, heat: GROUND });
         }
-        "Backlash" => {
+        "RotBacklash" => {
             pt.prims.push(Prim::Lash { a: 0, b: 1, k: pos(p, "k")?, c: num(p, "d")?, gap: num(p, "gap")?.max(0.0), x: 0 });
             pt.xs.push(0.0);
         }

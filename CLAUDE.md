@@ -27,6 +27,7 @@ Checks before pushing:
 - `python -m unittest discover -s py/tests` (needs `pip install -r py/requirements.txt`; run after `cargo test`, so the Python API tests find `target/debug/datum-sim-cli`)
 - `npm run check:ui`, then `npm run test:ui` (dumps the engine fixture, builds the window, runs the Playwright checks)
 - `cargo deny check` (licences, advisories, sources; CI runs it)
+- After adding blocks, examples, verification tests or planned features: `cargo run -p datum-core --example support` regenerates `docs/SUPPORT.md` and the README's facts (`cargo test` fails until you do)
 - A change you can see: check it in the real app (`cargo build -p datum-sim && tests_ui/realapp.sh steps.sh shots/`, see the script) and add a UI check for every bug
 
 Releasing:

@@ -343,8 +343,9 @@ impl Session {
                 _ => return Err(format!("Unknown run setting '{k}'. Settings: start, stop, step, max_step, rtol, atol, solver, log_all")),
             }
         }
-        if !["rk45", "stiff", "rk4", "heun", "euler"].contains(&s.solver.as_str()) {
-            return Err(format!("Unknown solver '{}'. Solvers: rk45, stiff, rk4, heun, euler", s.solver));
+        if !crate::model::SOLVERS.iter().any(|x| x.0 == s.solver) {
+            let all: Vec<&str> = crate::model::SOLVERS.iter().map(|x| x.0).collect();
+            return Err(format!("Unknown solver '{}'. Solvers: {}", s.solver, all.join(", ")));
         }
         self.doc.apply(Op::SetSim { sim: s })?;
         Ok(())

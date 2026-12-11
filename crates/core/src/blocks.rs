@@ -83,7 +83,7 @@ pub fn size(kind: &str) -> (f64, f64) {
         "Product" | "Divide" => (40.0, 40.0),
         "Inport" | "Outport" => (36.0, 24.0),
         "Scope" | "XY" => (50.0, 50.0),
-        "RotInertia" | "RotSpring" | "RotDamper" | "RotFriction" | "Backlash" | "Gear" | "TorqueSensor" => (60.0, 40.0),
+        "RotInertia" | "RotSpring" | "RotDamper" | "RotFriction" | "RotBacklash" | "Gear" | "TorqueSensor" => (60.0, 40.0),
         "RotFixed" | "TransFixed" => (30.0, 30.0),
         "Mass" | "TransSpring" | "TransDamper" | "TransFriction" | "ForceSensor" | "HardStop" | "RackPinion" | "LeadScrew" => (60.0, 40.0),
         "ForceSource" | "VelocitySource" | "PosSensor" => (60.0, 44.0),
@@ -407,7 +407,7 @@ pub fn library() -> Vec<Def> {
         d("RotFriction", "Rotational friction", "Rotational", "Friction between two flanges (or to the frame), with a break-away torque above the sliding torque and viscous friction.",
             "τ = (Tc + (Ts − Tc)·e^(−(Δω/ωs)²))·tanh(10·Δω/ωs) + d·Δω: smooth stick–slip. A smaller ωs is closer to true sticking (and stiffer to solve).",
             vec![n("Tc", "Sliding torque Tc", "0.1", "N·m", ""), n("Ts", "Break-away torque Ts", "0.15", "N·m", ""), n("ws", "Stribeck speed ωs", "0.05", "rad/s", ""), n("d", "Viscous d", "0.01", "N·m·s/rad", "")]),
-        d("Backlash", "Backlash", "Rotational", "Play between two flanges: no torque inside the gap, a stiff contact at its ends.", "τ = k·(φ − gap/2) + d·Δω beyond the gap, 0 inside.",
+        d("RotBacklash", "Rotational backlash", "Rotational", "Play between two flanges: no torque inside the gap, a stiff contact at its ends.", "τ = k·(φ − gap/2) + d·Δω beyond the gap, 0 inside.",
             vec![n("gap", "Total gap", "0.02", "rad", ""), n("k", "Contact stiffness", "1e4", "N·m/rad", ""), n("d", "Contact damping", "10", "N·m·s/rad", "")]),
         d("Gear", "Gear", "Rotational", "An ideal gear between an input and an output flange: ω_in = N·ω_out, the output torque N·η times the input's.", "N is the ratio (input turns per output turn). The efficiency η applies to power flowing from input to output. Inertias on both sides move as one, with the output's inertia seen at the input divided by N².",
             vec![n("N", "Ratio N", "10", "", "Input turns per output turn; negative reverses"), n("eta", "Efficiency η", "1", "", "0 < η ≤ 1")]),
@@ -508,7 +508,7 @@ pub fn library() -> Vec<Def> {
             vec![n("pset", "Set pressure", "1e7", "Pa", "100 bar = 1e7"), n("g", "Opening conductance g", "1e-9", "m³/(s·Pa)", "")]),
         d("PressureSensor", "Pressure sensor", "Hydraulic", "Measures its port's gauge pressure. Signal output: p (Pa).", "", vec![]),
         d("FlowSensor", "Flow sensor", "Hydraulic", "Measures the flow through it, from a to b. Put it in series. Signal output: q (m³/s).", "", vec![]),
-        planned("FMU", "FMU", "Subsystems", "Run a model exported by another tool (FMI standard).", "0.8"),
+        planned("FMU", "FMU", "Subsystems", "Run a model exported by another tool (FMI standard).", "0.11.1"),
     ]
 }
 

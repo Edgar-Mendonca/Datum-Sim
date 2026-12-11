@@ -74,6 +74,15 @@ fn is_zero(v: &f64) -> bool {
     *v == 0.0
 }
 
+/// The solvers: (setting, what it is). One owner for the list (0.6.12).
+pub const SOLVERS: &[(&str, &str)] = &[
+    ("rk45", "Dormand–Prince 4(5), variable step"),
+    ("stiff", "Rosenbrock 2(3), variable step, for stiff models"),
+    ("rk4", "Runge–Kutta 4, fixed step"),
+    ("heun", "Heun, fixed step"),
+    ("euler", "Euler, fixed step"),
+];
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SimSettings {
@@ -350,6 +359,14 @@ fn repair(m: &mut Model) -> Result<(), String> {
     let mut seen = std::collections::HashSet::new();
     let mut next = m.max_id() + 1;
     fn fix(d: &mut Diagram, seen: &mut std::collections::HashSet<u32>, next: &mut u32) {
+        // Before 0.6.12 the rotational backlash shared the kind "Backlash" with the signal block;
+        // it is the one with physical wires or its own parameters (gap, k).
+        let phys: std::collections::HashSet<u32> = d.wires.iter().filter(|w| w.phys).flat_map(|w| [w.from.0, w.to.0]).collect();
+        for b in &mut d.blocks {
+            if b.kind == "Backlash" && (phys.contains(&b.id) || b.params.contains_key("gap") || b.params.contains_key("k")) {
+                b.kind = "RotBacklash".into();
+            }
+        }
         for b in &mut d.blocks {
             if b.id == 0 || !seen.insert(b.id) {
                 b.id = *next;

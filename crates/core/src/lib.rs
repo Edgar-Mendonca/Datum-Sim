@@ -29,6 +29,7 @@ pub mod setup;
 pub mod route;
 pub mod rt;
 pub mod solve;
+pub mod support;
 pub mod sweep;
 mod verify;
 pub mod view;

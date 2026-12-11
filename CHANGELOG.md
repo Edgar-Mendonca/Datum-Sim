@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.12 — 2026-12-11
+
+The README and a support matrix now come from the source, so they cannot drift from the app.
+
+- **Support matrix** (`docs/SUPPORT.md`): every block, solver and worked example, with its status and the test that checks it. **Verified**: a test checks the block against a known answer. **In a verified example**: it is checked as part of an example's answer. **Unit-tested**: only its own module's test checks it. **Shipped**: in the library and run by the robustness tests, but nothing checks its numbers yet. It also lists everything planned, by release. Nothing is marked validated against measured data yet; that comes with the reference cases of a later stage.
+- **README**: brought up to date (robotics, physical parts, control design, Python), with its numbers generated from the source.
+- **Fixed: the Backlash block** (Discontinuities) could not be used since 0.5.1: it shared its name with the rotational backlash and took that block's ports. The rotational one is now called Rotational backlash; models saved before open with the right block.
+- The dimmed FMU block now says the release it is really planned for.
+
 ## 0.6.11 — 2026-12-10
 
 A model now gives the same results wherever it runs.
