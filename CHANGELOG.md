@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.5 — 2026-12-11
+
+- **Wind and turbulence**: a new Flight block gives the wind in earth axes. It adds a steady wind, a smooth (1 − cos) gust that rises and then holds, and Dryden turbulence driven by the Band-limited noise block.
+- **Aircraft sensors**: an IMU (body rates, attitude and acceleration), a GPS (position and velocity) and an air-data sensor (airspeed and height). Each samples its inputs and adds noise, a bias and a delay of whole samples.
+- **The Autopilot example**: the Datum Trainer flies a climb, a 90° turn, a speed change and a descent, in light turbulence with a gust, using only its sensors.
+  - Two masked blocks you can open. **Aircraft** is the whole plane as one block, with its data as parameters. **Autopilot** holds altitude, heading and airspeed using gains and PID blocks.
+  - In the climb the engine is at full throttle and the airspeed drops to about 52 m/s, which is all the Trainer can do.
+- Modules › Flight has a new **Wind and Sensors** menu. Help and Where Is…? cover the new blocks.
+- Checked against known answers:
+  - the gust shape;
+  - the turbulence's standard deviation and correlation;
+  - the sensors' sampling, delay, bias and noise;
+  - the Autopilot holding height, heading and speed within stated bands.
+
 ## 0.7.4 — 2026-12-11
 
 Trim an aircraft and see its flight modes.

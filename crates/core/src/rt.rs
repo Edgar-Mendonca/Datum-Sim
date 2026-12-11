@@ -366,16 +366,20 @@ fn read_csv(path: &Path) -> Result<Table, String> {
 }
 
 #[derive(Clone)]
-struct Noise {
-    mean: f64,
-    sd: f64,
-    ts: f64,
-    seed: u64,
-    state: u64,
-    val: f64,
+pub(crate) struct Noise {
+    pub(crate) mean: f64,
+    pub(crate) sd: f64,
+    pub(crate) ts: f64,
+    pub(crate) seed: u64,
+    pub(crate) state: u64,
+    pub(crate) val: f64,
 }
 impl Noise {
-    fn next(&mut self) -> f64 {
+    /// A generator of normal numbers (mean 0, standard deviation sd), seeded and ready.
+    pub(crate) fn new(sd: f64, seed: u64) -> Noise {
+        Noise { mean: 0.0, sd, ts: 1.0, seed, state: seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, val: 0.0 }
+    }
+    pub(crate) fn next(&mut self) -> f64 {
         let mut u = || {
             self.state ^= self.state << 13;
             self.state ^= self.state >> 7;

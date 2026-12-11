@@ -18,7 +18,7 @@ pub fn topic(id: &str) -> &'static str {
     match id {
         "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" | "scripting" => "Getting started",
         "robotarm" | "pick6" | "pick7" | "arm6swing" => "Robotics",
-        "glide" | "trainercruise" => "Flight",
+        "glide" | "trainercruise" | "autopilot" => "Flight",
         "gearbox" | "hbridge" | "buck" | "motorheat" | "press" | "robotjoint" => "Physical parts",
         _ => "Motors and drives",
     }
@@ -55,6 +55,7 @@ fn all() -> Vec<Example> {
         Example { topic: "", id: "cruise", name: "Vehicle cruise control", what: "A car with aerodynamic drag and rolling resistance; a PI controller sets the drive force to hold the speed." },
         Example { topic: "", id: "glide", name: "Glide: the Datum Trainer with the engine off", what: "An invented light plane glides from 1500 m: the rigid body, the standard atmosphere, air data, aerodynamics and the surface actuators. It settles at about 1 in 11, the angle whose tangent is drag over lift." },
         Example { topic: "", id: "trainercruise", name: "Trimmed cruise and flight modes", what: "The Datum Trainer trimmed for level cruise at 55 m/s and 1500 m, engine running. An elevator doublet shows the short period (quick, well damped) and the phugoid (a slow exchange of speed and height). Modules › Flight › Aircraft Trim finds the trim and lists the modes." },
+        Example { topic: "", id: "autopilot", name: "Autopilot: climb, turn, speed and descent", what: "The Aircraft and Autopilot masked blocks: altitude, heading and airspeed hold through a climb, a 90° turn, a speed change and a descent, in light turbulence and a gust, flying on noisy, sampled sensors." },
         Example { topic: "", id: "robotarm", name: "Robot arm: pick and place", what: "A two-link arm follows a smooth joint trajectory through four way points under computed-torque control; the Arm view animates the motion." },
         Example { topic: "", id: "gearbox", name: "Physical parts: motor, gearbox and flexible shaft", what: "Drawn as it is built: a motor's inertia, a 5:1 gearbox, a flexible shaft (spring and damper) and a load with friction, connected by physical ports. A PID holds the motor speed through a torque source." },
         Example { topic: "", id: "hbridge", name: "Physical parts: DC motor from an H-bridge, with a gearbox", what: "Four switches driven by PWM make an H-bridge that drives a physical DC motor; a 10:1 gearbox turns a load with friction. A PI holds the load speed." },
@@ -165,6 +166,7 @@ pub fn get(id: &str) -> Option<Model> {
         "robotarm" => robot_arm(),
         "glide" => glide(),
         "trainercruise" => trainer_cruise(),
+        "autopilot" => autopilot(),
         "arm6swing" => arm6_swing(),
         "gearbox" => gearbox(),
         "hbridge" => hbridge(),
@@ -1079,6 +1081,308 @@ fn trainer_cruise() -> Model {
     let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma: 0.0, turn: 0.0, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };
     if let Ok(t) = crate::flight::trim(&m, None, &spec) {
         set_trim(&mut m, &t);
+    }
+    m
+}
+
+fn mask_param(key: &str, label: &str, def: &str, unit: &str, hint: &str) -> MaskParam {
+    MaskParam { key: key.into(), label: label.into(), def: def.into(), unit: unit.into(), hint: hint.into(), ..Default::default() }
+}
+
+/// Mask a subsystem block and give it its parameters' values.
+fn set_mask(b: &mut B, id: u32, mk: Mask, values: &[(&str, &str)]) {
+    if let Some(blk) = b.d().blocks.iter_mut().find(|x| x.id == id) {
+        for p in &mk.params {
+            blk.params.insert(p.key.clone(), p.def.clone());
+        }
+        for (k, v) in values {
+            blk.params.insert((*k).into(), (*v).into());
+        }
+        blk.mask = Some(mk);
+    }
+}
+
+/// The Aircraft masked subsystem (0.7.5): the Trainer's body, aerodynamics, engine, weight,
+/// atmosphere, air data and actuators as one block. In: surfaces (4), throttle, wind (earth axes).
+/// Out: x_e, v_e, φθψ, ω, h, V, α, β and the force without gravity (for an IMU).
+fn aircraft_sub(b: &mut B, x: f64, y: f64) -> u32 {
+    b.begin();
+    let i1 = b.blk("Inport", "surfaces", 20.0, 380.0, &[("port", "1")]);
+    let i2 = b.blk("Inport", "throttle", 20.0, 220.0, &[("port", "2")]);
+    let i3 = b.blk("Inport", "wind", 640.0, 160.0, &[("port", "3")]);
+    let act = b.blk("Actuator", "Actuators", 120.0, 370.0, &[]);
+    let ae = b.blk("Aerodynamics", "Aerodynamics", 240.0, 60.0, &[("S", "S"), ("b", "b"), ("c", "c"), ("CL", "CL"), ("CD", "CD"), ("CY", "CY"), ("Cl", "Cl"), ("Cm", "Cm"), ("Cn", "Cn"), ("stall", "stall")]);
+    let pr = b.blk("Propeller", "Engine", 120.0, 205.0, &[("D", "Dp"), ("CT", "CT"), ("CP", "CP"), ("Pmax", "Pmax"), ("Jp", "Jp")]);
+    let tz = b.blk("Constant", "No side or down thrust", 120.0, 300.0, &[("value", "[0 0]")]);
+    let tv = b.blk("Mux", "Thrust", 270.0, 220.0, &[("n", "2")]);
+    let fa = b.blk("Sum", "Air loads", 380.0, 140.0, &[("signs", "++")]);
+    let fs = b.blk("Sum", "Forces", 420.0, 66.0, &[("signs", "++")]);
+    let body = b.blk("RigidBody6DOF", "Body", 480.0, 50.0, &[("m", "m"), ("J", "J"), ("x0", "[0 0 -1500]"), ("v0", "[55 0 0]")]);
+    let g = b.blk("Gravity", "Weight", 470.0, 240.0, &[("m", "m")]);
+    b.flip(g);
+    let at = b.blk("Atmosphere", "Air", 660.0, 240.0, &[]);
+    let ad = b.blk("AirData", "Air data", 780.0, 40.0, &[]);
+    let names = ["x_e", "v_e", "φθψ", "ω", "h", "V", "α", "β", "F"];
+    let outs: Vec<u32> = names.iter().enumerate().map(|(k, n)| b.blk("Outport", n, 940.0, 20.0 + 50.0 * k as f64, &[("port", &(k + 1).to_string())])).collect();
+    b.w(i1, 0, act, 0);
+    b.w(act, 0, ae, 5);
+    for k in 0..4 {
+        b.w(ad, k, ae, k);
+    }
+    b.w(body, 4, ae, 4);
+    b.w(i2, 0, pr, 0);
+    b.w(ad, 0, pr, 1);
+    b.w(at, 2, pr, 2);
+    b.w(pr, 0, tv, 0);
+    b.w(tz, 0, tv, 1);
+    b.w(ae, 0, fa, 0);
+    b.w(tv, 0, fa, 1);
+    b.w(fa, 0, fs, 0);
+    b.w(g, 0, fs, 1);
+    b.w(fs, 0, body, 0);
+    b.w(ae, 1, body, 1);
+    b.w(body, 2, g, 0);
+    b.w(body, 5, g, 1);
+    b.w(body, 5, at, 0);
+    b.w(body, 3, ad, 0);
+    b.w(body, 2, ad, 1);
+    b.w(i3, 0, ad, 2);
+    b.w(at, 2, ad, 3);
+    b.w(at, 3, ad, 4);
+    for (k, (blk, port)) in [(body, 0), (body, 1), (body, 2), (body, 4), (body, 5), (ad, 0), (ad, 1), (ad, 2), (fa, 0)].into_iter().enumerate() {
+        b.w(blk, port, outs[k], 0);
+    }
+    let id = b.end("Aircraft", x, y, 130.0, 260.0);
+    let mk = Mask {
+        params: crate::flight::TRAINER.iter().map(|(k, v, u, note)| mask_param(k, note, v, u, "")).collect(),
+        icon: "aircraft · 6 DOF".into(),
+        help: "A whole aircraft as one block: the rigid body, aerodynamics, engine and propeller, weight, the standard atmosphere, air data and the surface actuators (look under the mask to see them). Its parameters are the aircraft's data, the Datum Trainer's by default. Inputs: surface commands [δe δa δr δf], throttle (0 to 1) and the wind in earth axes. Outputs: position x_e and velocity v_e (north, east, down), Euler angles, body rates ω, height h, airspeed V, angle of attack α, sideslip β and the force without gravity F (for an IMU).".into(),
+        presets: vec![],
+    };
+    set_mask(b, id, mk, &[]);
+    id
+}
+
+/// The Autopilot masked subsystem (0.7.5), built from gains and PID blocks. In: ω, φθψ (IMU),
+/// V, h (air data), v_e (GPS) and targets [h ψ V]. Out: surfaces [δe δa δr δf] and throttle.
+fn autopilot_sub(b: &mut B, x: f64, y: f64) -> u32 {
+    b.begin();
+    let names = ["ω", "φθψ", "V", "h", "v_e", "targets"];
+    let ins: Vec<u32> = names.iter().enumerate().map(|(k, n)| b.blk("Inport", n, 20.0, 40.0 + 90.0 * k as f64, &[("port", &(k + 1).to_string())])).collect();
+    let sel = |b: &mut B, name: &str, i: usize, x: f64, y: f64| b.blk("Selector", name, x, y, &[("idx", &format!("[{i}]"))]);
+    let (pp, qq, rr) = (sel(b, "p", 1, 100.0, 20.0), sel(b, "q", 2, 100.0, 70.0), sel(b, "r", 3, 100.0, 120.0));
+    let (ph, th, ps) = (sel(b, "φ", 1, 100.0, 170.0), sel(b, "θ", 2, 100.0, 220.0), sel(b, "ψ", 3, 100.0, 270.0));
+    let vd = sel(b, "climb (down)", 3, 100.0, 470.0);
+    let (hr, psr, vr) = (sel(b, "h_ref", 1, 100.0, 520.0), sel(b, "ψ_ref", 2, 100.0, 570.0), sel(b, "V_ref", 3, 100.0, 620.0));
+    // Height → climb rate → pitch attitude → elevator, with pitch-rate damping.
+    let eh = b.blk("Sum", "height error", 220.0, 520.0, &[("signs", "+-")]);
+    let kh = b.blk("Gain", "Kh", 280.0, 520.0, &[("k", "Kh")]);
+    let vz = b.blk("Saturation", "climb limit", 360.0, 520.0, &[("upper", "vzmax"), ("lower", "-vzmax")]);
+    let ez = b.blk("Sum", "climb error", 440.0, 470.0, &[("signs", "++")]);
+    let pz = b.blk("PID", "climb PI", 500.0, 470.0, &[("P", "Kvz"), ("I", "Ivz"), ("D", "0"), ("upper", "0.25"), ("lower", "-0.25")]);
+    let tc = b.blk("Sum", "θ command", 620.0, 470.0, &[("signs", "++")]);
+    let t0 = b.blk("Constant", "θ trim", 540.0, 560.0, &[("value", "th0")]);
+    let et = b.blk("Sum", "θ error", 700.0, 220.0, &[("signs", "+-")]);
+    let kt = b.blk("Gain", "Kθ", 760.0, 220.0, &[("k", "Ktheta")]);
+    let kq = b.blk("Gain", "Kq", 760.0, 70.0, &[("k", "Kq")]);
+    let d0 = b.blk("Constant", "δe trim", 760.0, 140.0, &[("value", "de0")]);
+    let de = b.blk("Sum", "δe", 860.0, 140.0, &[("signs", "+-+")]);
+    // Heading → bank → aileron, with roll-rate damping; a washed-out yaw damper on the rudder.
+    let ep = b.blk("Sum", "heading error", 220.0, 570.0, &[("signs", "+-")]);
+    let wrap = b.blk("Fcn", "wrap ±180°", 280.0, 570.0, &[("expr", "atan2(sin(u), cos(u))")]);
+    let kp = b.blk("Gain", "Kψ", 380.0, 570.0, &[("k", "Kpsi")]);
+    let bl = b.blk("Saturation", "bank limit", 440.0, 570.0, &[("upper", "phimax"), ("lower", "-phimax")]);
+    let ef = b.blk("Sum", "φ error", 700.0, 300.0, &[("signs", "+-")]);
+    let kf = b.blk("Gain", "Kφ", 760.0, 300.0, &[("k", "Kphi")]);
+    let kpp = b.blk("Gain", "Kp", 760.0, 20.0, &[("k", "Kp")]);
+    let da = b.blk("Sum", "δa", 860.0, 280.0, &[("signs", "+-")]);
+    let wo = b.blk("TransferFcn", "washout", 220.0, 120.0, &[("num", "[1 0]"), ("den", "[1 0.5]")]);
+    let kr = b.blk("Gain", "Kr", 380.0, 120.0, &[("k", "Kr")]);
+    // Airspeed → throttle.
+    let ev = b.blk("Sum", "speed error", 220.0, 620.0, &[("signs", "+-")]);
+    let pv = b.blk("PID", "speed PI", 300.0, 620.0, &[("P", "Kv"), ("I", "Iv"), ("D", "0"), ("upper", "1-thr0"), ("lower", "-thr0")]);
+    let tr = b.blk("Constant", "throttle trim", 300.0, 700.0, &[("value", "thr0")]);
+    let ts = b.blk("Sum", "throttle", 440.0, 640.0, &[("signs", "++")]);
+    let tl = b.blk("Saturation", "0 to 1", 520.0, 640.0, &[("upper", "1"), ("lower", "0")]);
+    let fl = b.blk("Constant", "no flap", 860.0, 380.0, &[("value", "0")]);
+    let mx = b.blk("Mux", "surfaces", 960.0, 160.0, &[("n", "4")]);
+    let o1 = b.blk("Outport", "surfaces", 1040.0, 180.0, &[("port", "1")]);
+    let o2 = b.blk("Outport", "throttle", 1040.0, 640.0, &[("port", "2")]);
+    for (blk, inp) in [(pp, 0), (qq, 0), (rr, 0), (ph, 1), (th, 1), (ps, 1), (vd, 4), (hr, 5), (psr, 5), (vr, 5)] {
+        b.w(ins[inp], 0, blk, 0);
+    }
+    b.w(hr, 0, eh, 0);
+    b.w(ins[3], 0, eh, 1);
+    b.w(eh, 0, kh, 0);
+    b.w(kh, 0, vz, 0);
+    b.w(vz, 0, ez, 0);
+    b.w(vd, 0, ez, 1);
+    b.w(ez, 0, pz, 0);
+    b.w(pz, 0, tc, 0);
+    b.w(t0, 0, tc, 1);
+    b.w(tc, 0, et, 0);
+    b.w(th, 0, et, 1);
+    b.w(et, 0, kt, 0);
+    b.w(qq, 0, kq, 0);
+    b.w(d0, 0, de, 0);
+    b.w(kt, 0, de, 1);
+    b.w(kq, 0, de, 2);
+    b.w(psr, 0, ep, 0);
+    b.w(ps, 0, ep, 1);
+    b.w(ep, 0, wrap, 0);
+    b.w(wrap, 0, kp, 0);
+    b.w(kp, 0, bl, 0);
+    b.w(bl, 0, ef, 0);
+    b.w(ph, 0, ef, 1);
+    b.w(ef, 0, kf, 0);
+    b.w(pp, 0, kpp, 0);
+    b.w(kf, 0, da, 0);
+    b.w(kpp, 0, da, 1);
+    b.w(rr, 0, wo, 0);
+    b.w(wo, 0, kr, 0);
+    b.w(vr, 0, ev, 0);
+    b.w(ins[2], 0, ev, 1);
+    b.w(ev, 0, pv, 0);
+    b.w(pv, 0, ts, 0);
+    b.w(tr, 0, ts, 1);
+    b.w(ts, 0, tl, 0);
+    b.w(de, 0, mx, 0);
+    b.w(da, 0, mx, 1);
+    b.w(kr, 0, mx, 2);
+    b.w(fl, 0, mx, 3);
+    b.w(mx, 0, o1, 0);
+    b.w(tl, 0, o2, 0);
+    let id = b.end("Autopilot", x, y, 120.0, 200.0);
+    let p = mask_param;
+    let mk = Mask {
+        params: vec![
+            p("thr0", "Throttle trim", "0.7", "", "The throttle for level flight at the target speed"),
+            p("de0", "Elevator trim", "0.013", "rad", ""),
+            p("th0", "Pitch trim", "0.02", "rad", "The pitch attitude in level flight"),
+            p("Kh", "Height gain", "0.15", "1/s", "Climb rate asked per metre of height error"),
+            p("vzmax", "Climb rate limit", "2", "m/s", "Within the climb the engine can give"),
+            p("Kvz", "Climb P", "0.03", "rad·s/m", ""),
+            p("Ivz", "Climb I", "0.006", "rad/m", ""),
+            p("Ktheta", "Pitch gain Kθ", "1.2", "", "Elevator per radian of pitch error"),
+            p("Kq", "Pitch damping Kq", "0.3", "s", ""),
+            p("Kpsi", "Heading gain Kψ", "1", "", "Bank per radian of heading error"),
+            p("phimax", "Bank limit", "0.44", "rad", "0.44 ≈ 25°"),
+            p("Kphi", "Roll gain Kφ", "0.6", "", "Aileron per radian of bank error"),
+            p("Kp", "Roll damping Kp", "0.12", "s", ""),
+            p("Kr", "Yaw damper Kr", "0.4", "s", "Rudder per rad/s of yaw rate, washed out"),
+            p("Kv", "Speed P", "0.06", "s/m", ""),
+            p("Iv", "Speed I", "0.015", "1/m", ""),
+        ],
+        icon: "height · heading · speed".into(),
+        help: "Altitude, heading and airspeed hold, built from gains and PID blocks you can open (look under the mask). Height error asks for a climb rate (limited), and a PI on the climb-rate error sets the pitch attitude; the elevator holds the pitch, damped by the pitch rate. Heading error asks for a bank angle (limited); the aileron holds the bank, damped by the roll rate. A washed-out yaw damper drives the rudder. A PI on the airspeed sets the throttle. Inputs: body rates ω and Euler angles (from an IMU), airspeed V and height h (air-data sensor), velocity v_e (GPS) and targets [h ψ V]. Outputs: surfaces [δe δa δr δf] and throttle. Set the trims to a trimmed flight (Aircraft Trim finds them).".into(),
+        presets: vec![],
+    };
+    set_mask(b, id, mk, &[]);
+    id
+}
+
+/// Autopilot (0.7.5): the Aircraft and Autopilot masked blocks, sensors, wind and turbulence;
+/// a climb, a turn, a speed change and a descent. It starts in the trimmed cruise.
+fn autopilot() -> Model {
+    let mut b = B::new(
+        "Autopilot: climb, turn, speed and descent",
+        "The Datum Trainer flies a short mission under an autopilot, in light turbulence, on noisy sampled sensors: an IMU (100 Hz), a GPS (5 Hz, one sample late) and an air-data sensor (20 Hz). It starts in the trimmed cruise (55 m/s, 1500 m, heading north). At 10 s it climbs to 1600 m at 2 m/s, at full throttle (the airspeed sags to about 52 m/s: that is all the engine has); at 65 s it turns to the east (90°); at 85 s a gust from the west, with an updraft, arrives and stays; at 100 s it speeds up to 62 m/s; at 125 s it descends back to 1500 m. The Aircraft and Autopilot blocks are masked subsystems: select one to see its parameters, or look under the mask to see the blocks. Try stronger turbulence (Wind σ), a slower GPS, or other gains.",
+        190.0,
+    );
+    let h1 = b.blk("Constant", "Height 1500 m", 20.0, 40.0, &[("value", "1500")]);
+    let h2 = b.blk("Step", "Climb +100 m", 20.0, 100.0, &[("time", "10"), ("initial", "0"), ("final", "100")]);
+    let h3 = b.blk("Step", "Descend −100 m", 20.0, 160.0, &[("time", "125"), ("initial", "0"), ("final", "-100")]);
+    let hs = b.blk("Sum", "h_ref", 130.0, 92.0, &[("signs", "+++")]);
+    let psi = b.blk("Step", "Turn east", 20.0, 230.0, &[("time", "65"), ("initial", "0"), ("final", "pi/2")]);
+    let vr = b.blk("Step", "Speed up", 20.0, 300.0, &[("time", "100"), ("initial", "55"), ("final", "62")]);
+    let tg = b.blk("Mux", "Targets", 200.0, 160.0, &[("n", "3")]);
+    let ap = autopilot_sub(&mut b, 300.0, 100.0);
+    let ac = aircraft_sub(&mut b, 520.0, 60.0);
+    let nz = b.blk("BandNoise", "White noise", 300.0, 420.0, &[("psd", "[1 1 1]"), ("ts", "0.01"), ("seed", "7")]);
+    let wd = b.blk("Wind", "Wind", 420.0, 380.0, &[("sigma", "[1 1 0.7]"), ("gust", "[0 4 -2]"), ("tg", "85"), ("dg", "3")]);
+    let imu = b.blk("IMU", "IMU", 740.0, 360.0, &[("m", "1000")]);
+    let gps = b.blk("GPS", "GPS", 740.0, 460.0, &[]);
+    let ads = b.blk("AirDataSensor", "Air-data sensor", 740.0, 540.0, &[]);
+    for k in [imu, gps, ads] {
+        b.flip(k);
+    }
+    let hdg = b.blk("Selector", "ψ", 760.0, 20.0, &[("idx", "[3]")]);
+    let hdeg = b.blk("Gain", "ψ (°)", 840.0, 20.0, &[("k", "180/pi")]);
+    let rdeg = b.blk("Gain", "ψ_ref (°)", 840.0, 80.0, &[("k", "180/pi")]);
+    let bk = b.blk("Selector", "φ", 760.0, 140.0, &[("idx", "[1]")]);
+    let bdeg = b.blk("Gain", "φ (°)", 840.0, 140.0, &[("k", "180/pi")]);
+    let sh = b.blk("Scope", "Height", 980.0, 20.0, &[("n", "2")]);
+    let sp = b.blk("Scope", "Heading and bank (°)", 980.0, 100.0, &[("n", "3")]);
+    let sv = b.blk("Scope", "Airspeed", 980.0, 200.0, &[("n", "2")]);
+    let sc = b.blk("Scope", "Surfaces and throttle", 980.0, 280.0, &[("n", "2")]);
+    let sw = b.blk("Scope", "Wind", 980.0, 360.0, &[]);
+    b.w(h1, 0, hs, 0);
+    b.w(h2, 0, hs, 1);
+    b.w(h3, 0, hs, 2);
+    b.w(hs, 0, tg, 0);
+    b.w(psi, 0, tg, 1);
+    b.w(vr, 0, tg, 2);
+    // Autopilot inputs: ω, φθψ (IMU), V, h (air data), v_e (GPS), targets.
+    b.w(imu, 0, ap, 0);
+    b.w(imu, 1, ap, 1);
+    b.w(ads, 0, ap, 2);
+    b.w(ads, 1, ap, 3);
+    b.w(gps, 1, ap, 4);
+    b.w(tg, 0, ap, 5);
+    b.w(ap, 0, ac, 0);
+    b.w(ap, 1, ac, 1);
+    b.w(wd, 0, ac, 2);
+    b.w(ac, 5, wd, 0);
+    b.w(nz, 0, wd, 1);
+    // Aircraft outputs: x_e 0, v_e 1, φθψ 2, ω 3, h 4, V 5, α 6, β 7, F 8.
+    b.w(ac, 3, imu, 0);
+    b.w(ac, 2, imu, 1);
+    b.w(ac, 8, imu, 2);
+    b.w(ac, 0, gps, 0);
+    b.w(ac, 1, gps, 1);
+    b.w(ac, 5, ads, 0);
+    b.w(ac, 4, ads, 1);
+    b.w(ac, 4, sh, 0);
+    b.w(hs, 0, sh, 1);
+    b.w(ac, 2, hdg, 0);
+    b.w(hdg, 0, hdeg, 0);
+    b.w(psi, 0, rdeg, 0);
+    b.w(ac, 2, bk, 0);
+    b.w(bk, 0, bdeg, 0);
+    b.w(hdeg, 0, sp, 0);
+    b.w(rdeg, 0, sp, 1);
+    b.w(bdeg, 0, sp, 2);
+    b.w(ac, 5, sv, 0);
+    b.w(vr, 0, sv, 1);
+    b.w(ap, 0, sc, 0);
+    b.w(ap, 1, sc, 1);
+    b.w(wd, 0, sw, 0);
+    let mut m = b.done();
+    // Start in the trimmed cruise: the trims and starting states of the Trimmed cruise example.
+    let cr = trainer_cruise();
+    let var = |n: &str| cr.vars.iter().find(|v| v.name == n).map(|v| v.expr.clone()).unwrap_or_default();
+    let find = |kind: &str| cr.root.blocks.iter().find(|x| x.kind == kind).map(|x| x.params.clone()).unwrap_or_default();
+    let (body, prop, act) = (find("RigidBody6DOF"), find("Propeller"), find("Actuator"));
+    let theta = body.get("e0").and_then(|e| crate::expr::eval(e, &|_| None).ok()).and_then(|x| x.d.get(1).cloned()).unwrap_or(0.0);
+    if let Some(a) = m.block_mut(ap) {
+        a.params.insert("thr0".into(), var("thr"));
+        a.params.insert("de0".into(), var("de"));
+        a.params.insert("th0".into(), format!("{}", (theta * 1e9).round() / 1e9));
+    }
+    if let Some(sub) = m.block_mut(ac).and_then(|a| a.sub.as_mut()) {
+        for blk in sub.blocks.iter_mut() {
+            let (src, keys): (&std::collections::BTreeMap<String, String>, &[&str]) = match blk.kind.as_str() {
+                "RigidBody6DOF" => (&body, &["x0", "v0", "e0", "w0"]),
+                "Propeller" => (&prop, &["rpm0"]),
+                "Actuator" => (&act, &["x0"]),
+                _ => continue,
+            };
+            for k in keys {
+                if let Some(v) = src.get(*k) {
+                    blk.params.insert((*k).into(), v.clone());
+                }
+            }
+        }
     }
     m
 }

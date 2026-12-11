@@ -181,7 +181,8 @@ export const Ribbon = () => (
         <S><B i="block" l="Body and Air" dd={menuOf([add("Rigid body, six degrees of freedom", "RigidBody6DOF"), add("Standard atmosphere", "Atmosphere"), add("Gravity", "Gravity"), add("Air data", "AirData")])} />
           <B i="solver" l="Forces" dd={menuOf([add("Aerodynamics (Datum Trainer)", "Aerodynamics"), add("Propeller and engine (Datum Trainer)", "Propeller"), add("Actuators", "Actuator")])} />
           <B i="block" l="Flight Blocks" run={libCat("Flight")} title="The flight library" /></S>
-        <S><B i="specs" l="Aircraft Trim" run={flightTrimDialog} title="Steady flight at an airspeed, height, climb and turn, and the table of flight modes" /><B i="open" l="Flight Examples" dd={e => exampleMenu(e, "Flight")} /></S></G>
+        <S><B i="scope" l="Wind and Sensors" dd={menuOf([add("Wind and turbulence (Dryden)", "Wind"), add("IMU and attitude", "IMU"), add("GPS", "GPS"), add("Air data sensor", "AirDataSensor"), add("White noise for turbulence", "BandNoise")])} />
+          <B i="specs" l="Aircraft Trim" run={flightTrimDialog} title="Steady flight at an airspeed, height, climb and turn, and the table of flight modes" /><B i="open" l="Flight Examples" dd={e => exampleMenu(e, "Flight")} /></S></G>
       <G l="Physical Parts" h="physical"><S><B i="block" l="Rotational" run={libCat("Rotational")} title="Inertias, springs, gears, friction" /><B i="block" l="Translational" run={libCat("Translational")} title="Masses, springs, end stops, rack and pinion" /><B i="block" l="Electrical" run={libCat("Electrical")} title="R, L, C, sources, switches, diodes" /></S>
         <S><B i="block" l="Thermal" run={libCat("Thermal")} title="Heat capacity, conduction, convection, radiation" /><B i="block" l="Hydraulic" run={libCat("Hydraulic")} title="Pumps, valves, cylinders" /><B i="open" l="Physical Examples" dd={e => exampleMenu(e, "Physical parts")} /></S></G>
       <PlannedGroups tab="modules" />

@@ -2985,6 +2985,144 @@ mod tests {
         assert!((a - al.to_degrees()).abs() < 0.05, "α {a}° not {}°", al.to_degrees());
         assert!(h.last().unwrap() < &1000.0 && h.windows(2).skip(h.len() / 3).all(|w| w[1] < w[0]), "it sinks steadily");
     }
+    /// Wind (0.7.5): the steady wind and the (1 − cos) gust, which is half-way at the middle of its
+    /// rise and holds after it.
+    #[test]
+    fn wind_gust_and_steady() {
+        let mut m = Mk::new(10.0, "rk45");
+        let v = m.add("Constant", &[("value", "50")]);
+        let n = m.add("Constant", &[("value", "[0 0 0]")]);
+        let w = m.add("Wind", &[("steady", "[3 -2 0]"), ("sigma", "[0 0 0]"), ("gust", "[0 0 5]"), ("tg", "2"), ("dg", "4")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(v, 0, w, 0);
+        m.wire(n, 0, w, 1);
+        m.wire(w, 0, sc, 0);
+        let r = m.run();
+        assert!(max_err(&r, 0, |_| 3.0) < 1e-12 && max_err(&r, 1, |_| -2.0) < 1e-12, "steady wind");
+        let g = |t: f64| if t < 2.0 { 0.0 } else if t > 6.0 { 5.0 } else { 2.5 * (1.0 - (std::f64::consts::PI * (t - 2.0) / 4.0).cos()) };
+        assert!(max_err(&r, 2, g) < 1e-9, "gust: {}", max_err(&r, 2, g));
+        assert!((at(&r, 2, 4.0) - 2.5).abs() < 1e-9 && (last(&r, 2) - 5.0).abs() < 1e-12);
+    }
+
+    /// Dryden turbulence (0.7.5): white noise of PSD 1 through the filters gives each component
+    /// the standard deviation σ asked for, and the along component the correlation e^(−τV/L) of a
+    /// first-order filter. Statistics of one 2000 s run: within 6 % (σ) and 0.06 (correlation).
+    #[test]
+    fn dryden_turbulence_statistics() {
+        let mut m = Mk::new(2000.0, "rk4");
+        let mut s = m.d.m.sim.clone();
+        s.step = 0.005;
+        m.d.apply(Op::SetSim { sim: s }).unwrap();
+        let v = m.add("Constant", &[("value", "50")]);
+        let n = m.add("BandNoise", &[("psd", "[1 1 1]"), ("ts", "0.005"), ("seed", "3")]);
+        let w = m.add("Wind", &[("sigma", "[2 1 0.5]"), ("L", "[50 25 25]")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(v, 0, w, 0);
+        m.wire(n, 0, w, 1);
+        m.wire(w, 0, sc, 0);
+        let r = m.run();
+        let k0 = r.t.partition_point(|t| *t < 20.0);
+        for (ch, sigma) in [(0usize, 2.0f64), (1, 1.0), (2, 0.5)] {
+            let y = &r.y[ch][k0..];
+            let mean = y.iter().sum::<f64>() / y.len() as f64;
+            let sd = (y.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
+            assert!((sd / sigma - 1.0).abs() < 0.06, "component {ch}: σ {sd} not {sigma}");
+            assert!(mean.abs() < 0.1 * sigma, "component {ch}: mean {mean}");
+        }
+        // Along: correlation at a lag of L/V = 1 s (200 steps) is e^−1.
+        let y = &r.y[0][k0..];
+        let lag = 200;
+        let var: f64 = y.iter().map(|x| x * x).sum::<f64>() / y.len() as f64;
+        let cov: f64 = y.iter().zip(&y[lag..]).map(|(a, b)| a * b).sum::<f64>() / (y.len() - lag) as f64;
+        assert!((cov / var - (-1f64).exp()).abs() < 0.06, "correlation {} not {}", cov / var, (-1f64).exp());
+    }
+
+    /// Sensors (0.7.5): readings are sampled, biased and passed on whole samples late; the IMU's
+    /// accelerometer reads F/m; the noise has the standard deviation asked for (within 3 % over
+    /// 10 000 samples).
+    #[test]
+    fn sensors_sample_delay_bias_noise() {
+        let mut m = Mk::new(1.0, "rk4");
+        let ra = m.add("Ramp", &[("slope", "1"), ("start", "0")]);
+        let mx = m.add("Mux", &[("n", "3")]);
+        let z = m.add("Constant", &[("value", "[0 0 0]")]);
+        let gps = m.add("GPS", &[("ts", "0.1"), ("sd", "[0 0]"), ("bias", "[1 0]"), ("delay", "2")]);
+        let one = m.add("Constant", &[("value", "50")]);
+        let ads = m.add("AirDataSensor", &[("ts", "0.1"), ("sd", "[0 0]"), ("bias", "[0 0]")]);
+        let f = m.add("Constant", &[("value", "[1000 0 -2000]")]);
+        let imu = m.add("IMU", &[("m", "1000"), ("sd", "[0 0 0]")]);
+        let sc = m.add("Scope", &[("n", "3")]);
+        for k in 0..3 {
+            m.wire(ra, 0, mx, k);
+        }
+        m.wire(mx, 0, gps, 0);
+        m.wire(z, 0, gps, 1);
+        m.wire(one, 0, ads, 0);
+        m.wire(ra, 0, ads, 1);
+        m.wire(z, 0, imu, 0);
+        m.wire(z, 0, imu, 1);
+        m.wire(f, 0, imu, 2);
+        m.wire(gps, 0, sc, 0);
+        m.wire(ads, 1, sc, 1);
+        m.wire(imu, 2, sc, 2);
+        let r = m.run();
+        // GPS north: the sample two before, plus the bias of 1 (the first reading fills the delay).
+        for (t, want) in [(0.05, 1.0), (0.15, 1.0), (0.25, 1.0), (0.55, 1.3), (0.95, 1.7)] {
+            assert!((at(&r, 0, t) - want).abs() < 1e-9, "GPS at {t}: {} not {want}", at(&r, 0, t));
+        }
+        // Air-data height: no delay, held between samples.
+        for (t, want) in [(0.05, 0.0), (0.55, 0.5), (0.95, 0.9)] {
+            assert!((at(&r, 3, t) - want).abs() < 1e-9, "height at {t}: {}", at(&r, 3, t));
+        }
+        for (k, want) in [1.0, 0.0, -2.0].into_iter().enumerate() {
+            assert!(max_err(&r, 4 + k, |_| want) < 1e-12, "accelerometer {k}");
+        }
+        let mut m = Mk::new(100.0, "rk4");
+        let mut s = m.d.m.sim.clone();
+        s.step = 0.01;
+        m.d.apply(Op::SetSim { sim: s }).unwrap();
+        let v = m.add("Constant", &[("value", "50")]);
+        let h = m.add("Constant", &[("value", "1000")]);
+        let ads = m.add("AirDataSensor", &[("ts", "0.01"), ("sd", "[0.3 0.5]"), ("bias", "[0.2 0]")]);
+        let sc = m.add("Scope", &[("n", "2")]);
+        m.wire(v, 0, ads, 0);
+        m.wire(h, 0, ads, 1);
+        m.wire(ads, 0, sc, 0);
+        m.wire(ads, 1, sc, 1);
+        let r = m.run();
+        for (ch, mean0, sd0) in [(0usize, 50.2, 0.3), (1, 1000.0, 0.5)] {
+            // One logged point per sample (the step is the sample time).
+            let y = &r.y[ch];
+            assert!(y.len() > 9_000);
+            let mean = y.iter().sum::<f64>() / y.len() as f64;
+            let sd = (y.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / y.len() as f64).sqrt();
+            assert!((sd / sd0 - 1.0).abs() < 0.03 && (mean - mean0).abs() < 0.03 * sd0 * 3.0, "channel {ch}: mean {mean}, σ {sd}");
+        }
+    }
+    /// The Autopilot example (0.7.5): in light turbulence, on noisy sampled sensors, it holds
+    /// 1500 m within 1 m before the climb, 1600 m within 6 m through the turn and the gust, the
+    /// heading within 3° of east after the turn, 62 m/s within 3 m/s, the bank within 26°, and is
+    /// back within 5 m of 1500 m at the end.
+    #[test]
+    fn autopilot_example() {
+        let m = examples::get("autopilot").unwrap();
+        let r = simulate(&m, None, &none()).unwrap();
+        let ix = |name: &str| r.chans.iter().position(|c| c.name == name).unwrap_or_else(|| panic!("{name}: {:?}", r.chans.iter().map(|c| &c.name).collect::<Vec<_>>()));
+        let band = |ch: usize, a: f64, b: f64, want: f64, tol: f64, what: &str| {
+            for (t, y) in r.t.iter().zip(&r.y[ch]) {
+                if *t >= a && *t <= b {
+                    assert!((y - want).abs() < tol, "{what}: {y} at {t} s, not within {tol} of {want}");
+                }
+            }
+        };
+        let (h, psi, phi, v) = (ix("Aircraft/h"), ix("ψ (°)"), ix("φ (°)"), ix("Aircraft/V"));
+        band(h, 0.0, 10.0, 1500.0, 1.0, "height before the climb");
+        band(h, 75.0, 125.0, 1600.0, 6.0, "height through the turn and gust");
+        band(psi, 95.0, 190.0, 90.0, 3.0, "heading after the turn");
+        band(v, 115.0, 125.0, 62.0, 3.0, "airspeed");
+        band(phi, 0.0, 190.0, 0.0, 26.0, "bank");
+        band(h, 185.0, 190.0, 1500.0, 5.0, "height at the end");
+    }
     fn trainer_trim(gamma: f64, turn: f64) -> (crate::model::Model, crate::flight::Trimmed) {
         let m = examples::get("trainercruise").unwrap();
         let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma, turn, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };

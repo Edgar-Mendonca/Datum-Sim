@@ -383,6 +383,164 @@ impl Rt for Actuator {
     }
 }
 
+/// Wind in earth axes: steady wind, a (1 − cos) gust that rises then holds, and Dryden
+/// turbulence: white noise (the Band-limited noise block, PSD 1) through the Dryden filters.
+/// H_u = σ_u·√(2L_u/πV)/(1 + (L_u/V)s); H_v, H_w = σ·√(L/πV)·(1 + √3(L/V)s)/(1 + (L/V)s)².
+#[derive(Clone)]
+struct Wind {
+    steady: [f64; 3],
+    sigma: [f64; 3],
+    len: [f64; 3],
+    gust: [f64; 3],
+    tg: f64,
+    dg: f64,
+}
+impl Wind {
+    fn gust(&self, t: f64) -> f64 {
+        if t <= self.tg {
+            0.0
+        } else if t >= self.tg + self.dg {
+            1.0
+        } else {
+            0.5 * (1.0 - (PI * (t - self.tg) / self.dg).cos())
+        }
+    }
+}
+impl Rt for Wind {
+    fn nx(&self) -> usize {
+        5
+    }
+    fn feed(&self) -> bool {
+        false
+    }
+    fn out(&self, c: &Ctx, x: &[f64], _: &[f64], y: &mut [f64]) {
+        let g = self.gust(c.t);
+        let turb = [x[0], x[1], x[3]];
+        for i in 0..3 {
+            y[i] = self.steady[i] + g * self.gust[i] + turb[i];
+        }
+    }
+    fn deriv(&self, _: &Ctx, x: &[f64], u: &[f64], dx: &mut [f64]) {
+        // The noise has PSD 1 (two-sided intensity 1); √π makes each output's variance σ².
+        let v = u[0].abs().max(1.0);
+        let sp = PI.sqrt();
+        let tu = self.len[0] / v;
+        let ku = self.sigma[0] * (2.0 * self.len[0] / (PI * v)).sqrt() * sp;
+        dx[0] = (-x[0] + ku * u[1]) / tu;
+        for (k, i) in [(1usize, 1usize), (3, 2)] {
+            let t = self.len[i] / v;
+            let kk = self.sigma[i] * (self.len[i] / (PI * v)).sqrt() * sp;
+            let n = u[1 + i];
+            dx[k] = -2.0 / t * x[k] + x[k + 1] + kk * 3f64.sqrt() / t * n;
+            dx[k + 1] = -x[k] / (t * t) + kk / (t * t) * n;
+        }
+    }
+    fn next_hit(&self, t: f64) -> f64 {
+        [self.tg, self.tg + self.dg].into_iter().find(|h| *h > t + 1e-12).unwrap_or(f64::INFINITY)
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+/// A sampled sensor: each element is scale·true + bias + noise, taken every ts and passed on
+/// `delay` samples later.
+#[derive(Clone)]
+struct Sensor {
+    ts: f64,
+    delay: usize,
+    scale: Vec<f64>,
+    bias: Vec<f64>,
+    gens: Vec<crate::rt::Noise>,
+    nz: Vec<f64>,
+    q: std::collections::VecDeque<Vec<f64>>,
+    held: Vec<f64>,
+}
+impl Sensor {
+    fn sample(&self, u: &[f64]) -> Vec<f64> {
+        (0..u.len()).map(|i| self.scale[i] * u[i] + self.bias[i] + self.nz[i]).collect()
+    }
+}
+impl Rt for Sensor {
+    fn rate(&self) -> crate::rt::Rate {
+        crate::rt::Rate::Discrete(self.ts)
+    }
+    fn init(&mut self, _: &mut [f64]) {
+        for (g, n) in self.gens.iter_mut().zip(self.nz.iter_mut()) {
+            g.state = g.seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+            *n = g.next();
+        }
+        self.q.clear();
+        self.held.fill(0.0);
+    }
+    fn feed(&self) -> bool {
+        self.delay == 0
+    }
+    fn out(&self, c: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        if c.major && crate::rt::is_hit(c.t, self.ts) {
+            // Before the first sample the queue is empty: the first reading fills the delay.
+            match self.q.front() {
+                Some(s) if self.delay > 0 => y.copy_from_slice(s),
+                _ => y.copy_from_slice(&self.sample(u)),
+            }
+        } else {
+            y.copy_from_slice(&self.held);
+        }
+    }
+    fn update(&mut self, c: &Ctx, _: &mut [f64], u: &[f64]) {
+        if !crate::rt::is_hit(c.t, self.ts) {
+            return;
+        }
+        let s = self.sample(u);
+        if self.q.is_empty() {
+            for _ in 0..self.delay {
+                self.q.push_back(s.clone());
+            }
+        }
+        self.q.push_back(s);
+        self.held = self.q.pop_front().unwrap_or_default();
+        for (g, n) in self.gens.iter_mut().zip(self.nz.iter_mut()) {
+            *n = g.next();
+        }
+    }
+    fn next_hit(&self, t: f64) -> f64 {
+        crate::rt::next_sample(t, self.ts)
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
+/// A sensor's noise or bias: one value per group (e.g. rates, attitude, acceleration) or one per
+/// element.
+fn groups(v: Vec<f64>, w: &[usize], what: &str) -> Result<Vec<f64>, String> {
+    let n: usize = w.iter().sum();
+    if v.len() == n {
+        return Ok(v);
+    }
+    if v.len() == w.len() {
+        return Ok(w.iter().zip(&v).flat_map(|(k, x)| std::iter::repeat_n(*x, *k)).collect());
+    }
+    Err(format!("{what} takes {} values (one per input) or {n} (one per element), not {}", w.len(), v.len()))
+}
+
+fn sensor(p: &Pv, w: &[usize], scale: Vec<f64>) -> Result<Sensor, String> {
+    let ts = p.pos("ts")?;
+    let d = p.s("delay")?;
+    if d < 0.0 || d.fract() != 0.0 || d > 1000.0 {
+        return Err("the delay is a whole number of samples, 0 to 1000".into());
+    }
+    let sd = groups(p.v("sd")?, w, "the noise")?;
+    if sd.iter().any(|x| *x < 0.0) {
+        return Err("the noise (standard deviation) cannot be negative".into());
+    }
+    let bias = groups(p.v("bias")?, w, "the bias")?;
+    let seed = p.s("seed")?.abs() as u64;
+    let n = sd.len();
+    let gens = sd.iter().enumerate().map(|(k, s)| crate::rt::Noise::new(*s, seed.wrapping_add(7919 * k as u64))).collect();
+    Ok(Sensor { ts, delay: d as usize, scale, bias, gens, nz: vec![0.0; n], q: Default::default(), held: vec![0.0; n] })
+}
+
 fn arr<const N: usize>(p: &Pv, k: &str, what: &str) -> Result<[f64; N], String> {
     let v = p.v(k)?;
     v.try_into().map_err(|v: Vec<f64>| format!("{k} takes {N} values ({what}), not {}", v.len()))
@@ -463,6 +621,10 @@ pub fn width_hint(kind: &str) -> Option<Vec<usize>> {
         "AirData" => Some(vec![1; 5]),
         "Aerodynamics" => Some(vec![3, 3]),
         "Propeller" => Some(vec![1; 3]),
+        "Wind" => Some(vec![3]),
+        "IMU" => Some(vec![3, 3, 3]),
+        "GPS" => Some(vec![3, 3]),
+        "AirDataSensor" => Some(vec![1, 1]),
         _ => None,
     }
 }
@@ -542,10 +704,44 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Option<Result<(Box<dyn Rt>, Ve
                 }
                 Ok((Box::new(a), vec![n]))
             }
+            "Wind" => {
+                if iw != [1, 3] {
+                    return Err("its inputs must be the airspeed V (width 1) and white noise (width 3, from a Band-limited noise block with PSD 1)".into());
+                }
+                let wd = Wind { steady: v3(p, "steady")?, sigma: v3(p, "sigma")?, len: v3(p, "L")?, gust: v3(p, "gust")?, tg: p.s("tg")?, dg: p.pos("dg")? };
+                if wd.sigma.iter().any(|x| *x < 0.0) || wd.len.iter().any(|x| *x <= 0.0) {
+                    return Err("the turbulence intensities cannot be negative and the scale lengths must be positive".into());
+                }
+                Ok((Box::new(wd), vec![3]))
+            }
+            "IMU" => {
+                if iw != [3, 3, 3] {
+                    return Err("its inputs must be the body rates ω, the Euler angles and the force F without gravity (width 3 each)".into());
+                }
+                let m = p.s("m")?;
+                if m <= 0.0 {
+                    return Err("the mass must be positive".into());
+                }
+                let mut k = vec![1.0; 9];
+                k[6..].fill(1.0 / m);
+                Ok((Box::new(sensor(p, iw, k)?), vec![3, 3, 3]))
+            }
+            "GPS" => {
+                if iw != [3, 3] {
+                    return Err("its inputs must be the position x_e and velocity v_e (width 3 each)".into());
+                }
+                Ok((Box::new(sensor(p, iw, vec![1.0; 6])?), vec![3, 3]))
+            }
+            "AirDataSensor" => {
+                if iw != [1, 1] {
+                    return Err("its inputs must be the airspeed V and the height h (width 1 each)".into());
+                }
+                Ok((Box::new(sensor(p, iw, vec![1.0; 2])?), vec![1, 1]))
+            }
             _ => unreachable!(),
         }
     };
-    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator").then(r)
+    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator" | "Wind" | "IMU" | "GPS" | "AirDataSensor").then(r)
 }
 
 // ---------------------------------------------------------------- trim and flight modes (0.7.4)

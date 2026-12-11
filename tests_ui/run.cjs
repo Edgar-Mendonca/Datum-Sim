@@ -167,7 +167,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
   // 0.7.2: the flight blocks, in their own family, with a Flight group on the Modules tab.
-  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 7 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
+  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 11 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
   // 0.6.1: the library in families (four, flight the fifth in 0.7.2); at first the signal blocks are open and the other
   // families list their groups only; a family folds and stays folded.
   const fams = await p.$$eval(".libf", bs => bs.map(b => b.dataset.fam));
@@ -811,6 +811,21 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const fa = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
   check("Modules › Flight › Body and Air adds a flight block", fa?.Add?.kind === "Atmosphere", JSON.stringify(fa));
+  // 0.7.5: Wind and Sensors adds the wind and the sensors; the Flight examples list the Autopilot.
+  await p.click('.ribbon button:has-text("Wind and Sensors")');
+  await p.waitForTimeout(150);
+  const wsItems = await p.$$eval(".menu button", b => b.map(x => x.textContent));
+  await p.click('.menu button:has-text("Wind and turbulence")');
+  await p.waitForTimeout(200);
+  const fw = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
+  check("Modules › Flight › Wind and Sensors adds the wind and lists the sensors", fw?.Add?.kind === "Wind" && ["IMU", "GPS", "Air data sensor"].every(n => wsItems.some(t => t.includes(n))), JSON.stringify([fw, wsItems]));
+  await p.click('.ribbon button:has-text("Flight Examples")');
+  await p.waitForTimeout(150);
+  const fex = await p.$$eval(".menu button", b => b.map(x => x.textContent));
+  await p.click('.menu button:has-text("Autopilot")');
+  await p.waitForTimeout(300);
+  const nma = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
+  check("Flight Examples lists the Autopilot and opens it", fex.length === 3 && JSON.stringify(nma?.[1] ?? {}).includes("autopilot"), JSON.stringify([fex, nma]));
   // 0.7.4: Modules › Flight › Aircraft Trim sends the flight asked for, shows the trim and the five
   // flight modes, and Start runs here sets the variables and the starting states in one edit.
   await p.click('.ribbon button:has-text("Aircraft Trim")');

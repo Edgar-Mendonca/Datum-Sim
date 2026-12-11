@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-174 blocks in 18 groups: 129 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 34 worked examples, 91 verification tests.
+178 blocks in 18 groups: 133 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 35 worked examples, 95 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -25,7 +25,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Sinks | 6 | 1 | 0 | 0 | 5 |
 | Lookup tables | 2 | 2 | 0 | 0 | 0 |
 | Robot arm | 16 | 10 | 3 | 0 | 3 |
-| Flight | 7 | 7 | 0 | 0 | 0 |
+| Flight | 11 | 11 | 0 | 0 | 0 |
 | Subsystems | 3 | 1 | 2 | 0 | 0 |
 | Motors | 17 | 16 | 0 | 0 | 1 |
 | Drives | 13 | 10 | 3 | 0 | 0 |
@@ -41,9 +41,9 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Constant | `Constant` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::algebraic_loop_is_reported` and 43 more |
+| Constant | `Constant` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::algebraic_loop_is_reported` and 46 more |
 | Step | `Step` | Verified | `verify::actuator_limits`, `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations` and 15 more |
-| Ramp | `Ramp` | Verified | `verify::encoder_quantises` |
+| Ramp | `Ramp` | Verified | `verify::encoder_quantises`, `verify::sensors_sample_delay_bias_noise` |
 | Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::python_block`, `verify::signal_backlash` and 1 more |
 | Pulse | `Pulse` | Verified | `verify::electrical_parts`, `verify::fast_pulse_edges`, `verify::integrator_reset` |
 | Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 1 more |
@@ -53,7 +53,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Triangle wave | `Triangle` | Verified | `verify::periodic_sources` |
 | Chirp (frequency sweep) | `Chirp` | Verified | `verify::periodic_sources` |
 | Repeating sequence | `RepSeq` | Verified | `verify::periodic_sources` |
-| Band-limited white noise | `BandNoise` | Verified | `verify::band_limited_noise` |
+| Band-limited white noise | `BandNoise` | Verified | `verify::band_limited_noise`, `verify::dryden_turbulence_statistics` |
 | Random noise | `Noise` | Shipped |  |
 
 ### Math
@@ -111,7 +111,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Mux | `Mux` | Verified | `verify::payload_grasp_and_release`, `verify::static_blocks` |
+| Mux | `Mux` | Verified | `verify::payload_grasp_and_release`, `verify::sensors_sample_delay_bias_noise`, `verify::static_blocks` |
 | Demux | `Demux` | Verified | `verify::srm_torque_and_energy`, `verify::static_blocks` |
 | Switch | `Switch` | Shipped |  |
 | Selector | `Selector` | Verified | `verify::static_blocks` |
@@ -125,7 +125,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 61 more |
+| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 64 more |
 | XY graph | `XY` | Shipped |  |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -170,14 +170,18 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Aerodynamics | `Aerodynamics` | Verified | `verify::aerodynamics_by_hand`, `verify::trainer_glide` |
 | Propeller and engine | `Propeller` | Verified | `verify::propeller_steady` |
 | Actuator | `Actuator` | Verified | `verify::actuator_limits` |
+| Wind and turbulence | `Wind` | Verified | `verify::dryden_turbulence_statistics`, `verify::wind_gust_and_steady` |
+| IMU and attitude | `IMU` | Verified | `verify::sensors_sample_delay_bias_noise` |
+| GPS | `GPS` | Verified | `verify::sensors_sample_delay_bias_noise` |
+| Air data sensor | `AirDataSensor` | Verified | `verify::sensors_sample_delay_bias_noise` |
 
 ### Subsystems
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Subsystem | `Subsystem` | Verified | `verify::my_blocks_copy_a_subsystem` |
-| In | `Inport` | In a verified example | `verify::dc_motor_subsystem_matches_block`, `verify::examples_run` |
-| Out | `Outport` | In a verified example | `verify::dc_motor_subsystem_matches_block`, `verify::examples_run` |
+| In | `Inport` | In a verified example | `verify::autopilot_example`, `verify::dc_motor_subsystem_matches_block`, `verify::examples_run` |
+| Out | `Outport` | In a verified example | `verify::autopilot_example`, `verify::dc_motor_subsystem_matches_block`, `verify::examples_run` |
 
 ### Motors
 
@@ -305,9 +309,9 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Solver | Setting | Status | Checked by |
 | --- | --- | --- | --- |
-| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved` and 54 more |
+| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved` and 55 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
-| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::band_limited_noise` and 14 more |
+| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::band_limited_noise` and 16 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |
 | Euler, fixed step | `euler` | Verified | `verify::first_order_step_all_solvers` |
 
@@ -336,7 +340,8 @@ Every example is run by the tests (`verify::examples_run`).
 | Pump and tank level control (`tank`) | Getting started | Verified | `verify::examples_run` |
 | Vehicle cruise control (`cruise`) | Getting started | Verified | `verify::examples_run` |
 | Glide: the Datum Trainer with the engine off (`glide`) | Flight | Verified | `verify::glide_example` |
-| Trimmed cruise and flight modes (`trainercruise`) | Flight | Verified | `verify::glide_example` |
+| Trimmed cruise and flight modes (`trainercruise`) | Flight | Verified | `verify::autopilot_example` |
+| Autopilot: climb, turn, speed and descent (`autopilot`) | Flight | Verified | `verify::autopilot_example` |
 | Robot arm: pick and place (`robotarm`) | Robotics | Verified | `verify::robot_arm_tracks` |
 | Physical parts: motor, gearbox and flexible shaft (`gearbox`) | Physical parts | Verified | `verify::examples_run`, `verify::physical_errors` |
 | Physical parts: DC motor from an H-bridge, with a gearbox (`hbridge`) | Physical parts | Verified | `verify::examples_run` |

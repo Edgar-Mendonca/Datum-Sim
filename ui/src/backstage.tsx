@@ -100,7 +100,7 @@ const GROUPS: Record<string, [string, string[]][]> = {
   "Getting started": [["First models", ["msd", "tank", "cruise", "thermostat"]], ["Subsystems and scripting", ["masked", "scripting"]]],
   "Motors and drives": [["DC machines", ["dcmotor", "dcpos", "dcseries", "dcdigital"]], ["AC machines", ["pmsm", "imdol", "imvf", "syncmotor", "bldc", "stepper", "srm", "imsat"]], ["Drives and inverters", ["pmsmfoc", "pmsmdigital", "drivethermal", "harmonics"]]],
   "Robotics": [["Robot arms", ["robotarm", "pick6", "pick7", "arm6swing"]]],
-  "Flight": [["The Datum Trainer", ["glide", "trainercruise"]]],
+  "Flight": [["The Datum Trainer", ["glide", "trainercruise", "autopilot"]]],
   "Physical parts": [["Mechanics", ["gearbox", "robotjoint"]], ["Circuits", ["buck", "hbridge"]], ["Heat and fluids", ["motorheat", "press"]]],
 };
 const groupsOf = (tp: string, list: Example[]): [string, Example[]][] => {

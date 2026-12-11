@@ -48,7 +48,7 @@
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `src-tauri/src/smoke.rs`, `ui/src/smoke.ts` | The smoke test (0.7.0): `--smoke FILE` makes the window drive the real bridge (open, check, run with a setup script, sweep, console, analysis engine) and write a report; exit 0/1/2 (passed, failed, timed out) |
-| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); aircraft trim and flight modes (0.7.4); `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); aircraft trim and flight modes (0.7.4); Wind (Dryden filters), the sampled sensors IMU, GPS and AirDataSensor (`Sensor`, using `rt::Noise`) (0.7.5); `width_hint` lets the body → gravity loop settle in `compile.rs` |
 | `ui/src/flight.tsx` | Modules › Flight › Aircraft Trim (0.7.4): the flight asked for, the free variables, the trim, the modes table, Start runs here (one Batch edit) and Save operating point |
 | `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
@@ -247,6 +247,7 @@
 | 0.7.2 | Flight module begins (`flight.rs`): Rigid body 6DOF, Standard atmosphere, Gravity; the Flight family in the library and group in Modules | ✅ |
 | 0.7.3 | Air data, Aerodynamics, Propeller and engine, Actuator; the Datum Trainer (`flight::TRAINER`); the Glide example (Flight topic) | ✅ |
 | 0.7.4 | Aircraft trim (`flight::trim`: level, climb, coordinated turn), flight modes (`flight::modes`), Modules › Flight › Aircraft Trim (`ui/src/flight.tsx`), the Trimmed cruise and modes example | ✅ |
+| 0.7.5 | Wind (steady, (1 − cos) gust, Dryden turbulence), IMU, GPS, Air data sensor; the Aircraft and Autopilot masked subsystems (`examples::aircraft_sub`, `autopilot_sub`); the Autopilot example; Modules › Flight › Wind and Sensors | ✅ |
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
@@ -732,3 +733,21 @@
 - Linear analysis works on single blocks; linearising whole models arrives in 0.3.
 - Datum Plot has the same zip 2.x advisories (fix in Plot's chat: zip 9).
 - After the first release: add Datum Sim to the hub's `apps.json` and copy `docs/brand/datum-sim-icon.svg` into the hub's `brand/` (in the hub chat), then regenerate the brain.
+
+### 2026-12-11: Session 9 continued (0.7.5, wind, sensors and the autopilot)
+- 0.7.4 released (CI and the release build green, first time).
+- **Wind** (`flight.rs`): inputs V and white noise (a BandNoise block with PSD [1 1 1]); output the wind in earth axes.
+  - Steady wind plus a (1 − cos) gust that rises over `dg` from `tg` and then holds (`next_hit` lands on both corners).
+  - Dryden filters (along first order, across and vertical second order, observer form), gains × √π so that noise of intensity 1 gives variance σ². V is held ≥ 1 m/s. Output from states only (`feed` false), so Air data → Wind → Air data is not a loop.
+  - The turbulence is added in earth axes, a simplification stated in the block's help.
+- **Sensors** (`Sensor`): each element is scale·u + bias + noise, sampled every ts and passed on `delay` samples later; the first reading fills the delay. `feed` only when the delay is 0. Noise and bias take one value per input or one per element (`groups`).
+  - IMU: ω, φθψ and F (without gravity) → rates, attitude and F/m. GPS: x_e, v_e. Air data sensor: V, h.
+  - `rt::Noise` is now `pub(crate)` with `Noise::new`.
+- **Example `autopilot`**:
+  - `aircraft_sub`: the Trainer as one masked block (its 17 data as mask parameters, the TRAINER defaults); outputs x_e, v_e, φθψ, ω, h, V, α, β, F (air loads, for the IMU).
+  - `autopilot_sub`: height → climb rate (limited 2 m/s) → PI → pitch → elevator with pitch-rate damping; heading (wrapped with atan2) → bank (limited 25°) → aileron with roll-rate damping; washed-out yaw damper; airspeed PI → throttle. 16 mask parameters (gains and trims).
+  - It starts from the trim of `trainercruise` (copied: thr, de, θ and the body, propeller and actuator states).
+  - The Trainer cannot climb at 3 m/s and 55 m/s: the throttle saturates. At 2 m/s it still does, with the speed sagging to about 52 m/s; the notes say so.
+- **Tests (`verify.rs`):** `wind_gust_and_steady` (exact), `dryden_turbulence_statistics` (σ within 6 % and the along correlation at L/V within 0.06 over 2000 s), `sensors_sample_delay_bias_noise` (delay, bias, hold, F/m, σ within 3 %), `autopilot_example` (height, heading, speed and bank bands).
+- **UI:** Modules › Flight › Wind and Sensors; the Autopilot in the Flight examples; help and Where Is…; UI checks for both.
+
