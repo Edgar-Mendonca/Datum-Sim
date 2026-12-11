@@ -29,7 +29,8 @@ export const GitHubLinks = () => (
 );
 const md = (s: string) => s.split("\n").map(l => {
   const e = l.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
-  return l.startsWith("## ") ? `<h3>${e.slice(3)}</h3>` : l.startsWith("- ") ? `<li>${e.slice(2)}</li>` : e.trim() ? `<p>${e}</p>` : "";
+  // Items indented under an item (0.7.6) are sub-items, not paragraphs starting with "-".
+  return l.startsWith("## ") ? `<h3>${e.slice(3)}</h3>` : l.startsWith("- ") ? `<li>${e.slice(2)}</li>` : /^\s+- /.test(l) ? `<li class="sub">${e.trim().slice(2)}</li>` : e.trim() ? `<p>${e}</p>` : "";
 }).join("");
 
 /** A picture of a result: up to two series on a uniform time grid, with light axes (0.6.7). */
@@ -78,6 +79,9 @@ const NewArt = (p: { k: string }) => {
     robot: () => <>{ln("M60 84h50", "ink", 3)}{ln("M85 84V58l34-22 30 16", "b", 5)}<circle cx="85" cy="58" r="5" class="na-o" /><circle cx="119" cy="36" r="5" class="na-o" />{ln("M149 52l8 6M149 52l4-9", "ink", 2)}</>,
     script: () => <><rect x="44" y="14" width="112" height="68" rx="4" class="na-term" /><text x="56" y="36" class="ncode">&gt;&gt;&gt; m.add("PID")</text><text x="56" y="52" class="ncode">&gt;&gt;&gt; m.connect(…)</text><text x="56" y="68" class="ncode ny">&gt;&gt;&gt; m.run()</text></>,
     open: () => <path d="M60 26h28l8 8h46v44H60z" class="na-a" />,
+    mission: () => <>{ln("M40 78V20h120v58z", "s", 1.2)}{ln("M40 78V30q0-12 12-12h96q12 0 12 12v36q0 12-12 12H52", "b", 2)}
+      {[[40, 20], [160, 20], [160, 78], [40, 78]].map(([x, y]) => <circle cx={x} cy={y} r="3.5" class="na-o" />)}
+      {ln("M90 18h22", "b", 3.2)}{ln("M104 9l-3 9 3 9", "b", 2.4)}{ln("M92 14v8", "b", 2)}</>,
   };
   return <svg viewBox="0 0 200 96" class="newart">{art[p.k]()}</svg>;
 };
@@ -100,7 +104,7 @@ const GROUPS: Record<string, [string, string[]][]> = {
   "Getting started": [["First models", ["msd", "tank", "cruise", "thermostat"]], ["Subsystems and scripting", ["masked", "scripting"]]],
   "Motors and drives": [["DC machines", ["dcmotor", "dcpos", "dcseries", "dcdigital"]], ["AC machines", ["pmsm", "imdol", "imvf", "syncmotor", "bldc", "stepper", "srm", "imsat"]], ["Drives and inverters", ["pmsmfoc", "pmsmdigital", "drivethermal", "harmonics"]]],
   "Robotics": [["Robot arms", ["robotarm", "pick6", "pick7", "arm6swing"]]],
-  "Flight": [["The Datum Trainer", ["glide", "trainercruise", "autopilot"]]],
+  "Flight": [["The Datum Trainer", ["glide", "trainercruise", "autopilot", "mission"]]],
   "Physical parts": [["Mechanics", ["gearbox", "robotjoint"]], ["Circuits", ["buck", "hbridge"]], ["Heat and fluids", ["motorheat", "press"]]],
 };
 const groupsOf = (tp: string, list: Example[]): [string, Example[]][] => {
@@ -126,6 +130,9 @@ const Home = () => {
         <div class="tiles four">
           <For each={NEW}>{([k, name, what, go]) => <button class="tile new" data-new={k} onClick={go}><div class="pic"><NewArt k={k} /></div><b>{name}</b><span>{what}</span></button>}</For>
         </div>
+        <h2>Showcase</h2>
+        <button class="tile new showcase" data-new="mission" onClick={() => C.newModel("mission")}><div class="pic"><NewArt k="mission" /></div>
+          <div><b>Mission: a circuit from a script</b><span>The Datum Trainer, an invented light plane, flies a circuit that a Python setup script builds, under an autopilot you can open, through turbulence, on noisy sensors. A study script compares masses and centres of gravity.</span></div></button>
         <h2>Recent</h2>
         <div class="recent">
           <For each={recent() ?? []} fallback={<p class="muted rnone">Models you open or save appear here, with a picture of their last run.</p>}>{r =>

@@ -156,5 +156,34 @@ class ScriptingExample(unittest.TestCase):
         finally:
             h.close()
 
+
+@unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+class MissionExample(unittest.TestCase):
+    """The Mission example's scripts (0.7.6): the setup script builds the route the model shows,
+    and the study script flies five cases and plots them."""
+
+    def test_the_missions_scripts(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "m.dsim")
+            subprocess.run([CLI, "example", "mission", "--out", path], check=True, capture_output=True)
+            with open(path, encoding="utf-8") as f:
+                scripts = {s["name"]: s for s in json.load(f)["scripts"]}
+        with ds.example("mission") as m:
+            r = m.run()
+            setup = r.inputs["setup"]
+            self.assertEqual(setup["set"], {}, "the model's waypoints are the ones the script builds")
+            self.assertEqual(setup["output"].count(" km, "), 4)
+            self.assertIn("4.0 km", setup["output"])
+        h = Harness("mission")
+        try:
+            r = h.run(scripts["Mass and CG study"]["code"])
+            self.assertIsNone(r["error"], r["error"])
+            self.assertEqual(sum(1 for line in r["out"].splitlines() if line.strip()[:1].isdigit()), 5, r["out"])
+            self.assertEqual(len(r["plots"]), 1)
+            self.assertEqual(h.run('model.vars["mass"]')["result"], "'1000'", "the mass is put back")
+        finally:
+            h.close()
+
 if __name__ == "__main__":
     unittest.main()

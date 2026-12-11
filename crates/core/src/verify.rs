@@ -3123,6 +3123,69 @@ mod tests {
         band(phi, 0.0, 190.0, 0.0, 26.0, "bank");
         band(h, 185.0, 190.0, 1500.0, 5.0, "height at the end");
     }
+    /// Waypoint guidance (0.7.6): the heading points at the active waypoint; inside the capture
+    /// radius the next one takes over, and after the last the route starts again or holds.
+    #[test]
+    fn waypoint_guidance() {
+        for (after, want_leg) in [("start again", 1.0), ("hold the last heading", 2.0)] {
+            let mut m = Mk::new(10.0, "rk45");
+            // Flies east at 100 m/s from (0, 0): passes (0, 300) at 3 s, (0, 600) at 6 s.
+            let c = m.add("Ramp", &[("slope", "100"), ("start", "0")]);
+            let z = m.add("Constant", &[("value", "0")]);
+            let mx = m.add("Mux", &[("n", "3")]);
+            let g = m.add("Waypoints", &[("wp", "[0 300 1000 50; 0 600 1200 60]"), ("R", "50"), ("after", after)]);
+            let sc = m.add("Scope", &[("n", "3")]);
+            m.wire(z, 0, mx, 0);
+            m.wire(c, 0, mx, 1);
+            m.wire(z, 0, mx, 2);
+            m.wire(mx, 0, g, 0);
+            for k in 0..3 {
+                m.wire(g, k, sc, k);
+            }
+            let r = m.run();
+            let half = std::f64::consts::FRAC_PI_2;
+            assert!((at(&r, 1, 1.0) - half).abs() < 1e-12 && at(&r, 0, 1.0) == 1000.0 && at(&r, 2, 1.0) == 50.0, "leg 1 east at 1000 m and 50 m/s");
+            assert!((at(&r, 4, 1.0) - 200.0).abs() < 1e-6, "200 m to go at 1 s: {}", at(&r, 4, 1.0));
+            assert!(at(&r, 3, 3.0) == 2.0 && at(&r, 0, 3.0) == 1200.0 && at(&r, 2, 3.0) == 60.0, "leg 2 from 2.5 s");
+            assert!(at(&r, 3, 2.4) == 1.0, "still leg 1 at 2.4 s");
+            assert!(last(&r, 3) == want_leg, "{after}: leg {} at the end", last(&r, 3));
+            if after == "hold the last heading" {
+                assert!((last(&r, 1) - half).abs() < 1e-12 && last(&r, 4) == 0.0, "holds east");
+            }
+        }
+    }
+
+    /// The Mission example (0.7.6), with the route its setup script builds (the model's values):
+    /// it flies the four waypoints in order and starts again, passing each within the capture
+    /// radius (500 m, plus 20 m for the GPS's noise and delay), and levels off within 10 m.
+    #[test]
+    fn mission_example() {
+        let mut m = examples::get("mission").unwrap();
+        m.scripts.retain(|s| !s.setup);
+        let r = simulate(&m, None, &none()).unwrap();
+        let ix = |name: &str| r.chans.iter().position(|c| c.name == name).unwrap_or_else(|| panic!("{name}: {:?}", r.chans.iter().map(|c| &c.name).collect::<Vec<_>>()));
+        let (leg, n, e, h) = (ix("Waypoint guidance.leg"), ix("north"), ix("east"), ix("Aircraft/h"));
+        let wp = [[4000.0, 0.0], [4000.0, 2500.0], [0.0, 2500.0], [0.0, 0.0]];
+        let mut seq = vec![r.y[leg][0]];
+        for i in 1..r.t.len() {
+            if r.y[leg][i] != r.y[leg][i - 1] {
+                let k = r.y[leg][i - 1] as usize - 1;
+                let d = (r.y[n][i] - wp[k][0]).hypot(r.y[e][i] - wp[k][1]);
+                assert!(d < 520.0, "left waypoint {} {d} m away at {} s", k + 1, r.t[i]);
+                seq.push(r.y[leg][i]);
+            }
+        }
+        assert_eq!(seq, vec![1.0, 2.0, 3.0, 4.0, 1.0, 2.0]);
+        let band = |a: f64, b: f64, want: f64| {
+            for (t, y) in r.t.iter().zip(&r.y[h]) {
+                if *t >= a && *t <= b {
+                    assert!((y - want).abs() < 10.0, "height {y} at {t} s, not within 10 m of {want}");
+                }
+            }
+        };
+        band(90.0, 110.0, 1650.0);
+        band(200.0, 220.0, 1500.0);
+    }
     fn trainer_trim(gamma: f64, turn: f64) -> (crate::model::Model, crate::flight::Trimmed) {
         let m = examples::get("trainercruise").unwrap();
         let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma, turn, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };

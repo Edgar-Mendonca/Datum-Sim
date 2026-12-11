@@ -1,18 +1,28 @@
 # Changelog
 
+## 0.7.6 — 2026-12-11
+
+The flight module's showcase: a mission.
+
+- **Mission example**: the Datum Trainer flies a rectangular circuit, 4 km by 2.5 km, under its autopilot, in light turbulence, on its sensors. It climbs on the first leg, speeds up on the second, descends on the third and starts again. A Track graph shows its path over the ground.
+- The route comes from the model's **setup script**, which works out the four waypoints from the circuit's size, heights and speeds and prints a table of the legs.
+- **Mass and CG study**: a script that flies the mission at three masses and with the centre of gravity 15 cm forward and aft. It prints how closely the height is held and the mean throttle and elevator, then plots the five heights. Results › Send to Datum Plot takes the flight data further.
+- **Waypoint guidance**: a new Flight block. It turns the aircraft's position into targets (height, heading, airspeed) for each waypoint in turn, and moves on inside a capture radius. It is in Modules › Flight › Wind and Sensors.
+- The File page has a **Showcase** tile that opens the mission, and Mission Example is now the Flight group's big button.
+- The Aircraft block has a new parameter: the aerodynamic reference point from the centre of gravity.
+- Fixed: in What's new, items under an item showed as plain text starting with "-".
+- Checked against known answers: the guidance's headings, switching and end of route; the mission flying its four waypoints in order, within the capture radius, holding each height within 10 m.
+
+Next: a 3D view of the aircraft and its path (0.7.7).
+
 ## 0.7.5 — 2026-12-11
 
 - **Wind and turbulence**: a new Flight block gives the wind in earth axes. It adds a steady wind, a smooth (1 − cos) gust that rises and then holds, and Dryden turbulence driven by the Band-limited noise block.
 - **Aircraft sensors**: an IMU (body rates, attitude and acceleration), a GPS (position and velocity) and an air-data sensor (airspeed and height). Each samples its inputs and adds noise, a bias and a delay of whole samples.
-- **The Autopilot example**: the Datum Trainer flies a climb, a 90° turn, a speed change and a descent, in light turbulence with a gust, using only its sensors.
-  - Two masked blocks you can open. **Aircraft** is the whole plane as one block, with its data as parameters. **Autopilot** holds altitude, heading and airspeed using gains and PID blocks.
-  - In the climb the engine is at full throttle and the airspeed drops to about 52 m/s, which is all the Trainer can do.
+- **The Autopilot example**: the Datum Trainer flies a climb, a 90° turn, a speed change and a descent, in light turbulence with a gust, using only its sensors. In the climb the engine is at full throttle and the airspeed drops to about 52 m/s, which is all the Trainer can do.
+- Two masked blocks you can open: **Aircraft** is the whole plane as one block, with its data as parameters; **Autopilot** holds altitude, heading and airspeed using gains and PID blocks.
 - Modules › Flight has a new **Wind and Sensors** menu. Help and Where Is…? cover the new blocks.
-- Checked against known answers:
-  - the gust shape;
-  - the turbulence's standard deviation and correlation;
-  - the sensors' sampling, delay, bias and noise;
-  - the Autopilot holding height, heading and speed within stated bands.
+- Checked against known answers: the gust shape, the turbulence's standard deviation and correlation, the sensors' sampling, delay, bias and noise, and the Autopilot holding height, heading and speed within stated bands.
 
 ## 0.7.4 — 2026-12-11
 

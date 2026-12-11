@@ -541,6 +541,61 @@ fn sensor(p: &Pv, w: &[usize], scale: Vec<f64>) -> Result<Sensor, String> {
     Ok(Sensor { ts, delay: d as usize, scale, bias, gens, nz: vec![0.0; n], q: Default::default(), held: vec![0.0; n] })
 }
 
+/// Waypoint guidance (0.7.6): flies to each waypoint in turn. The heading asked for points from
+/// the aircraft to the active waypoint; within the capture radius (horizontally) the next one
+/// becomes active, at a major step.
+#[derive(Clone)]
+struct Waypoints {
+    /// Rows [north east height speed].
+    wp: Vec<[f64; 4]>,
+    radius: f64,
+    repeat: bool,
+    k: usize,
+    done: bool,
+    /// The heading of the last leg, held when the route is over.
+    last: f64,
+}
+impl Waypoints {
+    fn bearing(&self, k: usize, u: &[f64]) -> f64 {
+        (self.wp[k][1] - u[1]).atan2(self.wp[k][0] - u[0])
+    }
+}
+impl Rt for Waypoints {
+    fn init(&mut self, _: &mut [f64]) {
+        self.k = 0;
+        self.done = false;
+        self.last = 0.0;
+    }
+    fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        let w = self.wp[self.k];
+        let psi = if self.done { self.last } else { self.bearing(self.k, u) };
+        y[0] = w[2];
+        y[1] = psi;
+        y[2] = w[3];
+        y[3] = (self.k + 1) as f64;
+        y[4] = if self.done { 0.0 } else { (w[0] - u[0]).hypot(w[1] - u[1]) };
+    }
+    fn update(&mut self, _: &Ctx, _: &mut [f64], u: &[f64]) {
+        if self.done {
+            return;
+        }
+        let w = self.wp[self.k];
+        if (w[0] - u[0]).hypot(w[1] - u[1]) < self.radius {
+            if self.k + 1 < self.wp.len() {
+                self.k += 1;
+            } else if self.repeat {
+                self.k = 0;
+            } else {
+                self.last = self.bearing(self.k, u);
+                self.done = true;
+            }
+        }
+    }
+    fn clone_box(&self) -> Box<dyn Rt> {
+        Box::new(self.clone())
+    }
+}
+
 fn arr<const N: usize>(p: &Pv, k: &str, what: &str) -> Result<[f64; N], String> {
     let v = p.v(k)?;
     v.try_into().map_err(|v: Vec<f64>| format!("{k} takes {N} values ({what}), not {}", v.len()))
@@ -625,6 +680,7 @@ pub fn width_hint(kind: &str) -> Option<Vec<usize>> {
         "IMU" => Some(vec![3, 3, 3]),
         "GPS" => Some(vec![3, 3]),
         "AirDataSensor" => Some(vec![1, 1]),
+        "Waypoints" => Some(vec![3, 1, 1]),
         _ => None,
     }
 }
@@ -738,10 +794,24 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Option<Result<(Box<dyn Rt>, Ve
                 }
                 Ok((Box::new(sensor(p, iw, vec![1.0; 2])?), vec![1, 1]))
             }
+            "Waypoints" => {
+                if iw != [3] {
+                    return Err("its input is the position x_e (north, east, down; width 3)".into());
+                }
+                let w = p.mat("wp")?;
+                if w.c != 3 && w.c != 4 {
+                    return Err("the waypoints are rows [north east height] or [north east height speed]".into());
+                }
+                let v = p.s("V")?;
+                let wp: Vec<[f64; 4]> = (0..w.r).map(|i| [w.d[i * w.c], w.d[i * w.c + 1], w.d[i * w.c + 2], if w.c == 4 { w.d[i * w.c + 3] } else { v }]).collect();
+                let radius = p.pos("R")?;
+                let repeat = p.t.get("after").map(|s| s.as_str()) != Some("hold the last heading");
+                Ok((Box::new(Waypoints { wp, radius, repeat, k: 0, done: false, last: 0.0 }), vec![3, 1, 1]))
+            }
             _ => unreachable!(),
         }
     };
-    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator" | "Wind" | "IMU" | "GPS" | "AirDataSensor").then(r)
+    matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator" | "Wind" | "IMU" | "GPS" | "AirDataSensor" | "Waypoints").then(r)
 }
 
 // ---------------------------------------------------------------- trim and flight modes (0.7.4)

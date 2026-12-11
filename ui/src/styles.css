@@ -291,6 +291,7 @@ tr.link:hover td { background: var(--pale); }
 .notes { font-size: 12px; max-height: 360px; overflow: auto; margin-top: 12px; border-top: 1px solid var(--line); padding-top: 8px; }
 .notes h3, .notes h4 { font-size: 12.5px; margin: 10px 0 4px; color: var(--navy); }
 .notes li { margin-left: 16px; }
+.notes li.sub { margin-left: 32px; list-style: circle; }
 .notes p { margin: 4px 0; }
 .wideform { max-width: 760px; }
 .logoprev { max-height: 40px; max-width: 140px; vertical-align: middle; margin-right: 8px; border: 1px solid var(--line); }
@@ -1104,6 +1105,9 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .nl-ink { stroke: var(--text2); } .nl-b { stroke: #2F6FD6; } .nl-s { stroke: #64748B; }
 .nt { font: 8.5px var(--sans); text-anchor: middle; fill: #0C1A2B; } .nt-b { fill: #2F6FD6; font-size: 10px; }
 .ncode { font: 9px var(--mono); fill: #7EE0C8; } .ncode.ny { fill: #F2B233; }
+.home .tile.showcase { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 14px; align-items: center; width: 100%; }
+.home .tile.showcase .pic { margin: 0; height: 110px; }
+.home .tile.showcase span { display: block; -webkit-line-clamp: unset; }
 .recent { display: flex; flex-direction: column; border-radius: 0; }
 .rrow { display: flex; align-items: center; gap: 12px; padding: 7px 10px; border-bottom: 1px solid var(--line2); text-align: left; width: 100%; }
 .rrow:last-child { border-bottom: 0; }

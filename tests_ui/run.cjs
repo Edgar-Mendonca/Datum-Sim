@@ -29,6 +29,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
       core: {
         invoke: async (c, a) => {
           window.__calls.push([c, a]);
+          if (c === "check_update" && window.__upd) return window.__upd;
           if (c === "results" && window.__inSetup) return { ...f.results, inputs: { ...f.results.inputs, setup: { name: "Setup", set: { L: 0.25 }, output: "" }, vars: f.results.inputs.vars.map(v => v.name === "L" ? { ...v, value: "0.25", from: "setup" } : v) } };
           if (c === "diagram") {
             if (window.__motor) return f.motor;
@@ -167,7 +168,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
   // 0.7.2: the flight blocks, in their own family, with a Flight group on the Modules tab.
-  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 11 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
+  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 12 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
   // 0.6.1: the library in families (four, flight the fifth in 0.7.2); at first the signal blocks are open and the other
   // families list their groups only; a family folds and stays folded.
   const fams = await p.$$eval(".libf", bs => bs.map(b => b.dataset.fam));
@@ -818,14 +819,14 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.menu button:has-text("Wind and turbulence")');
   await p.waitForTimeout(200);
   const fw = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
-  check("Modules › Flight › Wind and Sensors adds the wind and lists the sensors", fw?.Add?.kind === "Wind" && ["IMU", "GPS", "Air data sensor"].every(n => wsItems.some(t => t.includes(n))), JSON.stringify([fw, wsItems]));
+  check("Modules › Flight › Wind and Sensors adds the wind and lists the sensors", fw?.Add?.kind === "Wind" && ["IMU", "GPS", "Air data sensor", "Waypoint guidance"].every(n => wsItems.some(t => t.includes(n))), JSON.stringify([fw, wsItems]));
   await p.click('.ribbon button:has-text("Flight Examples")');
   await p.waitForTimeout(150);
   const fex = await p.$$eval(".menu button", b => b.map(x => x.textContent));
   await p.click('.menu button:has-text("Autopilot")');
   await p.waitForTimeout(300);
   const nma = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
-  check("Flight Examples lists the Autopilot and opens it", fex.length === 3 && JSON.stringify(nma?.[1] ?? {}).includes("autopilot"), JSON.stringify([fex, nma]));
+  check("Flight Examples lists the Autopilot and opens it", fex.length === 4 && JSON.stringify(nma?.[1] ?? {}).includes("autopilot"), JSON.stringify([fex, nma]));
   // 0.7.4: Modules › Flight › Aircraft Trim sends the flight asked for, shows the trim and the five
   // flight modes, and Start runs here sets the variables and the starting states in one edit.
   await p.click('.ribbon button:has-text("Aircraft Trim")');
@@ -840,11 +841,28 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const ftb = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Batch).pop();
   check("Start runs here sets the trim as one edit", !!ftb && ftb.Batch.some(o => o.SetVars) && ftb.Batch.filter(o => o.SetParam).length === fix.flighttrim.apply.length && fix.flighttrim.apply.some(a => a[1] === "e0"), JSON.stringify(ftb).slice(0, 300));
-  // 0.7.3: Modules › Flight › Glide Example opens the glide model.
-  await p.click('.ribbon button:has-text("Glide Example")');
+  // 0.7.6: Modules › Flight › Mission Example opens the showcase (0.7.3–0.7.5: the glide).
+  await p.click('.ribbon button:has-text("Mission Example")');
   await p.waitForTimeout(300);
   const nmg = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
-  check("Modules › Flight › Glide Example opens the glide model", JSON.stringify(nmg?.[1] ?? {}).includes("glide"), JSON.stringify(nmg));
+  check("Modules › Flight › Mission Example opens the Mission", JSON.stringify(nmg?.[1] ?? {}).includes("mission"), JSON.stringify(nmg));
+  // 0.7.6: the File page's Showcase tile opens the Mission example. First, release notes with
+  // items under an item show them as sub-items (0.7.5's showed "- " as text).
+  await p.evaluate(() => { window.__upd = { current: "0.7.5", latest: "0.7.6", beta: false, available: false, notes: "Intro.\n\n- **One** item\n  - first sub-item\n  - second sub-item\n- Two", published: "", url: null, sums: null, size: 0, page: "" }; });
+  await p.evaluate(() => document.querySelector(".tabs .file").click());
+  await p.waitForTimeout(150);
+  const chk = await p.$('.card button:has-text("Check")');
+  if (chk) { await chk.click(); await p.waitForTimeout(200); }
+  const subs = await p.$$eval(".notes li.sub", l => l.map(x => x.textContent));
+  const dashes = await p.$$eval(".notes p", ps => ps.filter(x => x.textContent.trim().startsWith("-")).length);
+  check("release notes show items under an item as sub-items", JSON.stringify(subs) === JSON.stringify(["first sub-item", "second sub-item"]) && dashes === 0, JSON.stringify([subs, dashes]));
+  await p.evaluate(() => { window.__upd = null; });
+  await p.evaluate(() => { window.__calls = []; });
+  await p.click('.home .tile.showcase');
+  await p.waitForTimeout(300);
+  const nms = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
+  check("the File page's Showcase tile opens the Mission", JSON.stringify(nms?.[1] ?? {}).includes("mission") && !(await p.$(".home .tile.showcase")), JSON.stringify(nms));
+  if (await p.$(".bs aside .back")) await p.click(".bs aside .back");
   await p.click('.tabs > button:text-is("Model")');
 
   // 13b9. Physical ports (0.5.1): drawn as squares in their domain's colour; connections have no

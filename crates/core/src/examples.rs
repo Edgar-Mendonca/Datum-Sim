@@ -18,7 +18,7 @@ pub fn topic(id: &str) -> &'static str {
     match id {
         "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" | "scripting" => "Getting started",
         "robotarm" | "pick6" | "pick7" | "arm6swing" => "Robotics",
-        "glide" | "trainercruise" | "autopilot" => "Flight",
+        "glide" | "trainercruise" | "autopilot" | "mission" => "Flight",
         "gearbox" | "hbridge" | "buck" | "motorheat" | "press" | "robotjoint" => "Physical parts",
         _ => "Motors and drives",
     }
@@ -56,6 +56,7 @@ fn all() -> Vec<Example> {
         Example { topic: "", id: "glide", name: "Glide: the Datum Trainer with the engine off", what: "An invented light plane glides from 1500 m: the rigid body, the standard atmosphere, air data, aerodynamics and the surface actuators. It settles at about 1 in 11, the angle whose tangent is drag over lift." },
         Example { topic: "", id: "trainercruise", name: "Trimmed cruise and flight modes", what: "The Datum Trainer trimmed for level cruise at 55 m/s and 1500 m, engine running. An elevator doublet shows the short period (quick, well damped) and the phugoid (a slow exchange of speed and height). Modules › Flight › Aircraft Trim finds the trim and lists the modes." },
         Example { topic: "", id: "autopilot", name: "Autopilot: climb, turn, speed and descent", what: "The Aircraft and Autopilot masked blocks: altitude, heading and airspeed hold through a climb, a 90° turn, a speed change and a descent, in light turbulence and a gust, flying on noisy, sampled sensors." },
+        Example { topic: "", id: "mission", name: "Mission: a circuit from a script", what: "The showcase: a setup script builds a rectangular circuit, Waypoint guidance and the Autopilot fly it, and a study script compares masses and centres of gravity. The Track graph shows the path over the ground." },
         Example { topic: "", id: "robotarm", name: "Robot arm: pick and place", what: "A two-link arm follows a smooth joint trajectory through four way points under computed-torque control; the Arm view animates the motion." },
         Example { topic: "", id: "gearbox", name: "Physical parts: motor, gearbox and flexible shaft", what: "Drawn as it is built: a motor's inertia, a 5:1 gearbox, a flexible shaft (spring and damper) and a load with friction, connected by physical ports. A PID holds the motor speed through a torque source." },
         Example { topic: "", id: "hbridge", name: "Physical parts: DC motor from an H-bridge, with a gearbox", what: "Four switches driven by PWM make an H-bridge that drives a physical DC motor; a 10:1 gearbox turns a load with friction. A PI holds the load speed." },
@@ -167,6 +168,7 @@ pub fn get(id: &str) -> Option<Model> {
         "glide" => glide(),
         "trainercruise" => trainer_cruise(),
         "autopilot" => autopilot(),
+        "mission" => mission(),
         "arm6swing" => arm6_swing(),
         "gearbox" => gearbox(),
         "hbridge" => hbridge(),
@@ -1111,7 +1113,7 @@ fn aircraft_sub(b: &mut B, x: f64, y: f64) -> u32 {
     let i2 = b.blk("Inport", "throttle", 20.0, 220.0, &[("port", "2")]);
     let i3 = b.blk("Inport", "wind", 640.0, 160.0, &[("port", "3")]);
     let act = b.blk("Actuator", "Actuators", 120.0, 370.0, &[]);
-    let ae = b.blk("Aerodynamics", "Aerodynamics", 240.0, 60.0, &[("S", "S"), ("b", "b"), ("c", "c"), ("CL", "CL"), ("CD", "CD"), ("CY", "CY"), ("Cl", "Cl"), ("Cm", "Cm"), ("Cn", "Cn"), ("stall", "stall")]);
+    let ae = b.blk("Aerodynamics", "Aerodynamics", 240.0, 60.0, &[("S", "S"), ("b", "b"), ("c", "c"), ("CL", "CL"), ("CD", "CD"), ("CY", "CY"), ("Cl", "Cl"), ("Cm", "Cm"), ("Cn", "Cn"), ("stall", "stall"), ("ref", "ref")]);
     let pr = b.blk("Propeller", "Engine", 120.0, 205.0, &[("D", "Dp"), ("CT", "CT"), ("CP", "CP"), ("Pmax", "Pmax"), ("Jp", "Jp")]);
     let tz = b.blk("Constant", "No side or down thrust", 120.0, 300.0, &[("value", "[0 0]")]);
     let tv = b.blk("Mux", "Thrust", 270.0, 220.0, &[("n", "2")]);
@@ -1154,7 +1156,7 @@ fn aircraft_sub(b: &mut B, x: f64, y: f64) -> u32 {
     }
     let id = b.end("Aircraft", x, y, 130.0, 260.0);
     let mk = Mask {
-        params: crate::flight::TRAINER.iter().map(|(k, v, u, note)| mask_param(k, note, v, u, "")).collect(),
+        params: crate::flight::TRAINER.iter().map(|(k, v, u, note)| mask_param(k, note, v, u, "")).chain([mask_param("ref", "Aerodynamic reference point from the CG", "[0 0 0]", "m", "Body axes (x forward); [d 0 0] when the CG is d metres aft of it")]).collect(),
         icon: "aircraft · 6 DOF".into(),
         help: "A whole aircraft as one block: the rigid body, aerodynamics, engine and propeller, weight, the standard atmosphere, air data and the surface actuators (look under the mask to see them). Its parameters are the aircraft's data, the Datum Trainer's by default. Inputs: surface commands [δe δa δr δf], throttle (0 to 1) and the wind in earth axes. Outputs: position x_e and velocity v_e (north, east, down), Euler angles, body rates ω, height h, airspeed V, angle of attack α, sideslip β and the force without gravity F (for an IMU).".into(),
         presets: vec![],
@@ -1296,16 +1298,7 @@ fn autopilot() -> Model {
     let psi = b.blk("Step", "Turn east", 20.0, 230.0, &[("time", "65"), ("initial", "0"), ("final", "pi/2")]);
     let vr = b.blk("Step", "Speed up", 20.0, 300.0, &[("time", "100"), ("initial", "55"), ("final", "62")]);
     let tg = b.blk("Mux", "Targets", 200.0, 160.0, &[("n", "3")]);
-    let ap = autopilot_sub(&mut b, 300.0, 100.0);
-    let ac = aircraft_sub(&mut b, 520.0, 60.0);
-    let nz = b.blk("BandNoise", "White noise", 300.0, 420.0, &[("psd", "[1 1 1]"), ("ts", "0.01"), ("seed", "7")]);
-    let wd = b.blk("Wind", "Wind", 420.0, 380.0, &[("sigma", "[1 1 0.7]"), ("gust", "[0 4 -2]"), ("tg", "85"), ("dg", "3")]);
-    let imu = b.blk("IMU", "IMU", 740.0, 360.0, &[("m", "1000")]);
-    let gps = b.blk("GPS", "GPS", 740.0, 460.0, &[]);
-    let ads = b.blk("AirDataSensor", "Air-data sensor", 740.0, 540.0, &[]);
-    for k in [imu, gps, ads] {
-        b.flip(k);
-    }
+    let Fly { ap, ac, wd, .. } = fly(&mut b, &[("gust", "[0 4 -2]"), ("tg", "85"), ("dg", "3")], "1000");
     let hdg = b.blk("Selector", "ψ", 760.0, 20.0, &[("idx", "[3]")]);
     let hdeg = b.blk("Gain", "ψ (°)", 840.0, 20.0, &[("k", "180/pi")]);
     let rdeg = b.blk("Gain", "ψ_ref (°)", 840.0, 80.0, &[("k", "180/pi")]);
@@ -1322,26 +1315,7 @@ fn autopilot() -> Model {
     b.w(hs, 0, tg, 0);
     b.w(psi, 0, tg, 1);
     b.w(vr, 0, tg, 2);
-    // Autopilot inputs: ω, φθψ (IMU), V, h (air data), v_e (GPS), targets.
-    b.w(imu, 0, ap, 0);
-    b.w(imu, 1, ap, 1);
-    b.w(ads, 0, ap, 2);
-    b.w(ads, 1, ap, 3);
-    b.w(gps, 1, ap, 4);
     b.w(tg, 0, ap, 5);
-    b.w(ap, 0, ac, 0);
-    b.w(ap, 1, ac, 1);
-    b.w(wd, 0, ac, 2);
-    b.w(ac, 5, wd, 0);
-    b.w(nz, 0, wd, 1);
-    // Aircraft outputs: x_e 0, v_e 1, φθψ 2, ω 3, h 4, V 5, α 6, β 7, F 8.
-    b.w(ac, 3, imu, 0);
-    b.w(ac, 2, imu, 1);
-    b.w(ac, 8, imu, 2);
-    b.w(ac, 0, gps, 0);
-    b.w(ac, 1, gps, 1);
-    b.w(ac, 5, ads, 0);
-    b.w(ac, 4, ads, 1);
     b.w(ac, 4, sh, 0);
     b.w(hs, 0, sh, 1);
     b.w(ac, 2, hdg, 0);
@@ -1358,7 +1332,101 @@ fn autopilot() -> Model {
     b.w(ap, 1, sc, 1);
     b.w(wd, 0, sw, 0);
     let mut m = b.done();
-    // Start in the trimmed cruise: the trims and starting states of the Trimmed cruise example.
+    start_trimmed(&mut m, ap, ac);
+    m
+}
+
+/// The blocks every autopilot example shares: the Autopilot and the Aircraft, wind with its white
+/// noise, an IMU, a GPS and an air-data sensor, wired up except for the Autopilot's targets (its
+/// sixth input). Aircraft outputs: x_e 0, v_e 1, φθψ 2, ω 3, h 4, V 5, α 6, β 7, F 8.
+struct Fly {
+    ap: u32,
+    ac: u32,
+    gps: u32,
+    wd: u32,
+}
+
+/// The circuit the Mission's setup script builds (the model's defaults are the same):
+/// [north east height speed] for each corner.
+const ROUTE: [[f64; 4]; 4] = [[4000.0, 0.0, 1650.0, 55.0], [4000.0, 2500.0, 1650.0, 62.0], [0.0, 2500.0, 1500.0, 62.0], [0.0, 0.0, 1500.0, 55.0]];
+
+const MISSION_SETUP: &str = r#"# The setup script runs before every run. It builds the route, a rectangular circuit, from its
+# size and heights, and sets the waypoint variables n1, e1, h1, v1 ... n4, e4, h4, v4.
+length, width = 4000.0, 2500.0   # m: the first leg flies north, the second east
+base, top = 1500.0, 1650.0       # m: climb on the first leg, descend on the third
+slow, fast = 55.0, 62.0          # m/s
+corners = [(length, 0.0, top, slow), (length, width, top, fast), (0.0, width, base, fast), (0.0, 0.0, base, slow)]
+here = (0.0, 0.0)
+print("leg  to (north, east) m  height  speed  bearing  length")
+for i, (n, e, h, v) in enumerate(corners, 1):
+    globals().update({f"n{i}": n, f"e{i}": e, f"h{i}": h, f"v{i}": v})
+    d = math.hypot(n - here[0], e - here[1])
+    brg = math.degrees(math.atan2(e - here[1], n - here[0])) % 360
+    print(f"{i}    ({n:5.0f}, {e:5.0f})    {h:6.0f}  {v:5.1f}  {brg:5.0f}°   {d / 1000:.1f} km, {d / v:.0f} s")
+    here = (n, e)
+"#;
+
+const MISSION_STUDY: &str = r#"# Fly the mission at other masses and centres of gravity, and compare how well the autopilot
+# holds the height and what it takes: throttle and elevator. The model's own values are put back.
+m0, x0 = model.vars["mass"], model.vars["xcg"]
+cases = [(900, 0.0), (1000, 0.0), (1100, 0.0), (1000, -0.15), (1000, 0.15)]
+t = np.linspace(0, 330, 661)
+heights, labels = [], []
+print(" mass  CG aft  height held within  mean throttle  mean elevator")
+for mass, xcg in cases:
+    model.vars["mass"], model.vars["xcg"] = mass, xcg
+    r = model.run()
+    # Holding: from when the aircraft first comes within 1 m of each new height, until the next.
+    href, err = r["h_ref"], 0.0
+    cut = np.r_[0, np.flatnonzero(np.diff(href)) + 1, href.size]
+    for a, b in zip(cut[:-1], cut[1:]):
+        e = np.abs(r["Aircraft/h"][a:b] - href[a:b])
+        got = np.flatnonzero(e < 1)
+        err = max(err, e[got[0]:].max()) if got.size else err
+    thr, de = r["Autopilot/throttle"].mean(), np.degrees(r["Autopilot/surfaces[1]"].mean())
+    print(f"{mass:5.0f}  {xcg:+5.2f} m   {err:5.1f} m            {thr:.2f}          {de:+.2f}°")
+    heights.append(np.interp(t, r.t, r["Aircraft/h"]))
+    labels.append(f"{mass} kg, CG {xcg:+.2f} m")
+model.vars["mass"], model.vars["xcg"] = m0, x0
+plot(t, *heights, labels=labels, title="Height through the mission", xlabel="Time (s)", ylabel="Height (m)")
+"#;
+
+fn fly(b: &mut B, wind: &[(&str, &str)], mass: &str) -> Fly {
+    let ap = autopilot_sub(b, 300.0, 100.0);
+    let ac = aircraft_sub(b, 520.0, 60.0);
+    let nz = b.blk("BandNoise", "White noise", 300.0, 420.0, &[("psd", "[1 1 1]"), ("ts", "0.01"), ("seed", "7")]);
+    let mut wp = vec![("sigma", "[1 1 0.7]")];
+    wp.extend_from_slice(wind);
+    let wd = b.blk("Wind", "Wind", 420.0, 380.0, &wp);
+    let imu = b.blk("IMU", "IMU", 740.0, 360.0, &[("m", mass)]);
+    let gps = b.blk("GPS", "GPS", 740.0, 460.0, &[]);
+    let ads = b.blk("AirDataSensor", "Air-data sensor", 740.0, 540.0, &[]);
+    for k in [imu, gps, ads] {
+        b.flip(k);
+    }
+    // Autopilot inputs: ω, φθψ (IMU), V, h (air data), v_e (GPS), targets.
+    b.w(imu, 0, ap, 0);
+    b.w(imu, 1, ap, 1);
+    b.w(ads, 0, ap, 2);
+    b.w(ads, 1, ap, 3);
+    b.w(gps, 1, ap, 4);
+    b.w(ap, 0, ac, 0);
+    b.w(ap, 1, ac, 1);
+    b.w(wd, 0, ac, 2);
+    b.w(ac, 5, wd, 0);
+    b.w(nz, 0, wd, 1);
+    b.w(ac, 3, imu, 0);
+    b.w(ac, 2, imu, 1);
+    b.w(ac, 8, imu, 2);
+    b.w(ac, 0, gps, 0);
+    b.w(ac, 1, gps, 1);
+    b.w(ac, 5, ads, 0);
+    b.w(ac, 4, ads, 1);
+    Fly { ap, ac, gps, wd }
+}
+
+/// Start in the trimmed cruise: the trims and starting states of the Trimmed cruise example.
+fn start_trimmed(m: &mut Model, ap: u32, ac: u32) {
     let cr = trainer_cruise();
     let var = |n: &str| cr.vars.iter().find(|v| v.name == n).map(|v| v.expr.clone()).unwrap_or_default();
     let find = |kind: &str| cr.root.blocks.iter().find(|x| x.kind == kind).map(|x| x.params.clone()).unwrap_or_default();
@@ -1384,6 +1452,70 @@ fn autopilot() -> Model {
             }
         }
     }
+}
+
+/// Mission (0.7.6): the Trainer flies a rectangular circuit that a setup script builds, under the
+/// Autopilot and Waypoint guidance; a script compares masses and centres of gravity.
+fn mission() -> Model {
+    let mut b = B::new(
+        "Mission: a circuit from a script",
+        "The showcase of the flight module. The Datum Trainer flies a rectangular circuit, 4 km by 2.5 km, under its autopilot, in light turbulence, on its sensors. The route comes from the setup script (Model › Scripts › Setup): it works out the four corners from the circuit's size, heights and speeds, sets the waypoint variables and prints a table of the legs. Waypoint guidance turns the GPS position into the targets (height, heading, airspeed): it climbs to 1650 m on the first leg, speeds up on the second, descends on the third and starts again. ▶ Run Mass and CG study (Model › Scripts) flies it at three masses and with the centre of gravity 15 cm forward and aft, then plots the heights. The Track graph shows the path over the ground; Results › Send to Datum Plot takes the flight data further.",
+        330.0,
+    );
+    b.var("mass", "1000", "kg", "The aircraft's mass (the study script changes it)");
+    b.var("xcg", "0", "m", "Centre of gravity aft of the aerodynamic reference point");
+    for (i, w) in ROUTE.iter().enumerate() {
+        let k = i + 1;
+        for (j, (p, unit, what)) in [("n", "m", "north"), ("e", "m", "east"), ("h", "m", "height"), ("v", "m/s", "airspeed")].iter().enumerate() {
+            b.var(&format!("{p}{k}"), &format!("{}", w[j]), unit, &format!("Waypoint {k}: {what} (set by the setup script)"));
+        }
+    }
+    let route = (1..=4).map(|k| format!("n{k} e{k} h{k} v{k}")).collect::<Vec<_>>().join("; ");
+    let gd = b.blk("Waypoints", "Waypoint guidance", 120.0, 160.0, &[("wp", &format!("[{route}]")), ("R", "500")]);
+    b.flip(gd);
+    let Fly { ap, ac, gps, wd } = fly(&mut b, &[], "mass");
+    b.w(gps, 0, gd, 0);
+    b.w(gd, 0, ap, 5);
+    let sel = |b: &mut B, name: &str, i: usize, x: f64, y: f64| b.blk("Selector", name, x, y, &[("idx", &format!("[{i}]"))]);
+    let (hr, pr, vr) = (sel(&mut b, "h_ref", 1, 760.0, 20.0), sel(&mut b, "ψ_ref", 2, 760.0, 80.0), sel(&mut b, "V_ref", 3, 760.0, 200.0));
+    let hdg = sel(&mut b, "ψ", 3, 760.0, 140.0);
+    let (no, ea) = (sel(&mut b, "north", 1, 760.0, 270.0), sel(&mut b, "east", 2, 760.0, 320.0));
+    let hdeg = b.blk("Fcn", "ψ (°)", 840.0, 140.0, &[("expr", "mod(u*180/pi + 45, 360) - 45")]);
+    let rdeg = b.blk("Fcn", "ψ_ref (°)", 840.0, 80.0, &[("expr", "mod(u*180/pi + 45, 360) - 45")]);
+    let sh = b.blk("Scope", "Height", 980.0, 20.0, &[("n", "2")]);
+    let sp = b.blk("Scope", "Heading (°)", 980.0, 100.0, &[("n", "2")]);
+    let sv = b.blk("Scope", "Airspeed", 980.0, 180.0, &[("n", "2")]);
+    let sl = b.blk("Scope", "Waypoint", 980.0, 440.0, &[]);
+    let st = b.blk("XY", "Track (north against east, m)", 980.0, 280.0, &[]);
+    let sc = b.blk("Scope", "Surfaces and throttle", 980.0, 520.0, &[("n", "2")]);
+    b.w(gd, 0, hr, 0);
+    b.w(gd, 0, pr, 0);
+    b.w(gd, 0, vr, 0);
+    b.w(ac, 4, sh, 0);
+    b.w(hr, 0, sh, 1);
+    b.w(ac, 2, hdg, 0);
+    b.w(hdg, 0, hdeg, 0);
+    b.w(pr, 0, rdeg, 0);
+    b.w(hdeg, 0, sp, 0);
+    b.w(rdeg, 0, sp, 1);
+    b.w(ac, 5, sv, 0);
+    b.w(vr, 0, sv, 1);
+    b.w(ac, 0, no, 0);
+    b.w(ac, 0, ea, 0);
+    b.w(ea, 0, st, 0);
+    b.w(no, 0, st, 1);
+    b.w(gd, 1, sl, 0);
+    b.w(ap, 0, sc, 0);
+    b.w(ap, 1, sc, 1);
+    let _ = wd;
+    let mut m = b.done();
+    if let Some(a) = m.block_mut(ac) {
+        a.params.insert("m".into(), "mass".into());
+        a.params.insert("ref".into(), "[xcg 0 0]".into());
+    }
+    start_trimmed(&mut m, ap, ac);
+    let s = |name: &str, setup: bool, code: &str| crate::model::Script { name: name.into(), code: code.into(), setup };
+    m.scripts = vec![s("Setup", true, MISSION_SETUP), s("Mass and CG study", false, MISSION_STUDY)];
     m
 }
 
