@@ -23,7 +23,7 @@ const KIND_ICON: Record<string, string> = {
 };
 const CAT_ICON: Record<string, string> = {
   Sources: "specs", Math: "fx", Continuous: "bode", Discontinuities: "clear", Discrete: "step", Routing: "wire", "Lookup tables": "table", Sinks: "scope",
-  Subsystems: "sub", Annotations: "note", Motors: "motor", Drives: "drive", "Robot arm": "robot", Rotational: "rot", Translational: "trans",
+  Subsystems: "sub", Annotations: "note", Motors: "motor", Drives: "drive", "Robot arm": "robot", Flight: "motor", Rotational: "rot", Translational: "trans",
   Electrical: "elec", Thermal: "therm", Hydraulic: "hyd",
 };
 /** A block kind's picture, the same in the library, the browser and the Inspector. */

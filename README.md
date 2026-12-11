@@ -40,7 +40,7 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 ### In numbers
 
 <!-- facts:start (generated: cargo run -p datum-core --example support) -->
-**167 blocks** in 17 groups, **5 solvers** and **32 worked examples**. 122 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
+**170 blocks** in 18 groups, **5 solvers** and **32 worked examples**. 125 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
 
 | Group | Blocks |
 | --- | --- |
@@ -53,6 +53,7 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 | Sinks | Terminator, Scope, XY graph, Display, To file (CSV), To Datum Plot |
 | Lookup tables | 1-D lookup table, 2-D lookup table |
 | Robot arm | Robot arm, two links, Robot arm, any joints, Arm controller (any arm), Gravity torques, Inverse dynamics, Payload and table, Task scheduler, Joint motors, Joint trajectory, Arm controller, Inverse kinematics, Inverse kinematics (any arm), Tool path, 3D view, Arm view, Joint flange |
+| Flight | Rigid body, six degrees of freedom, Standard atmosphere, Gravity |
 | Subsystems | Subsystem, In, Out |
 | Motors | DC motor, PMSM (d–q), DC motor, separately excited, DC motor, shunt, DC motor, series, DC motor, compound, Induction motor, squirrel-cage, Induction motor, double-cage, Induction motor, wound-rotor, PMSM, three-phase, Synchronous reluctance motor, Synchronous motor, wound field, BLDC motor, Stepper motor, hybrid, Switched reluctance motor, DC motor (physical), PMSM d–q (physical) |
 | Drives | Three-phase source, Inverter, three-phase, PWM, Inverter losses, Thermal network, DC link, Inverter DC current, Current sensor, abc → αβ, αβ → abc, αβ → dq, dq → αβ, Encoder |

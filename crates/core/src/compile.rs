@@ -511,8 +511,8 @@ pub fn compile(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>) -> 
                 Err(e) => {
                     errs[i] = Some(e);
                     // A block whose output widths its parameters fix (a robot's joint count)
-                    // says so, so a loop through it can settle.
-                    if let Some(w) = crate::robot::width_hint(&flat[i].kind, pvs[i].as_ref().unwrap()) {
+                    // says so, so a loop through it can settle (a robot's, a flight block's).
+                    if let Some(w) = crate::robot::width_hint(&flat[i].kind, pvs[i].as_ref().unwrap()).or_else(|| crate::flight::width_hint(&flat[i].kind)) {
                         let w: Vec<usize> = (0..flat[i].nout).map(|k| w.get(k).cloned().unwrap_or(1)).collect();
                         if w != ow[i] {
                             ow[i] = w;

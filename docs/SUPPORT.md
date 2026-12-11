@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-167 blocks in 17 groups: 122 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 32 worked examples, 76 verification tests.
+170 blocks in 18 groups: 125 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 32 worked examples, 81 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -25,6 +25,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Sinks | 6 | 1 | 0 | 0 | 5 |
 | Lookup tables | 2 | 2 | 0 | 0 | 0 |
 | Robot arm | 16 | 10 | 3 | 0 | 3 |
+| Flight | 3 | 3 | 0 | 0 | 0 |
 | Subsystems | 3 | 1 | 2 | 0 | 0 |
 | Motors | 17 | 16 | 0 | 0 | 1 |
 | Drives | 13 | 10 | 3 | 0 | 0 |
@@ -40,7 +41,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Constant | `Constant` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 37 more |
+| Constant | `Constant` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 39 more |
 | Step | `Step` | Verified | `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations`, `verify::discrete_pid_derivative_and_windup` and 14 more |
 | Ramp | `Ramp` | Verified | `verify::encoder_quantises` |
 | Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::python_block`, `verify::signal_backlash` and 1 more |
@@ -124,7 +125,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors`, `verify::band_limited_noise` and 54 more |
+| Scope | `Scope` | Verified | `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors`, `verify::band_limited_noise` and 56 more |
 | XY graph | `XY` | Shipped |  |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -157,6 +158,14 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | 3D view | `RobotView` | Verified | `verify::robot_view_frames` |
 | Arm view | `ArmView` | In a verified example | `verify::robot_arm_tracks` |
 | Joint flange | `JointFlange` | Verified | `verify::machines_on_ports` |
+
+### Flight
+
+| Block | Kind | Status | Checked by |
+| --- | --- | --- | --- |
+| Rigid body, six degrees of freedom | `RigidBody6DOF` | Verified | `verify::lookup_2d` |
+| Standard atmosphere | `Atmosphere` | Verified | `verify::standard_atmosphere` |
+| Gravity | `Gravity` | Verified | `verify::gravity_with_height`, `verify::lookup_2d` |
 
 ### Subsystems
 
@@ -292,9 +301,9 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Solver | Setting | Status | Checked by |
 | --- | --- | --- | --- |
-| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 48 more |
+| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 51 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
-| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::band_limited_noise`, `verify::bus_picks_by_name`, `verify::cross_product` and 9 more |
+| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::band_limited_noise`, `verify::bus_picks_by_name`, `verify::cross_product` and 12 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |
 | Euler, fixed step | `euler` | Verified | `verify::first_order_step_all_solvers` |
 
@@ -343,7 +352,6 @@ From the register of planned features (`ui/src/features.ts`) and the library's d
 
 | Release | Feature | What |
 | --- | --- | --- |
-| 0.7.2 | Flight | A module for aircraft: a six-degree-of-freedom body, atmosphere, aerodynamics, propeller, sensors and autopilot loops, with a light-plane example. |
 | 0.11.1 | FMU Import | Run another tool's FMU as a block. |
 | 0.11.1 | FMU block | Run a model exported by another tool (FMI standard). |
 | 0.11.2 | FMU Export | Export the model as an FMU (co-simulation) to run inside other tools. |

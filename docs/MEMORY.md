@@ -48,6 +48,7 @@
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `src-tauri/src/smoke.rs`, `ui/src/smoke.ts` | The smoke test (0.7.0): `--smoke FILE` makes the window drive the real bridge (open, check, run with a setup script, sweep, console, analysis engine) and write a report; exit 0/1/2 (passed, failed, timed out) |
+| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; `width_hint` lets the body → gravity loop settle in `compile.rs` |
 | `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
 | `crates/core/src/mfile.rs` | Parameter files (.m): split into statements (comments, `%{ %}`, `...`, `;`/`,`, matrices), translate to `expr` syntax, evaluate, merge into the model's variables (0.6.9) |
@@ -242,6 +243,7 @@
 | 0.6.12 | README and support matrix generated from the source (`support.rs`, `examples/support.rs` → `docs/SUPPORT.md` and the README's facts block; `support_is_current` fails when stale, and checks site.json's counts); the signal Backlash fixed (the rotational one is now `RotBacklash`, old files upgraded); `model::SOLVERS` owns the solver list | ✅ |
 | 0.7.0 | Milestone: the scripting verification record (`docs/verification/2026-12-11-scripting.md`); the smoke test of the real bridge (`src-tauri/src/smoke.rs`, `ui/src/smoke.ts`; `datum-sim --smoke FILE`), run on the installed app by `release.yml` before publishing; the sweep dialog's plain lists fixed | ✅ |
 | 0.7.1 | Cross product (`Cross`), matrix product (`MatMul`, matrices row by row), band-limited white noise (`BandNoise`, variance PSD/ts, one seeded sequence per element); known-answer tests for them and for the 2-D lookup table | ✅ |
+| 0.7.2 | Flight module begins (`flight.rs`): Rigid body 6DOF, Standard atmosphere, Gravity; the Flight family in the library and group in Modules | ✅ |
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
@@ -632,6 +634,16 @@
   - `lookup_2d` (exact at breakpoints, bilinear between, ends held; it had no known-answer test).
 - UI check: the library has the three blocks and both backlash blocks.
 - Real app: a model built through the Python API (a moment = arm × force, rotated 90° about z, and a gust) draws with the new labels and runs: (−9.81, 0, 0), as by hand.
+
+### 2026-12-11: Session 9 continued (0.7.2, the rigid body, atmosphere and gravity)
+- The user: "go ahead with 0.7.2 and you can complete till 0.7.7 once each one by one is completed and released".
+- New engine file `flight.rs`, a new library group **Flight** (its own family in the library, a Flight group on the Modules tab, help topic `flight`, a Where Is entry):
+  - **Rigid body, six degrees of freedom** (`RigidBody6DOF`): inputs F, M in body axes; outputs x_e (NED), v_e, Euler angles, v_b, ω, h. 13 states: position, body velocity, quaternion, body rates. The quaternion derivative carries a pull back to unit length (k·(1−|q|²)·q), so no renormalising jump is needed. No direct feedthrough, so force loops through it are fine.
+  - **Standard atmosphere** (`Atmosphere`): T, p, ρ, a at a geometric height (turned into geopotential height), layers to 32 km, with a temperature offset (same pressure).
+  - **Gravity** (`Gravity`): the weight in body axes from the Euler angles; constant, or falling off as (R/(R+h))².
+- Decision: flight blocks have fixed output widths (`flight::width_hint`), used by the width inference like the robot's, so body → gravity → body settles.
+- Decision: earth axes are flat and do not turn (a light plane over a few kilometres); Euler angles are outputs only, the state is a quaternion.
+- Tests: `verify.rs` `rigid_body_free_fall` (½gt² in three attitudes, ½v² + gh constant), `rigid_body_constant_force` (R·F/m in three attitudes), `rigid_body_torque_free_spin` (ψ = r·t; least- and most-inertia spins hold, the middle one turns over; energy and |H| to 1e-6; a non-positive-definite J is refused), `standard_atmosphere` (the published table at 0, 1, 5, 11, 20 km to 2e-4, and a +15 K day), `gravity_with_height`; `flight.rs` `quaternion_and_euler_round_trip`, `quaternion_norm_holds` (1000 s of tumbling, |q| − 1 < 1e-9). UI checks: the library has the flight blocks; five families; Modules › Flight › Body and Air adds a block.
 
 ## 5. Known limits and next steps
 

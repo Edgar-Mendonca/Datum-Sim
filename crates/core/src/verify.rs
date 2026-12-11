@@ -2601,4 +2601,171 @@ mod tests {
             assert!((last(&r, 0) - want).abs() < 1e-12, "f({x}, {y}) = {} not {want}", last(&r, 0));
         }
     }
+
+
+    /// A rigid body under its own weight with the moment held at zero (Flight, 0.7.2).
+    fn flight_body(m: &mut Mk, body: &[(&str, &str)], force: Option<&str>) -> (u32, u32) {
+        let b = m.add("RigidBody6DOF", body);
+        let mo = m.add("Constant", &[("value", "[0 0 0]")]);
+        m.wire(mo, 0, b, 1);
+        match force {
+            Some(f) => {
+                let c = m.add("Constant", &[("value", f)]);
+                m.wire(c, 0, b, 0);
+            }
+            None => {
+                let g = m.add("Gravity", &[("m", body.iter().find(|p| p.0 == "m").map_or("1000", |p| p.1))]);
+                m.wire(b, 2, g, 0);
+                m.wire(b, 5, g, 1);
+                m.wire(g, 0, b, 0);
+            }
+        }
+        let sc = m.add("Scope", &[("n", "6")]);
+        for k in 0..6 {
+            m.wire(b, k, sc, k);
+        }
+        (b, sc)
+    }
+
+    /// Free fall (0.7.2): from rest the body drops ½·g·t² whatever its attitude, and
+    /// ½v² + g·h stays the same.
+    #[test]
+    fn rigid_body_free_fall() {
+        for e0 in ["[0 0 0]", "[0.3 0.5 1]", "[-1 -0.2 2.5]"] {
+            let mut m = Mk::new(10.0, "rk45");
+            flight_body(&mut m, &[("m", "750"), ("x0", "[0 0 -1000]"), ("v0", "[0 0 0]"), ("e0", e0)], None);
+            let r = m.run();
+            let g = crate::flight::G0;
+            assert!(max_err(&r, 2, |t| -1000.0 + 0.5 * g * t * t) < 1e-6, "{e0}: down");
+            assert!(max_err(&r, 0, |_| 0.0) < 1e-6 && max_err(&r, 1, |_| 0.0) < 1e-6, "{e0}: no drift");
+            for i in 0..r.t.len() {
+                let v2: f64 = (3..6).map(|k| r.y[k][i] * r.y[k][i]).sum();
+                let e = 0.5 * v2 + g * r.y[15][i];
+                assert!((e - g * 1000.0).abs() < 1e-5, "{e0}: energy {e} at {}", r.t[i]);
+            }
+            // The attitude does not change.
+            let want = crate::flight::euler(crate::flight::quat([0.3, 0.5, 1.0]));
+            if e0 == "[0.3 0.5 1]" {
+                for k in 0..3 {
+                    assert!((last(&r, 6 + k) - want[k]).abs() < 1e-9);
+                }
+            }
+        }
+    }
+
+    /// A constant body-axis force on a body that does not turn gives a constant acceleration
+    /// R·F/m in the earth frame, in any attitude (0.7.2).
+    #[test]
+    fn rigid_body_constant_force() {
+        for e in [[0.0, 0.0, 0.0], [0.4, -0.3, 2.0], [-2.0, 1.2, -0.7]] {
+            let mut m = Mk::new(4.0, "rk45");
+            let e0 = format!("[{} {} {}]", e[0], e[1], e[2]);
+            flight_body(&mut m, &[("m", "10"), ("x0", "[1 2 3]"), ("v0", "[0 0 0]"), ("e0", &e0)], Some("[100 50 -20]"));
+            let r = m.run();
+            let c = crate::flight::dcm(crate::flight::quat(e));
+            let a: Vec<f64> = (0..3).map(|i| (c[i][0] * 100.0 + c[i][1] * 50.0 - c[i][2] * 20.0) / 10.0).collect();
+            for k in 0..3 {
+                let x0 = [1.0, 2.0, 3.0][k];
+                assert!(max_err(&r, k, |t| x0 + 0.5 * a[k] * t * t) < 1e-6, "{e0}: axis {k}");
+                assert!(max_err(&r, 3 + k, |t| a[k] * t) < 1e-7, "{e0}: speed {k}");
+            }
+        }
+    }
+
+    /// Spin without torque (0.7.2): a steady turn about z gives ψ = r·t; spin about the axes of
+    /// least and most inertia stays put while spin about the middle one tumbles; energy and the
+    /// size of the angular momentum stay the same.
+    #[test]
+    fn rigid_body_torque_free_spin() {
+        let j = [1.0, 2.0, 3.0];
+        let run = |w0: &str, stop: f64| {
+            let mut m = Mk::new(stop, "rk45");
+            flight_body(&mut m, &[("m", "1"), ("J", "[1 2 3]"), ("x0", "[0 0 0]"), ("v0", "[0 0 0]"), ("w0", w0)], Some("[0 0 0]"));
+            m.run()
+        };
+        let r = run("[0 0 0.5]", 6.0);
+        assert!(max_err(&r, 8, |t| 0.5 * t) < 1e-8, "yaw follows r·t");
+        for (w0, axis, stable) in [("[3 0.01 0.01]", 0, true), ("[0.01 2 0.01]", 1, false), ("[0.01 0.01 3]", 2, true)] {
+            let r = run(w0, 30.0);
+            let w = |i: usize| [r.y[12][i], r.y[13][i], r.y[14][i]];
+            let w00 = w(0);
+            let e0: f64 = (0..3).map(|k| 0.5 * j[k] * w00[k] * w00[k]).sum();
+            let h0: f64 = (0..3).map(|k| (j[k] * w00[k]).powi(2)).sum::<f64>().sqrt();
+            let mut lo = f64::INFINITY;
+            for i in 0..r.t.len() {
+                let wi = w(i);
+                let e: f64 = (0..3).map(|k| 0.5 * j[k] * wi[k] * wi[k]).sum();
+                let h: f64 = (0..3).map(|k| (j[k] * wi[k]).powi(2)).sum::<f64>().sqrt();
+                assert!((e - e0).abs() < 1e-6 * e0 && (h - h0).abs() < 1e-6 * h0, "{w0}: energy {e} vs {e0}, momentum {h} vs {h0}");
+                lo = lo.min(wi[axis] / w00[axis]);
+            }
+            if stable {
+                assert!(lo > 0.99, "{w0}: the spin about axis {axis} holds (lowest {lo})");
+            } else {
+                assert!(lo < -0.9, "{w0}: the spin about the middle axis turns over (lowest {lo})");
+            }
+        }
+        // A body with an impossible inertia is refused with a reason.
+        let mut m = Mk::new(1.0, "rk4");
+        flight_body(&mut m, &[("m", "1"), ("J", "[1 0 0; 0 -2 0; 0 0 3]")], Some("[0 0 0]"));
+        let e = simulate(&m.d.m, None, &none()).unwrap_err();
+        assert!(e.iter().any(|i| i.msg.contains("positive definite")), "{e:?}");
+    }
+
+    /// The standard atmosphere (0.7.2) against the published table (by geometric height):
+    /// temperature, pressure, density and the speed of sound.
+    #[test]
+    fn standard_atmosphere() {
+        let table = [
+            (0.0, 288.150, 101_325.0, 1.2250, 340.294),
+            (1000.0, 281.651, 89_876.0, 1.1117, 336.435),
+            (5000.0, 255.676, 54_048.0, 0.73643, 320.545),
+            (11_000.0, 216.774, 22_700.0, 0.36480, 295.154),
+            (20_000.0, 216.650, 5_529.3, 0.088910, 295.070),
+        ];
+        for (h, t, p, rho, a) in table {
+            let mut m = Mk::new(0.1, "rk4");
+            let c = m.add("Constant", &[("value", &h.to_string())]);
+            let at = m.add("Atmosphere", &[]);
+            let sc = m.add("Scope", &[("n", "4")]);
+            m.wire(c, 0, at, 0);
+            for k in 0..4 {
+                m.wire(at, k, sc, k);
+            }
+            let r = m.run();
+            for (k, want) in [t, p, rho, a].into_iter().enumerate() {
+                let got = last(&r, k);
+                assert!((got - want).abs() < 2e-4 * want, "h = {h}: output {k} is {got}, the table says {want}");
+            }
+        }
+        // A hot day: the same pressure, a higher temperature, a lower density.
+        let mut m = Mk::new(0.1, "rk4");
+        let c = m.add("Constant", &[("value", "0")]);
+        let at = m.add("Atmosphere", &[("dT", "15")]);
+        let sc = m.add("Scope", &[("n", "4")]);
+        m.wire(c, 0, at, 0);
+        for k in 0..4 {
+            m.wire(at, k, sc, k);
+        }
+        let r = m.run();
+        assert!((last(&r, 0) - 303.15).abs() < 1e-9 && (last(&r, 1) - 101_325.0).abs() < 1e-6);
+        assert!((last(&r, 2) - 101_325.0 / (287.05287 * 303.15)).abs() < 1e-9);
+    }
+
+    /// Gravity that falls off with height (0.7.2): at 100 km the weight is (R/(R+h))² of its
+    /// sea-level value.
+    #[test]
+    fn gravity_with_height() {
+        let mut m = Mk::new(0.1, "rk4");
+        let e = m.add("Constant", &[("value", "[0 0 0]")]);
+        let h = m.add("Constant", &[("value", "100000")]);
+        let g = m.add("Gravity", &[("m", "2"), ("model", "falls off with height")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(e, 0, g, 0);
+        m.wire(h, 0, g, 1);
+        m.wire(g, 0, sc, 0);
+        let r = m.run();
+        let want = 2.0 * 9.80665 * (6371.0_f64 / 6471.0).powi(2);
+        assert!((last(&r, 2) - want).abs() < 1e-9 && last(&r, 0).abs() < 1e-12, "{}", last(&r, 2));
+    }
 }

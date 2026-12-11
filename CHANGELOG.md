@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.2 — 2026-12-11
+
+The flight module begins: a new **Flight** group in the library and on the Modules tab, with the three blocks every aircraft model is built on.
+
+- **Rigid body, six degrees of freedom**: give it the total force and moment about the centre of gravity, in body axes. It gives the position (north, east, down), the velocity, the roll, pitch and yaw angles, the body velocity and rates, and the height. Its attitude is kept as a quaternion, so it can loop, roll and tumble without a singular point. Set the mass, the inertia matrix and where it starts.
+- **Standard atmosphere**: the temperature, pressure, density and speed of sound at a height, up to 32 km, with an offset for a hot or cold day.
+- **Gravity**: the body's weight in body axes from its attitude. It can stay constant or fall off with height.
+- All three are checked against known answers: free fall in any attitude, a steady push, spin without torque (the spin about the middle axis turns over, as it should), and the published atmosphere table at 0, 1, 5, 11 and 20 km.
+- Tell Me finds them by everyday words ("fly", "aircraft", "air density").
+
+Next: air data, aerodynamics, a propeller and control-surface actuators, the invented Datum Trainer aircraft, and a glide example (0.7.3).
+
 ## 0.7.1 — 2026-12-11
 
 The first step of the flight stage: three general-purpose blocks that the aircraft model will need.

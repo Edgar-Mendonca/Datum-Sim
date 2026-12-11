@@ -45,11 +45,12 @@ export const maskDef = (b: BlockView): Def => ({
 /** My blocks are dragged like library blocks: their kind is "my:" and the file. */
 const myDef = (m: MyBlock): Def => ({ kind: `my:${m.file}`, name: m.name, cat: "My blocks", what: m.what || "Your saved block.", how: "", params: [], w: 100, h: 70, planned: "", presets: [] });
 
-/** The library in four families (0.6.1), each with its groups. A group not listed is a signal block. */
+/** The library in five families (0.6.1; flight 0.7.2), each with its groups. A group not listed is a signal block. */
 export const FAMILIES: [string, string[]][] = [
   ["Signal blocks", ["Sources", "Math", "Continuous", "Discontinuities", "Discrete", "Routing", "Lookup tables", "Sinks", "Subsystems", "Annotations"]],
   ["Motors and drives", ["Motors", "Drives"]],
   ["Robotics", ["Robot arm"]],
+  ["Flight", ["Flight"]],
   ["Physical parts", ["Rotational", "Translational", "Electrical", "Thermal", "Hydraulic"]],
 ];
 const familyOf = (cat: string) => FAMILIES.find(f => f[1].includes(cat))?.[0] ?? "Signal blocks";

@@ -165,10 +165,12 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the library has the cross and matrix products, band-limited noise and both backlash blocks", await libHas("Cross product", "Matrix product", "Band-limited white noise", "Rotational backlash") && fix.library.blocks.filter(b => b.kind === "Backlash" || b.kind === "RotBacklash").length === 2);
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
-  // 0.6.1: the library in four families; at first the signal blocks are open and the other
+  // 0.7.2: the flight blocks, in their own family, with a Flight group on the Modules tab.
+  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 3 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
+  // 0.6.1: the library in families (four, flight the fifth in 0.7.2); at first the signal blocks are open and the other
   // families list their groups only; a family folds and stays folded.
   const fams = await p.$$eval(".libf", bs => bs.map(b => b.dataset.fam));
-  check("the library is grouped in four families", JSON.stringify(fams) === JSON.stringify(["Signal blocks", "Motors and drives", "Robotics", "Physical parts"]), JSON.stringify(fams));
+  check("the library is grouped in five families", JSON.stringify(fams) === JSON.stringify(["Signal blocks", "Motors and drives", "Robotics", "Flight", "Physical parts"]), JSON.stringify(fams));
   check("at first only the signal blocks are open", !!(await p.$('.libi:has-text("Gain")')) && !(await p.$('.libi:has-text("Rack and pinion")')) && await libCat("Hydraulic"));
   await p.click('.libf[data-fam="Signal blocks"]');
   const folded = !(await p.$('.libc[data-cat="Math"]'));
@@ -801,6 +803,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const nmr = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
   check("Modules › Robot Arm Example opens the robot arm model", JSON.stringify(nmr?.[1] ?? {}).includes("robotarm"), JSON.stringify(nmr));
   check("the library has the robot arm blocks", fix.library.blocks.filter(b => b.cat === "Robot arm").length === 16);
+  // 0.7.2: Modules › Flight adds the flight blocks.
+  await p.click('.ribbon button:has-text("Body and Air")');
+  await p.waitForTimeout(150);
+  await p.click('.menu button:has-text("Standard atmosphere")');
+  await p.waitForTimeout(200);
+  const fa = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
+  check("Modules › Flight › Body and Air adds a flight block", fa?.Add?.kind === "Atmosphere", JSON.stringify(fa));
   await p.click('.tabs > button:text-is("Model")');
 
   // 13b9. Physical ports (0.5.1): drawn as squares in their domain's colour; connections have no

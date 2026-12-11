@@ -1247,6 +1247,9 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Result<(Box<dyn Rt>, Vec<usize
     if let Some(r) = crate::motors::build(kind, p, iw) {
         return r;
     }
+    if let Some(r) = crate::flight::build(kind, p, iw) {
+        return r;
+    }
     if let Some(r) = crate::robot::build(kind, p, iw) {
         return r;
     }

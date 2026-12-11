@@ -64,7 +64,7 @@ pub const COLOURS: &[(&str, &str)] = &[("red", "#FDE2E1"), ("orange", "#FDE8D7")
 
 pub const CATS: &[&str] = &[
     "Sources", "Math", "Continuous", "Discontinuities", "Discrete", "Routing", "Lookup tables", "Sinks", "Subsystems",
-    "Motors", "Drives", "Robot arm", "Rotational", "Translational", "Electrical", "Thermal", "Hydraulic", "Annotations",
+    "Motors", "Drives", "Robot arm", "Flight", "Rotational", "Translational", "Electrical", "Thermal", "Hydraulic", "Annotations",
 ];
 
 fn d(kind: &'static str, name: &'static str, cat: &'static str, what: &'static str, how: &'static str, params: Vec<P>) -> Def {
@@ -105,6 +105,9 @@ pub fn size(kind: &str) -> (f64, f64) {
         "OpAmp" => (60.0, 50.0),
         "TorqueSource" | "SpeedSource" | "RotSensor" => (60.0, 44.0),
         "RobotArm2" | "ArmController" | "RobotArm" | "ArmControllerN" => (100.0, 90.0),
+        "RigidBody6DOF" => (110.0, 120.0),
+        "Atmosphere" => (80.0, 80.0),
+        "Gravity" => (80.0, 50.0),
         "ArmGravity" | "ArmInvDyn" | "JointDrive" | "Payload" | "TaskScheduler" => (90.0, 60.0),
         "ArmTrajectory" | "ArmIK" | "ArmView" | "RobotView" | "ArmIKN" | "ToolPath" => (80.0, 60.0),
         "Display" => (80.0, 30.0),
@@ -294,6 +297,18 @@ pub fn library() -> Vec<Def> {
         d("ArmView", "Arm view", "Robot arm", "An animated drawing of the two-link arm: feed it the joint angles q. After a run, play the motion or drag through time; the tip's path is traced.",
             "Open it like a scope (double-click). Set the link lengths as in the arm.",
             vec![n("l1", "Link 1 length l1", "0.5", "m", ""), n("l2", "Link 2 length l2", "0.4", "m", "")]),
+        // Flight (0.7.2)
+        d("RigidBody6DOF", "Rigid body, six degrees of freedom", "Flight", "An aircraft's (or any rigid body's) motion. Inputs: the total force F and moment M about the centre of gravity, in body axes (width 3 each). Outputs: position x_e (north, east, down), velocity v_e in those axes, Euler angles (roll φ, pitch θ, yaw ψ), body velocity v_b (u, v, w), body rates ω (p, q, r) and height h.",
+            "m·(v̇_b + ω × v_b) = F and J·ω̇ + ω × J·ω = M, with the attitude as a unit quaternion. Body axes: x forward, y right, z down; the earth is flat and does not turn. Add the weight with a Gravity block.",
+            vec![n("m", "Mass m", "1000", "kg", ""), n("J", "Inertia J", "[1300 0 0; 0 1800 0; 0 0 2800]", "kg·m²", "About the centre of gravity, in body axes; three values for a diagonal"),
+                 n("x0", "Initial position", "[0 0 -1500]", "m", "North, east, down (down = −height)"), n("v0", "Initial body velocity", "[55 0 0]", "m/s", "u, v, w"),
+                 n("e0", "Initial attitude", "[0 0 0]", "rad", "Roll, pitch, yaw"), n("w0", "Initial body rates", "[0 0 0]", "rad/s", "p, q, r")]),
+        d("Atmosphere", "Standard atmosphere", "Flight", "The air at a height: temperature T, pressure p, density ρ and the speed of sound a. Input: height h above sea level (m).",
+            "The standard atmosphere (layers at 11 and 20 km, to 32 km); height is turned into geopotential height first. A temperature offset makes a hot or cold day at the same pressure.",
+            vec![n("dT", "Temperature offset", "0", "K", "Added to the standard temperature")]),
+        d("Gravity", "Gravity", "Flight", "The body's weight in body axes, for a Rigid body's force input. Inputs: Euler angles (roll, pitch, yaw) and height h. Output: F_g (width 3).",
+            "F_g = m·g·(−sin θ, sin φ cos θ, cos φ cos θ). Falling off with height: g·(R / (R + h))², R = 6371 km.",
+            vec![n("m", "Mass m", "1000", "kg", "The same as the Rigid body's"), n("g", "Gravity g", "9.80665", "m/s²", "At sea level"), c("model", "Gravity", &["constant", "falls off with height"], "")]),
         d("XY", "XY graph", "Sinks", "Plots input 2 against input 1 (a phase plane or a trajectory).", "", vec![]),
         d("Display", "Display", "Sinks", "Shows the latest value of its input on the block.", "", vec![]),
         d("ToFile", "To file (CSV)", "Sinks", "Writes its inputs and time to a CSV file at the end of the run.", "The path may be relative to the model file.",
@@ -610,6 +625,9 @@ pub fn ports(b: &Block) -> (usize, usize) {
         "RobotArm2" => (1, 3),
         "RobotArm" => (if param(b, "ext") == "yes" { 2 } else { 1 }, 4),
         "Payload" => (3, 3),
+        "RigidBody6DOF" => (2, 6),
+        "Atmosphere" => (1, 4),
+        "Gravity" => (2, 1),
         "TaskScheduler" => (if param(b, "wait") == "yes" { 1 } else { 0 }, 2),
         "ArmTrajectory" => (0, 3),
         "ArmController" => (5, 1),
@@ -690,6 +708,9 @@ pub fn port_names(b: &Block) -> (Vec<String>, Vec<String>) {
         "RobotArm2" => (s(&["τ"]), s(&["q", "q̇", "tip"])),
         "RobotArm" => (s(&["τ", "F_tool"]), s(&["q", "q̇", "tool", "v_tool"])),
         "Payload" => (s(&["tool", "v_tool", "grip"]), s(&["p", "F_tool", "held"])),
+        "RigidBody6DOF" => (s(&["F", "M"]), s(&["x_e", "v_e", "φθψ", "v_b", "ω", "h"])),
+        "Atmosphere" => (s(&["h"]), s(&["T", "p", "ρ", "a"])),
+        "Gravity" => (s(&["φθψ", "h"]), s(&["F_g"])),
         "TaskScheduler" => (s(&["go"]), s(&["values", "step"])),
         "ArmTrajectory" => (vec![], s(&["q_ref", "q̇_ref", "q̈_ref"])),
         "ArmController" => (s(&["q_ref", "q̇_ref", "q̈_ref", "q", "q̇"]), s(&["τ"])),
@@ -800,6 +821,12 @@ pub fn label(b: &Block) -> String {
         "InvClarke" => "αβ→abc".into(),
         "Park" => "αβ→dq".into(),
         "InvPark" => "dq→αβ".into(),
+        "RigidBody6DOF" => "6 DOF".into(),
+        "Atmosphere" => match p("dT").trim() {
+            "" | "0" => "ISA".into(),
+            d => format!("ISA {}{d} K", if d.starts_with('-') { "" } else { "+" }),
+        },
+        "Gravity" => "m·g".into(),
         _ => String::new(),
     }
 }

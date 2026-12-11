@@ -26,6 +26,7 @@ export const TASKS: Task[] = [
   t("Write a block in Python (a formula, a custom controller)", "python block function code custom controller logic", "model", "Blocks", "Add Block"),
   t("Add a motor or a drive", "motor drive inverter pmsm induction dc", "modules", "Motors and Drives", "Motors"),
   t("Add a robot arm", "robot arm urdf joints manipulator", "modules", "Robotics", "Arms"),
+  t("Fly an aircraft (rigid body, atmosphere, gravity)", "flight aircraft plane airplane 6dof rigid body atmosphere air density gravity", "modules", "Flight", "Body and Air"),
   t("Draw a circuit (R, L, C, switches, diodes)", "electrical circuit resistor capacitor inductor diode switch converter", "modules", "Physical Parts", "Electrical"),
   t("Draw mechanics (inertias, gears, masses, springs)", "mechanical gear inertia mass spring damper friction rotational translational", "modules", "Physical Parts", "Rotational"),
   t("Draw heat flow (heat capacity, convection)", "thermal heat temperature cooling", "modules", "Physical Parts", "Thermal"),

@@ -6,7 +6,7 @@
   "tagline": "Model and simulate dynamic systems: block diagrams, control and motors.",
   "for": "Control, mechanical, electrical, process and mechatronics engineers, researchers and students.",
   "about": [
-    "Datum Sim models and simulates dynamic systems. You draw the system as blocks and wires: sources, transfer functions, state space, continuous and discrete PID controllers, lookup tables, and a motor library with DC, induction, synchronous, switched reluctance, BLDC and stepper motors, inverters, losses, thermal networks and transforms, and a robot arm module. Group blocks into subsystems, give them parameters of their own with a mask, and keep them in your own library. Then press Run and watch the signals on live scopes.",
+    "Datum Sim models and simulates dynamic systems. You draw the system as blocks and wires: sources, transfer functions, state space, continuous and discrete PID controllers, lookup tables, and a motor library with DC, induction, synchronous, switched reluctance, BLDC and stepper motors, inverters, losses, thermal networks and transforms, a robot arm module, and flight blocks: a rigid body with six degrees of freedom, the standard atmosphere and gravity. Group blocks into subsystems, give them parameters of their own with a mask, and keep them in your own library. Then press Run and watch the signals on live scopes.",
     "Five solvers cover everything from simple fixed-step runs to stiff systems; the variable-step solvers find switching times exactly. Discrete controllers run at their own sample times, and the diagram can colour every block by its rate. Motors come with typical values for low, medium and high voltage ratings. Scopes have measuring cursors, step-response marks and comparison of earlier runs, and a probe reads any wire after a run. Models also run from the command line and from Python, for scripts, batch studies and build servers. For control design the engine linearises the whole model between points you mark on wires: loop Bode plots with gain and phase margins, Nyquist, root locus, sensitivity and closed-loop responses. It finds operating points, tunes a PID with two sliders (speed and robustness) or a whole motor drive from the motor's data, and lets you move variables on sliders while the model runs, in real time if you like. Buses carry named signals, and loops without a state are solved. Parameter sweeps run in the app's own engine, and the solvers, main blocks, motors and analyses are checked against known answers. Robot arms with any number of joints, or loaded from URDF files, move in a 3D view, with inverse kinematics, model-based controllers, a gripper and a task scheduler for pick and place. Physical parts are drawn as they are built and joined by ports, in mechanics, electrical circuits, heat and hydraulics, and the app writes their equations; motors and robot joints connect to them."
   ],
   "steps": [
@@ -38,7 +38,7 @@
     "Scopes with two measuring cursors, step-response marks, comparison of the last five runs, stacked plots, and PNG or SVG pictures",
     "A signal probe: hover any wire after a run to read its value",
     "Wires that route themselves: move segments, branch from a wire, name signals; notes, block colours and Find on the diagram",
-    "167 blocks: sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, discrete control, motors, drives, robot arms and physical parts",
+    "170 blocks: sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, discrete control, motors, drives, robot arms, flight and physical parts",
     "Discrete control: discrete transfer function, state space, integrator and PID, rate transition, and sample-time colours on the diagram",
     "Motor library: DC (separately excited, shunt, series, compound), induction (squirrel-cage, double-cage, wound-rotor), synchronous (permanent-magnet, reluctance, wound-field with dampers), switched reluctance, BLDC and stepper",
     "Typical ratings for low, medium and high voltage motors, filled in with one choice",
@@ -121,10 +121,11 @@
     {
       "v": "0.7.x → 0.8",
       "title": "Flight",
-      "when": "Now (0.7.1)",
+      "when": "Now (0.7.2)",
       "items": [
         "Vector maths (cross and matrix products) and band-limited noise for turbulence (0.7.1)",
-        "A six-degree-of-freedom rigid body, a standard atmosphere, aerodynamics and a propeller, as blocks",
+        "A six-degree-of-freedom rigid body, a standard atmosphere and gravity, as blocks, checked against known answers (0.7.2)",
+        "Aerodynamics and a propeller, as blocks",
         "An invented light trainer aircraft to fly, with its data as model variables",
         "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes",
         "Wind, gusts and sensors, an autopilot you can open, and a mission flown from a script",

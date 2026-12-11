@@ -24,6 +24,7 @@ pub mod pyblock;
 pub mod multibody;
 pub mod urdf;
 pub mod nameplate;
+pub mod flight;
 pub mod robot;
 pub mod setup;
 pub mod route;

@@ -46,7 +46,6 @@ export const FEATS: Feat[] = [
   f("os", "view", "Reach", "0.13.1", "Linux and macOS", "info", "Installers for Linux and macOS."),
   f("fast", "simulate", "Solver", "0.13.2", "Fast Mode", "run", "A compiled run mode for big models."),
   f("variants", "model", "Signals", "0.13.3", "Variants", "sub", "Switchable subsystems, and a comparison of two model files."),
-  f("flight", "modules", "Modules", "0.7.2", "Flight", "motor", "A module for aircraft: a six-degree-of-freedom body, atmosphere, aerodynamics, propeller, sensors and autopilot loops, with a light-plane example."),
   f("vehicle", "modules", "Modules", "later", "Vehicle", "motor", "A module for electric vehicles: drive cycle, battery, motor and driveline."),
   f("bench", "modules", "Hardware", "later", "Hardware Bench", "run", "Connect the model to real controllers and sensors, with the planned Datum bench app."),
 ];
