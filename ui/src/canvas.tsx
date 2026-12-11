@@ -68,7 +68,7 @@ const glyph = (kind: string, w: number, h: number): JSX.Element | null => {
     case "Sine": return P(`M${x0} ${cy}C${x0 + gw / 6} ${y1 - 4} ${cx - gw / 6} ${y1 - 4} ${cx} ${cy}S${x1 - gw / 6} ${y0 + 4} ${x1} ${cy}`);
     case "Pulse": return P(`M${x0} ${y0}H${x0 + gw * .2}V${y1}H${x0 + gw * .45}V${y0}H${x0 + gw * .7}V${y1}H${x1}`);
     case "Clock": return <><circle cx={cx} cy={cy} r={Math.min(gw, gh) / 2 + 2} class="bglyph" />{P(`M${cx} ${cy}V${cy - 6}M${cx} ${cy}H${cx + 5}`)}</>;
-    case "Noise": return P(`M${x0} ${cy}l3 -6l3 9l3 -12l3 14l3 -8l3 5l3 -9l3 11l3 -4l3 2`);
+    case "Noise": case "BandNoise": return P(`M${x0} ${cy}l3 -6l3 9l3 -12l3 14l3 -8l3 5l3 -9l3 11l3 -4l3 2`);
     case "Saturation": return P(`M${x0} ${y0}H${cx - gw / 5}L${cx + gw / 5} ${y1}H${x1}`);
     case "DeadZone": return P(`M${x0} ${y0}L${cx - gw / 5} ${cy}H${cx + gw / 5}L${x1} ${y1}`);
     case "Relay": return P(`M${x0} ${y0}H${cx + 4}V${y1}H${x1}M${x1 - 6} ${y1}H${cx - 4}V${y0}`);

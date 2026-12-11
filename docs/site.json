@@ -38,7 +38,7 @@
     "Scopes with two measuring cursors, step-response marks, comparison of the last five runs, stacked plots, and PNG or SVG pictures",
     "A signal probe: hover any wire after a run to read its value",
     "Wires that route themselves: move segments, branch from a wire, name signals; notes, block colours and Find on the diagram",
-    "164 blocks: sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, discrete control, motors, drives, robot arms and physical parts",
+    "167 blocks: sources, math, transfer functions, state space, PID, delays, discontinuities, lookup tables, discrete control, motors, drives, robot arms and physical parts",
     "Discrete control: discrete transfer function, state space, integrator and PID, rate transition, and sample-time colours on the diagram",
     "Motor library: DC (separately excited, shunt, series, compound), induction (squirrel-cage, double-cage, wound-rotor), synchronous (permanent-magnet, reluctance, wound-field with dampers), switched reluctance, BLDC and stepper",
     "Typical ratings for low, medium and high voltage motors, filled in with one choice",
@@ -121,9 +121,9 @@
     {
       "v": "0.7.x → 0.8",
       "title": "Flight",
-      "when": "Next",
+      "when": "Now (0.7.1)",
       "items": [
-        "Vector maths (cross and matrix products) and band-limited noise for turbulence",
+        "Vector maths (cross and matrix products) and band-limited noise for turbulence (0.7.1)",
         "A six-degree-of-freedom rigid body, a standard atmosphere, aerodynamics and a propeller, as blocks",
         "An invented light trainer aircraft to fly, with its data as model variables",
         "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes",

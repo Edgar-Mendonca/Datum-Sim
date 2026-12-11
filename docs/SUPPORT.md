@@ -12,18 +12,18 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-164 blocks in 17 groups: 118 verified, 13 in a verified example, 0 unit-tested, 33 shipped. 5 solvers, 32 worked examples, 72 verification tests.
+167 blocks in 17 groups: 122 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 32 worked examples, 76 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Sources | 13 | 10 | 0 | 0 | 3 |
-| Math | 10 | 6 | 0 | 0 | 4 |
+| Sources | 14 | 11 | 0 | 0 | 3 |
+| Math | 12 | 8 | 0 | 0 | 4 |
 | Continuous | 7 | 4 | 1 | 0 | 2 |
 | Discontinuities | 5 | 2 | 1 | 0 | 2 |
 | Discrete | 7 | 7 | 0 | 0 | 0 |
 | Routing | 8 | 7 | 0 | 0 | 1 |
 | Sinks | 6 | 1 | 0 | 0 | 5 |
-| Lookup tables | 2 | 1 | 0 | 0 | 1 |
+| Lookup tables | 2 | 2 | 0 | 0 | 0 |
 | Robot arm | 16 | 10 | 3 | 0 | 3 |
 | Subsystems | 3 | 1 | 2 | 0 | 0 |
 | Motors | 17 | 16 | 0 | 0 | 1 |
@@ -40,7 +40,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Constant | `Constant` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 34 more |
+| Constant | `Constant` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 37 more |
 | Step | `Step` | Verified | `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations`, `verify::discrete_pid_derivative_and_windup` and 14 more |
 | Ramp | `Ramp` | Verified | `verify::encoder_quantises` |
 | Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::python_block`, `verify::signal_backlash` and 1 more |
@@ -52,6 +52,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Triangle wave | `Triangle` | Verified | `verify::periodic_sources` |
 | Chirp (frequency sweep) | `Chirp` | Verified | `verify::periodic_sources` |
 | Repeating sequence | `RepSeq` | Verified | `verify::periodic_sources` |
+| Band-limited white noise | `BandNoise` | Verified | `verify::band_limited_noise` |
 | Random noise | `Noise` | Shipped |  |
 
 ### Math
@@ -66,6 +67,8 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Sign | `Sign` | Shipped |  |
 | Min / Max | `MinMax` | Shipped |  |
 | Python block | `PyBlock` | Verified | `verify::python_block` |
+| Cross product | `Cross` | Verified | `verify::cross_product` |
+| Matrix product | `MatMul` | Verified | `verify::matrix_product` |
 | Function | `Fcn` | Verified | `verify::algebraic_loops_solved`, `verify::payload_grasp_and_release`, `verify::srm_torque_and_energy` and 1 more |
 | Saturation | `Saturation` | Verified | `verify::static_blocks` |
 
@@ -121,7 +124,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors`, `verify::bldc_no_load_speed` and 50 more |
+| Scope | `Scope` | Verified | `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors`, `verify::band_limited_noise` and 54 more |
 | XY graph | `XY` | Shipped |  |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -132,7 +135,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | 1-D lookup table | `Lookup1D` | Verified | `verify::static_blocks` |
-| 2-D lookup table | `Lookup2D` | Shipped |  |
+| 2-D lookup table | `Lookup2D` | Verified | `verify::lookup_2d` |
 
 ### Robot arm
 
@@ -291,7 +294,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | --- | --- | --- | --- |
 | Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::arm_controllers_and_motors` and 48 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
-| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::bus_picks_by_name`, `verify::first_order_step_all_solvers`, `verify::live_change_matches_a_step` and 5 more |
+| Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::band_limited_noise`, `verify::bus_picks_by_name`, `verify::cross_product` and 9 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |
 | Euler, fixed step | `euler` | Verified | `verify::first_order_step_all_solvers` |
 

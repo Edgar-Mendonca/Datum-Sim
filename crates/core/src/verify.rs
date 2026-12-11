@@ -2493,4 +2493,112 @@ mod tests {
         assert_eq!(kind(a), "RotBacklash");
         assert_eq!(kind(b), "Backlash");
     }
+
+    /// Cross product (0.7.1) against hand results: x × y = z, and (1, 2, 3) × (4, 5, 6) = (−3, 6, −3).
+    #[test]
+    fn cross_product() {
+        for (a, b, want) in [("[1 0 0]", "[0 1 0]", [0.0, 0.0, 1.0]), ("[1 2 3]", "[4 5 6]", [-3.0, 6.0, -3.0])] {
+            let mut m = Mk::new(1.0, "rk4");
+            let ca = m.add("Constant", &[("value", a)]);
+            let cb = m.add("Constant", &[("value", b)]);
+            let x = m.add("Cross", &[]);
+            let sc = m.add("Scope", &[]);
+            m.wire(ca, 0, x, 0);
+            m.wire(cb, 0, x, 1);
+            m.wire(x, 0, sc, 0);
+            let r = m.run();
+            for (k, w) in want.iter().enumerate() {
+                assert_eq!(last(&r, k), *w, "{a} × {b}");
+            }
+        }
+        // Wrong widths are refused with a reason.
+        let mut m = Mk::new(1.0, "rk4");
+        let ca = m.add("Constant", &[("value", "[1 2]")]);
+        let x = m.add("Cross", &[]);
+        m.wire(ca, 0, x, 0);
+        m.wire(ca, 0, x, 1);
+        let e = simulate(&m.d.m, None, &none()).unwrap_err();
+        assert!(e.iter().any(|i| i.msg.contains("width 3")), "{e:?}");
+    }
+
+    /// Matrix product (0.7.1): a 2×3 by a 3×2 against the hand product, and a 90° rotation about z
+    /// turning x into y.
+    #[test]
+    fn matrix_product() {
+        for (a, b, rows, cols, want) in [
+            ("[1 2 3 4 5 6]", "[1 2 3 4 5 6]", "2", "2", vec![22.0, 28.0, 49.0, 64.0]),
+            ("[0 -1 0 1 0 0 0 0 1]", "[1 0 0]", "3", "1", vec![0.0, 1.0, 0.0]),
+        ] {
+            let mut m = Mk::new(1.0, "rk4");
+            let ca = m.add("Constant", &[("value", a)]);
+            let cb = m.add("Constant", &[("value", b)]);
+            let x = m.add("MatMul", &[("rows", rows), ("cols", cols)]);
+            let sc = m.add("Scope", &[]);
+            m.wire(ca, 0, x, 0);
+            m.wire(cb, 0, x, 1);
+            m.wire(x, 0, sc, 0);
+            let r = m.run();
+            assert_eq!(r.y.len(), want.len());
+            for (k, w) in want.iter().enumerate() {
+                assert_eq!(last(&r, k), *w, "{a} · {b}");
+            }
+        }
+        let mut m = Mk::new(1.0, "rk4");
+        let ca = m.add("Constant", &[("value", "[1 2 3 4 5 6]")]);
+        let x = m.add("MatMul", &[("rows", "2"), ("cols", "1")]);
+        m.wire(ca, 0, x, 0);
+        m.wire(ca, 0, x, 1);
+        let e = simulate(&m.d.m, None, &none()).unwrap_err();
+        assert!(e.iter().any(|i| i.msg.contains("must be 3×1")), "{e:?}");
+    }
+
+    /// Band-limited white noise (0.7.1): variance PSD/ts and mean 0 over 20 000 samples (within
+    /// 4 % and 0.03 σ), no correlation from one sample to the next or between two elements
+    /// (|ρ| < 0.03), and the same seed gives the same signal.
+    #[test]
+    fn band_limited_noise() {
+        let run = |seed: &str| {
+            let mut m = Mk::new(200.0, "rk4");
+            m.d.apply(Op::SetSim { sim: { let mut s = m.d.m.sim.clone(); s.step = 0.01; s } }).unwrap();
+            let n = m.add("BandNoise", &[("psd", "[0.1 0.4]"), ("ts", "0.01"), ("seed", seed)]);
+            let sc = m.add("Scope", &[]);
+            m.wire(n, 0, sc, 0);
+            m.run()
+        };
+        let r = run("3");
+        // One value per sample: the samples at t = 0, 0.01, …
+        let take = |k: usize| -> Vec<f64> { r.t.iter().zip(&r.y[k]).filter(|(t, _)| ((*t / 0.01) - (*t / 0.01).round()).abs() < 1e-6).map(|(_, y)| *y).collect() };
+        let (a, b) = (take(0), take(1));
+        assert!(a.len() >= 20000, "{} samples", a.len());
+        let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+        let var = |v: &[f64]| { let m = mean(v); v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / v.len() as f64 };
+        let corr = |x: &[f64], y: &[f64]| { let (mx, my) = (mean(x), mean(y)); x.iter().zip(y).map(|(p, q)| (p - mx) * (q - my)).sum::<f64>() / x.len() as f64 / (var(x) * var(y)).sqrt() };
+        for (v, psd) in [(&a, 0.1), (&b, 0.4)] {
+            let want = psd / 0.01;
+            assert!((var(v) / want - 1.0).abs() < 0.04, "variance {} not {want}", var(v));
+            assert!(mean(v).abs() < 0.03 * want.sqrt(), "mean {}", mean(v));
+            assert!(corr(&v[1..], &v[..v.len() - 1]).abs() < 0.03, "lag-1 correlation");
+        }
+        assert!(corr(&a, &b).abs() < 0.03, "the elements are independent");
+        assert_eq!(run("3").y, r.y, "same seed, same signal");
+        assert_ne!(run("4").y, r.y);
+    }
+
+    /// The 2-D lookup table against known answers: exact at the breakpoints, bilinear between
+    /// them, ends held. Table f = x² + y at x = 0, 1, 2 and y = 0, 10.
+    #[test]
+    fn lookup_2d() {
+        for (x, y, want) in [("2", "10", 14.0), ("1", "0", 1.0), ("0.5", "5", 5.5), ("1.5", "2.5", 5.0), ("3", "20", 14.0), ("-1", "-5", 0.0)] {
+            let mut m = Mk::new(1.0, "rk4");
+            let cx = m.add("Constant", &[("value", x)]);
+            let cy = m.add("Constant", &[("value", y)]);
+            let l = m.add("Lookup2D", &[("x", "[0 1 2]"), ("y", "[0 10]"), ("table", "[0 10; 1 11; 4 14]")]);
+            let sc = m.add("Scope", &[]);
+            m.wire(cx, 0, l, 0);
+            m.wire(cy, 0, l, 1);
+            m.wire(l, 0, sc, 0);
+            let r = m.run();
+            assert!((last(&r, 0) - want).abs() < 1e-12, "f({x}, {y}) = {} not {want}", last(&r, 0));
+        }
+    }
 }

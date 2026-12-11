@@ -152,6 +152,9 @@ pub fn library() -> Vec<Def> {
             vec![n("amp", "Amplitude", "1", "", ""), n("f0", "Start frequency f0", "0.1", "Hz", ""), n("f1", "End frequency f1", "10", "Hz", ""), n("T", "Sweep time", "10", "s", "")]),
         d("RepSeq", "Repeating sequence", "Sources", "A pattern of times and values repeated for ever: a sawtooth, a drive cycle, a test profile.", "Times start at 0 and increase; the last time is the period. Values are interpolated linearly and every point is hit exactly.",
             vec![n("times", "Times", "[0 1 2]", "s", "From 0; the last is the period"), n("values", "Values", "[0 1 0]", "", "One per time")]),
+        d("BandNoise", "Band-limited white noise", "Sources", "White noise of a set power spectral density, held for each sample time: turbulence, sensor noise.",
+            "Each sample is normal with variance PSD / sample time, so the spectrum is flat at the PSD up to half the sample rate. A vector of PSDs gives one independent signal per element. Same seed, same sequence.",
+            vec![n("psd", "Noise power (PSD)", "0.1", "", "Per Hz; a vector gives one signal per element"), n("ts", "Sample time", "0.01", "s", "Faster than the dynamics it drives"), n("seed", "Seed", "1", "", "")]),
         d("Noise", "Random noise", "Sources", "Normally distributed random numbers, held for each sample time.", "Same seed, same sequence: runs are repeatable.",
             vec![n("mean", "Mean", "0", "", ""), n("sd", "Standard deviation", "1", "", ""), n("ts", "Sample time", "0.1", "s", ""), n("seed", "Seed", "1", "", "")]),
         // Math
@@ -169,6 +172,9 @@ pub fn library() -> Vec<Def> {
         d("PyBlock", "Python block", "Math", "A block whose output is a Python function of time and its input: def f(t, u): return …. For what the library does not have: a lookup from a formula, a custom controller, logic.",
             "u is the input as a NumPy array (u[0] for a scalar); return a number, or a list of 'output width' numbers. np and math are ready. Sample time 0: f is called at every solver evaluation, so it must not keep state. A sample time > 0: f is called once per sample, in order, so it may keep state in globals (a discrete controller). It runs in the app's Python, slower than built-in blocks.",
             vec![code("code", "Code", "def f(t, u):\n    return 2 * u[0]\n", "Define f(t, u)"), n("width", "Output width", "1", "", "How many numbers f returns"), n("ts", "Sample time", "0", "s", "0 = every evaluation (continuous)")]),
+        d("Cross", "Cross product", "Math", "The cross product a × b of two 3-element vectors.", "Input 1 is a, input 2 is b, both of width 3 and in the same axes. Output: (a₂b₃ − a₃b₂, a₃b₁ − a₁b₃, a₁b₂ − a₂b₁).", vec![]),
+        d("MatMul", "Matrix product", "Math", "The matrix product A·B of two signals.", "A signal holds a matrix row by row. Give the rows of A; A's columns are its width ÷ rows, and B must have that many rows. Example: a 3×3 rotation matrix (width 9) times a vector (width 3) gives a vector.",
+            vec![n("rows", "Rows of A", "3", "", ""), n("cols", "Columns of B", "1", "", "1 for a vector")]),
         d("Fcn", "Function", "Math", "Any expression of the inputs u1, u2, … (or u) and time t.", "Example: u1*sin(t) + if(u2 > 0, 1, -1). Model variables can be used too. Functions: sin cos tan exp log sqrt abs min max sat if atan2 …",
             vec![t("expr", "Expression", "u^2", "Uses u (or u1, u2, …) and t"), n("n", "Inputs", "1", "", "")]),
         d("Saturation", "Saturation", "Math", "Limits the input between a lower and an upper bound.", "",
@@ -585,10 +591,10 @@ pub fn ports(b: &Block) -> (usize, usize) {
         return crate::physical::signals_of(&b.kind);
     }
     match b.kind.as_str() {
-        "Constant" | "Step" | "Ramp" | "Sine" | "Pulse" | "Clock" | "Table" | "FromFile" | "Noise" | "Inport" => (0, 1),
+        "Constant" | "Step" | "Ramp" | "Sine" | "Pulse" | "Clock" | "Table" | "FromFile" | "Noise" | "BandNoise" | "Inport" => (0, 1),
         "Sum" => (param(b, "signs").chars().filter(|c| *c == '+' || *c == '-').count().clamp(1, 32), 1),
         "Product" => (param(b, "ops").chars().filter(|c| *c == '*' || *c == '/').count().clamp(1, 32), 1),
-        "Divide" | "Lookup2D" => (2, 1),
+        "Divide" | "Lookup2D" | "Cross" | "MatMul" => (2, 1),
         "Integrator" | "DiscreteIntegrator" => (if param(b, "reset") == "none" || param(b, "reset").is_empty() { 1 } else { 2 }, 1),
         "Square" | "Triangle" | "Chirp" | "RepSeq" | "From" => (0, 1),
         "Goto" | "Terminator" => (1, 0),
@@ -764,6 +770,8 @@ pub fn label(b: &Block) -> String {
         "Gain" => p("k"),
         "Sum" => p("signs"),
         "Product" => p("ops"),
+        "Cross" => "a × b".into(),
+        "MatMul" => "A·B".into(),
         "Fcn" => p("expr"),
         "TransferFcn" => format!("{}\n{}", p("num"), p("den")),
         "ZPK" => format!("{}·({})\n({})", p("k"), p("zeros"), p("poles")),

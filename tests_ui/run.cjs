@@ -161,6 +161,8 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the library has the thermal parts", await libCat("Thermal") && await libHas("Heat capacity", "Radiation") && fix.library.blocks.filter(b => b.cat === "Thermal" && !b.planned).length === 9);
   // 0.5.6: the hydraulic parts; no "coming" group is left.
   check("the library has the hydraulic parts", await libCat("Hydraulic") && await libHas("Cylinder", "Relief valve") && !(await libCat("Physical (coming)")) && fix.library.blocks.filter(b => b.cat === "Hydraulic" && !b.planned).length === 11);
+  // 0.7.1: vector maths and band-limited noise (for the flight module), and both backlash blocks (0.6.12).
+  check("the library has the cross and matrix products, band-limited noise and both backlash blocks", await libHas("Cross product", "Matrix product", "Band-limited white noise", "Rotational backlash") && fix.library.blocks.filter(b => b.kind === "Backlash" || b.kind === "RotBacklash").length === 2);
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
   // 0.6.1: the library in four families; at first the signal blocks are open and the other

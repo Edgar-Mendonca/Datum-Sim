@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.1 — 2026-12-11
+
+The first step of the flight stage: three general-purpose blocks that the aircraft model will need.
+
+- **Cross product** (Math): a × b of two 3-element vectors, for example a moment from an arm and a force.
+- **Matrix product** (Math): A · B of two signals that hold matrices row by row. You give the rows of A and the columns of B. For example, a 3×3 rotation matrix times a vector rotates the vector. Sizes that don't fit are refused with the sizes expected.
+- **Band-limited white noise** (Sources): white noise at a set power spectral density, held for each sample time, for turbulence and sensor noise. A vector of powers gives independent signals, and the same seed gives the same signal.
+- All three, and the 2-D lookup table, are now checked against known answers. The support matrix lists the tests.
+
+Next: the six-degree-of-freedom rigid body and the standard atmosphere (0.7.2).
+
 ## 0.7.0 — 2026-12-11
 
 The scripting stage is complete, with its verification record and a new check on every release.

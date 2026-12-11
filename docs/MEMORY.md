@@ -241,7 +241,8 @@
 | 0.6.11 | Setup parity: the setup script runs inside `compile::compile` (`compile::prepare`; `setup.rs` with one long-lived `py/setup_runner.py` process, 60 s limit, answers cached per script and inputs), so Run, sweeps (per case), the check, analyses, live tuning, the CLI and Python agree; order model → setup → the run's overrides; the CLI uses DATUM_PYTHON or the installed app's Python (`%LOCALAPPDATA%/com.edgarmendonca.datumsim/runtime/N`), else stops with a clear message; every run keeps its `Inputs` (engine version, each variable's value and source, the setup outcome, the settings), in the run JSON, Python `Results.inputs` and the Results page | ✅ |
 | 0.6.12 | README and support matrix generated from the source (`support.rs`, `examples/support.rs` → `docs/SUPPORT.md` and the README's facts block; `support_is_current` fails when stale, and checks site.json's counts); the signal Backlash fixed (the rotational one is now `RotBacklash`, old files upgraded); `model::SOLVERS` owns the solver list | ✅ |
 | 0.7.0 | Milestone: the scripting verification record (`docs/verification/2026-12-11-scripting.md`); the smoke test of the real bridge (`src-tauri/src/smoke.rs`, `ui/src/smoke.ts`; `datum-sim --smoke FILE`), run on the installed app by `release.yml` before publishing; the sweep dialog's plain lists fixed | ✅ |
-| 0.7.1–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
+| 0.7.1 | Cross product (`Cross`), matrix product (`MatMul`, matrices row by row), band-limited white noise (`BandNoise`, variance PSD/ts, one seeded sequence per element); known-answer tests for them and for the 2-D lookup table | ✅ |
+| 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.10.1–0.11.0 | Stage V: diagnostics and reference cases | ⬜ |
@@ -616,6 +617,21 @@
 - **Bug: the sweep dialog refused its own example** ("0.1 0.5 1"): `sweep::values` evaluated the text as one expression. Now a plain list is read as a vector; the command line's `--values` uses the same parser (so it also takes `linspace`). Test `sweep::value_lists`.
 - Wrote `docs/verification/2026-12-11-scripting.md` (the console, setup scripts on every path, the Python block, building from code, the .m import, sweep values, the support matrix, the real bridge). Counts in this session: 135 Rust tests, 24 Python tests, 148 UI checks, clippy and cargo deny clean.
 - **The installed Windows app passed the smoke test** in the 0.7.0 release job (windows-latest, silent install to a temporary folder): 8 of 8 steps, the bundled Python 3.13.17 unpacked on first use (the check step took 10 s), the setup script gave ζ = 0.42164, numpy, scipy and control loaded; then the release was published. Not verified: macOS and Linux installers.
+
+### 2026-12-11: Session 9 continued (0.7.1, vector maths and band-limited noise)
+- The user: "go ahead with 0.7.1", the first step of stage FL (`docs/PLAN-flight.md`).
+- New blocks, general purpose, for the 6-DOF body and turbulence to come:
+  - **Cross product** (`Cross`, Math): two 3-vectors.
+  - **Matrix product** (`MatMul`, Math): a signal holds a matrix row by row. Parameters are the rows of A and the columns of B; A's columns follow from its width. Wrong widths are refused with the sizes expected.
+  - **Band-limited white noise** (`BandNoise`, Sources): each element is the existing Noise generator with σ = √(PSD/ts). Each element gets its own seed (seed + 7919·k).
+- Decision: matrices travel as flat signals, row by row, as the Gain block's matrix form already assumes. There is no new matrix signal type.
+- Tests (`verify.rs`):
+  - `cross_product` (x × y = z, (1,2,3) × (4,5,6) = (−3, 6, −3), wrong widths refused);
+  - `matrix_product` (2×3 · 3×2 by hand, a 90° rotation turns x into y, wrong sizes refused);
+  - `band_limited_noise` (variance within 4 % and mean within 0.03 σ over 20 000 samples, lag-1 and cross-element correlation below 0.03, same seed same signal);
+  - `lookup_2d` (exact at breakpoints, bilinear between, ends held; it had no known-answer test).
+- UI check: the library has the three blocks and both backlash blocks.
+- Real app: a model built through the Python API (a moment = arm × force, rotated 90° about z, and a gust) draws with the new labels and runs: (−9.81, 0, 0), as by hand.
 
 ## 5. Known limits and next steps
 

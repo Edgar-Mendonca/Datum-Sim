@@ -40,12 +40,12 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 ### In numbers
 
 <!-- facts:start (generated: cargo run -p datum-core --example support) -->
-**164 blocks** in 17 groups, **5 solvers** and **32 worked examples**. 118 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
+**167 blocks** in 17 groups, **5 solvers** and **32 worked examples**. 122 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
 
 | Group | Blocks |
 | --- | --- |
-| Sources | Constant, Step, Ramp, Sine wave, Pulse, Clock, From table, From file (CSV), Square wave, Triangle wave, Chirp (frequency sweep), Repeating sequence, Random noise |
-| Math | Gain, Sum, Product, Divide, Abs, Sign, Min / Max, Python block, Function, Saturation |
+| Sources | Constant, Step, Ramp, Sine wave, Pulse, Clock, From table, From file (CSV), Square wave, Triangle wave, Chirp (frequency sweep), Repeating sequence, Band-limited white noise, Random noise |
+| Math | Gain, Sum, Product, Divide, Abs, Sign, Min / Max, Python block, Cross product, Matrix product, Function, Saturation |
 | Continuous | Integrator, Derivative, Transfer function, Zero-pole-gain, State space, PID controller, Transport delay |
 | Discontinuities | Dead zone, Rate limiter, Relay, Backlash, Quantiser |
 | Discrete | Zero-order hold, Unit delay, Discrete transfer function, Discrete state space, Discrete integrator, Discrete PID, Rate transition |

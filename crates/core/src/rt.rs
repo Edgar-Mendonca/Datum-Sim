@@ -411,6 +411,65 @@ impl Rt for Noise {
     cb!();
 }
 
+/// Band-limited white noise (0.7.1): one held normal sequence per element, variance PSD / ts.
+#[derive(Clone)]
+struct BandNoise(Vec<Noise>);
+impl Rt for BandNoise {
+    fn rate(&self) -> Rate {
+        self.0[0].rate()
+    }
+    fn init(&mut self, x: &mut [f64]) {
+        self.0.iter_mut().for_each(|n| n.init(x));
+    }
+    fn out(&self, _: &Ctx, _: &[f64], _: &[f64], y: &mut [f64]) {
+        for (k, n) in self.0.iter().enumerate() {
+            y[k] = n.val;
+        }
+    }
+    fn feed(&self) -> bool {
+        false
+    }
+    fn update(&mut self, c: &Ctx, x: &mut [f64], u: &[f64]) {
+        self.0.iter_mut().for_each(|n| n.update(c, x, u));
+    }
+    fn next_hit(&self, t: f64) -> f64 {
+        self.0[0].next_hit(t)
+    }
+    cb!();
+}
+
+/// a × b of two 3-vectors (0.7.1).
+#[derive(Clone)]
+struct Cross;
+impl Rt for Cross {
+    fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        let (a, b) = (&u[0..3], &u[3..6]);
+        y[0] = a[1] * b[2] - a[2] * b[1];
+        y[1] = a[2] * b[0] - a[0] * b[2];
+        y[2] = a[0] * b[1] - a[1] * b[0];
+    }
+    cb!();
+}
+
+/// A·B of two signals holding matrices row by row (0.7.1): A is n×m, B is m×p.
+#[derive(Clone)]
+struct MatMul {
+    n: usize,
+    m: usize,
+    p: usize,
+}
+impl Rt for MatMul {
+    fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
+        let (a, b) = (&u[..self.n * self.m], &u[self.n * self.m..]);
+        for i in 0..self.n {
+            for j in 0..self.p {
+                y[i * self.p + j] = (0..self.m).map(|k| a[i * self.m + k] * b[k * self.p + j]).sum();
+            }
+        }
+    }
+    cb!();
+}
+
 pub(crate) fn is_hit(t: f64, ts: f64) -> bool {
     let k = (t / ts).round();
     (t - k * ts).abs() <= 1e-9 * ts.max(t.abs() * 1e-3)
@@ -1237,6 +1296,37 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Result<(Box<dyn Rt>, Vec<usize
             one(Box::new(tb), w)
         }
         "Noise" => one(Box::new(Noise { mean: p.s("mean")?, sd: p.s("sd")?, ts: p.pos("ts")?, seed: p.s("seed")?.abs() as u64, state: 1, val: 0.0 }), 1),
+        "BandNoise" => {
+            let (psd, ts, seed) = (p.v("psd")?, p.pos("ts")?, p.s("seed")?.abs() as u64);
+            if psd.is_empty() || psd.iter().any(|x| *x < 0.0) {
+                return Err("the noise power must be one or more numbers ≥ 0".into());
+            }
+            let gens: Vec<Noise> = psd.iter().enumerate().map(|(k, q)| Noise { mean: 0.0, sd: (q / ts).sqrt(), ts, seed: seed.wrapping_add(7919 * k as u64), state: 1, val: 0.0 }).collect();
+            let w = gens.len();
+            one(Box::new(BandNoise(gens)), w)
+        }
+        "Cross" => {
+            if iw.len() != 2 || iw.iter().any(|w| *w != 3) {
+                return Err(format!("both inputs must have width 3 (they have {iw:?})"));
+            }
+            one(Box::new(Cross), 3)
+        }
+        "MatMul" => {
+            let (n, pc) = (p.s("rows")?, p.s("cols")?);
+            if !(n >= 1.0 && pc >= 1.0 && n.fract() == 0.0 && pc.fract() == 0.0) {
+                return Err("the rows of A and the columns of B must be whole numbers ≥ 1".into());
+            }
+            let (n, pc) = (n as usize, pc as usize);
+            let (wa, wb) = (iw.first().cloned().unwrap_or(1), iw.get(1).cloned().unwrap_or(1));
+            if wa % n != 0 {
+                return Err(format!("A has width {wa}, which is not {n} rows"));
+            }
+            let m = wa / n;
+            if wb != m * pc {
+                return Err(format!("A is {n}×{m}, so B must be {m}×{pc} (width {}), but it has width {wb}", m * pc));
+            }
+            one(Box::new(MatMul { n, m, p: pc }), n * pc)
+        }
         "Gain" => {
             let k = p.mat("k")?;
             if k.is_empty() {
