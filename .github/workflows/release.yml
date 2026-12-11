@@ -67,6 +67,26 @@ jobs:
           npx tauri build --bundles nsis --config src-tauri/tauri.release.conf.json
           cp target/release/bundle/nsis/*-setup.exe "out/DatumSim-$V-setup.exe"
           cd out && sha256sum "DatumSim-$V-setup.exe" > SHA256SUMS.txt && cat SHA256SUMS.txt && ls -la
+      - name: Smoke test of the installed app (0.7.0; the real bridge, its Python and resources)
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "DatumSimSmoke"
+          $report = Join-Path $env:RUNNER_TEMP "smoke.json"
+          $i = Start-Process -FilePath "out/DatumSim-$env:V-setup.exe" -ArgumentList '/S', "/D=$dir" -PassThru -Wait
+          if ($i.ExitCode -ne 0) { throw "The installer failed (exit $($i.ExitCode))" }
+          $exe = Get-ChildItem $dir -Filter *.exe | Where-Object { $_.Name -notmatch 'uninstall|cli' } | Select-Object -First 1
+          Write-Host "Installed $($exe.FullName)"
+          $a = Start-Process -FilePath $exe.FullName -ArgumentList '--smoke', $report -PassThru
+          if (-not $a.WaitForExit(960000)) { $a.Kill(); throw "The smoke test did not finish" }
+          if (Test-Path $report) { Get-Content $report } else { Write-Host "No report written" }
+          if ($a.ExitCode -ne 0) { throw "The smoke test failed (exit $($a.ExitCode))" }
+          Start-Process -FilePath (Join-Path $dir "uninstall.exe") -ArgumentList '/S' -Wait
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-report
+          path: ${{ runner.temp }}/smoke.json
+          if-no-files-found: ignore
       - name: Release notes from CHANGELOG.md
         shell: bash
         run: |

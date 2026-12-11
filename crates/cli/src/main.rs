@@ -96,7 +96,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--save" => a.save = Some(val(&mut i, f)?),
             "--var" => a.var = Some(val(&mut i, f)?),
             "--values" => {
-                a.values = val(&mut i, f)?.split(',').map(|s| s.trim().parse::<f64>().map_err(|_| format!("--values: '{s}' is not a number"))).collect::<Result<_, _>>()?;
+                a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
             "--version" | "--help" | "-h" => a.pos.push(f.to_string()),
             _ if f.starts_with("--") => return Err(format!("Unknown option {f}. Try datum-sim-cli help.")),

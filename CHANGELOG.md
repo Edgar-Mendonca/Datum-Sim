@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 — 2026-12-11
+
+The scripting stage is complete, with its verification record and a new check on every release.
+
+- **Verification record for scripting** (`docs/verification/2026-12-11-scripting.md`): the Python console, setup scripts on every path, the Python block, building models from code, the .m import and the support matrix, each with the test that checks it and what was not verified.
+- **Every release is smoke-tested as installed.** Before a release is published, the build is installed on a clean Windows machine and started in a test mode. There it opens the scripting example, checks it, runs it with its setup script, runs a sweep, runs NumPy in the console and asks the analysis engine for its versions, all through the app's real connections and its bundled Python. If any step fails, nothing is published.
+- **Fixed: the sweep dialog refused its own example.** Values typed as a plain list (`0.1 0.5 1`, or `1, 2, 3`) gave an error; only `[0.1 0.5 1]` worked. All of these forms work now, and the command line's `--values` accepts the same forms, including `linspace(0.1, 1, 5)`.
+
+Next: stage FL, a light aircraft simulated in six degrees of freedom (0.7.1 → 0.8.0).
+
 ## 0.6.12 — 2026-12-11
 
 The README and a support matrix now come from the source, so they cannot drift from the app.

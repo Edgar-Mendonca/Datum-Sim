@@ -20,6 +20,7 @@ import { Backstage, update, checkUpdate } from "./backstage";
 import { Canvas, fit, zoom } from "./canvas";
 import { Inspector, LibGhost } from "./panels";
 import { ScopesPage, ResultsPage } from "./scope";
+import { runSmoke } from "./smoke";
 import { Browser, CtxBar, BottomPanel } from "./frame";
 import { Menu, Toast, Icon } from "./ui";
 import { LivePanel } from "./control";
@@ -80,6 +81,8 @@ const App = () => {
       setOut(await invoke<Out>("state"));
       refreshView();
       wireRunEvents();
+      // The smoke test of the packaged app (0.7.0): no files, recovery or update check.
+      if (await invoke<string | null>("smoke_target")) { runSmoke(); return; }
       const start = await invoke<string | null>("startup_file");
       if (start) { await loadOut("open", { path: start }); setTimeout(fit, 80); }
       const rec = await invoke<{ name: string; saved: string } | null>("recovery");

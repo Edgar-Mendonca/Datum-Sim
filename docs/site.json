@@ -107,7 +107,7 @@
     {
       "v": "0.6.2 → 0.7",
       "title": "Scripting",
-      "when": "Now (0.6.12)",
+      "when": "Done (0.7.0)",
       "items": [
         "A Python console in the window, with the open model ready to use (0.6.2)",
         "Scripts kept with the model, and a setup script run before every simulation (0.6.3)",
@@ -115,7 +115,7 @@
         "Importing plain parameter files (.m) into model variables (0.6.9), with a preview and exact values (0.6.10)",
         "The same setup values for every run, sweep and analysis, in the window, the command line and Python, and every run keeps the inputs it used (0.6.11)",
         "A support matrix generated from the source: every block, solver and example with the test that checks it (0.6.12)",
-        "A verification record for scripting"
+        "A verification record for scripting, and a smoke test of the installed app before every release (0.7.0)"
       ]
     },
     {

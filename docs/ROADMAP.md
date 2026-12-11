@@ -48,9 +48,9 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | R | 0.4.1 → 0.5.0 | Robotics: any arm, URDF, 3D view, IK, controllers, gripper, scheduler, pick and place | ✅ |
 | C | 0.5.1 → 0.6.0 | Physical parts: rotational, translational, electrical, thermal, motors on ports, hydraulics, examples | ✅ |
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
-| **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2–0.6.11 done) |
+| S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
-| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | next |
+| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | **next** |
 | **DS** | 0.8.1 → 0.9.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | then |
 | U | 0.9.1 → 0.10.0 | **Easy to find your way** | then |
 | V | 0.10.1 → 0.11.0 | Diagnostics and reference cases | then |
@@ -103,7 +103,7 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.10 ✅ | **The import made exact** (the study's P0): values not formulas, `.*` element-wise, nothing read inside control-flow blocks, unit or note changes count, a preview before anything changes |
 | 0.6.11 ✅ | **Setup parity** (the study's P0): one prepare step for Run, sweeps, analyses, the command line and Python; the command line uses the installed app's Python or stops with a clear error; each run records the values it used |
 | 0.6.12 ✅ | **README and support matrix** generated from the source: shipped, verified, validated, planned |
-| **0.7.0** | **Milestone**: the scripting verification record, a smoke test of the packaged app through the real bridge, docs |
+| **0.7.0** ✅ | **Milestone**: the scripting verification record (`docs/verification/2026-12-11-scripting.md`), a smoke test of the installed app through the real bridge (`datum-sim --smoke`, run by the release workflow before publishing), docs |
 
 ### Stage FL: flight (0.7.1 → 0.8.0)
 The user, 2026-12-11: a complicated airplane example module to show what the app can do; before drive studies; a light plane; invented data; reusable blocks; the 3D view last. Plan: `docs/PLAN-flight.md`.
