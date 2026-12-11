@@ -615,7 +615,7 @@
 - Ran it locally (debug build under Xvfb, system Python): 8 of 8 steps, exit 0; the first try exit 1 on the sweep step, which is the bug below.
 - **Bug: the sweep dialog refused its own example** ("0.1 0.5 1"): `sweep::values` evaluated the text as one expression. Now a plain list is read as a vector; the command line's `--values` uses the same parser (so it also takes `linspace`). Test `sweep::value_lists`.
 - Wrote `docs/verification/2026-12-11-scripting.md` (the console, setup scripts on every path, the Python block, building from code, the .m import, sweep values, the support matrix, the real bridge). Counts in this session: 135 Rust tests, 24 Python tests, 148 UI checks, clippy and cargo deny clean.
-- Not verified: the installed Windows app's smoke result (recorded below once the release workflow has run), macOS and Linux installers.
+- **The installed Windows app passed the smoke test** in the 0.7.0 release job (windows-latest, silent install to a temporary folder): 8 of 8 steps, the bundled Python 3.13.17 unpacked on first use (the check step took 10 s), the setup script gave ζ = 0.42164, numpy, scipy and control loaded; then the release was published. Not verified: macOS and Linux installers.
 
 ## 5. Known limits and next steps
 
