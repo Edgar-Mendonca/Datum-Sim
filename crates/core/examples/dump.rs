@@ -25,6 +25,11 @@ fn main() {
     let tc = examples::get("trainercruise").unwrap();
     let ts = datum_core::flight::TrimSpec { v: 55.0, h: 1500.0, gamma: 0.0, turn: 0.0, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };
     let flighttrim = serde_json::to_value(datum_core::flight::trim(&tc, None, &ts).unwrap()).unwrap();
+    // The aircraft 3D view's frames: the Autopilot example (0.7.7).
+    let ma = examples::get("autopilot").unwrap();
+    let ra = compile::simulate(&ma, None, &BTreeMap::new()).unwrap();
+    let va = ma.root.blocks.iter().find(|b| b.kind == "AircraftView").unwrap().id;
+    let aircraftframes = serde_json::to_value(datum_core::flight::frames(va, &ra, 60).unwrap()).unwrap();
     println!("{}", serde_json::json!({
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
@@ -40,6 +45,7 @@ fn main() {
         "lin": lin,
         "frames6": frames6,
         "flighttrim": flighttrim,
+        "aircraftframes": aircraftframes,
         "physview": view::view(&examples::get("gearbox").unwrap(), 0).unwrap(),
     }));
 }

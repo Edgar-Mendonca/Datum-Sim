@@ -16,9 +16,9 @@ import { IssuesPage } from "./dialogs";
 import { Help, helpCard } from "./help";
 import { Icon } from "./ui";
 
-const SCOPE_KINDS = ["Scope", "XY", "ArmView", "RobotView"];
+const SCOPE_KINDS = ["Scope", "XY", "ArmView", "RobotView", "AircraftView"];
 const KIND_ICON: Record<string, string> = {
-  Scope: "scope", XY: "scope", ArmView: "robot", RobotView: "robot", Subsystem: "sub", PID: "pidtune", PIDDiscrete: "pidtune", Inport: "wire", Outport: "wire",
+  Scope: "scope", XY: "scope", ArmView: "robot", RobotView: "robot", AircraftView: "robot", Subsystem: "sub", PID: "pidtune", PIDDiscrete: "pidtune", Inport: "wire", Outport: "wire",
   ToFile: "csv", FromFile: "csv", ToPlot: "plot", PyBlock: "py", Step: "specs", TransferFcn: "bode", Gain: "fx", Sum: "fx", Product: "fx",
 };
 const CAT_ICON: Record<string, string> = {

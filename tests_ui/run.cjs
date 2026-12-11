@@ -58,6 +58,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "trim_info") return [["Level"], 4];
           if (c === "flight_trim") { window.__ftspec = a.spec; return f.flighttrim; }
           if (c === "robot_frames") return f.frames6;
+          if (c === "aircraft_frames") { window.__afid = a.id; return f.aircraftframes; }
           if (c === "nameplate") return { rs: 0.35, rr: 0.3, lls: 0.004, llr: 0.004, lm: 0.12843, pp: 2, i: 20.7, slip: 0.0267 };
           if (c === "spectrum") return { f0: 50, cycles: 4, t0: 0.12, t1: 0.2, dc: 0.3, harmonics: [2, 0, 0, 0, 0.2, 0, 0.1, 0, 0, 0], thd: 0.1118, f: [0, 12.5], mag: [0.3, 0] };
           if (c === "drive_tune") return { name: "Motor", data: { r: 1, ld: 0.5, lq: 0.5, kt: 0.01, j: 0.01, b: 0.1 }, tune: { iq: { p: a.wcI * 0.5, i: a.wcI, d: 0, n: 100 }, id: { p: a.wcI * 0.5, i: a.wcI, d: 0, n: 100 }, speed: { p: 200, i: 10000, d: 0, n: 100 }, current_margins: { wgc: a.wcI, pm: 90 }, speed_margins: { wgc: a.wcS, pm: 72 } } };
@@ -168,7 +169,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   // 0.5.5: motors with physical ports, and the robot joint flange.
   check("the library has the motors on ports", await libHas("DC motor (physical)", "PMSM d–q (physical)", "Joint flange"));
   // 0.7.2: the flight blocks, in their own family, with a Flight group on the Modules tab.
-  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 12 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
+  check("the library has the flight blocks", await libHas("Rigid body, six degrees of freedom", "Standard atmosphere", "Aerodynamics", "Propeller and engine", "Air data", "Actuator") && fix.library.blocks.filter(b => b.cat === "Flight" && !b.planned).length === 13 && !fix.library.blocks.some(b => b.kind === "Gravity" && b.cat !== "Flight"));
   // 0.6.1: the library in families (four, flight the fifth in 0.7.2); at first the signal blocks are open and the other
   // families list their groups only; a family folds and stays folded.
   const fams = await p.$$eval(".libf", bs => bs.map(b => b.dataset.fam));
@@ -796,6 +797,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("the app's security policy lets the window load its own robot meshes", /connect-src[^;]*'self'/.test(csp), csp);
   check("the 3D view draws the 6-joint arm's own parts", !!r3d && +r3d[0] >= 6 && r3d[1] === "0", JSON.stringify(r3d));
   check("the 3D view opens in the dock with a WebGL canvas and its play bar", r3.length >= 1 && (await p.$$(".dock .robot3d .armplay")).length >= 1 && !xt3.includes("Error"), xt3 + " " + String(r3.length));
+  // 0.7.7: the aircraft 3D view opens the same way, draws every frame the engine sent over a
+  // grid, and Play moves the aircraft along its path.
+  await p.evaluate(() => { window.__xy = "AircraftView"; document.querySelectorAll(".dock .scope .x").forEach(b => b.click()); });
+  await p.click('.ribbon button:has-text("Flip")');
+  await p.waitForTimeout(300);
+  await p.keyboard.press("F5");
+  await p.waitForTimeout(1500);
+  const a3 = await p.evaluate(() => { const h = document.querySelector(".dock .air3d"); return h ? [h.dataset.frames, h.dataset.grid, h.dataset.frame, !!h.querySelector("canvas"), !!h.querySelector(".armplay")] : null; });
+  check("the aircraft 3D view draws the engine's frames over a ground grid, with its play bar", !!a3 && +a3[0] === fix.aircraftframes.t.length && +a3[1] > 0 && a3[3] && a3[4] && +a3[2] === fix.aircraftframes.t.length - 1, JSON.stringify(a3));
+  await p.click(".dock .air3d .armplay");
+  await p.waitForTimeout(600);
+  const a3f = await p.evaluate(() => +document.querySelector(".dock .air3d").dataset.frame);
+  await p.click(".dock .air3d .armplay");
+  check("Play flies the aircraft from the start of its path", a3f > 0 && a3f < fix.aircraftframes.t.length - 1, String(a3f));
   await p.evaluate(() => { window.__xy = false; });
 
   // 13b8. Modules (0.3.6): the robot arm group opens its worked example.

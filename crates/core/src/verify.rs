@@ -3186,6 +3186,37 @@ mod tests {
         band(90.0, 110.0, 1650.0);
         band(200.0, 220.0, 1500.0);
     }
+    /// The aircraft 3D view's frames (0.7.7): the Autopilot example's position and attitude at the
+    /// drawn times, the attitude as a rotation matrix (orthonormal, and the body's x axis along the
+    /// heading and pitch).
+    #[test]
+    fn aircraft_view_frames() {
+        let m = examples::get("autopilot").unwrap();
+        let r = simulate(&m, None, &none()).unwrap();
+        let v = m.root.blocks.iter().find(|b| b.kind == "AircraftView").unwrap().id;
+        let f = crate::flight::frames(v, &r, 100).unwrap();
+        assert!(f.t.len() >= 100 && f.t.len() <= 102 && f.t[0] == 0.0 && f.t.last() == r.t.last());
+        let ix = |name: &str| r.chans.iter().position(|c| c.name == name && c.sink == v).unwrap_or_else(|| panic!("{name}"));
+        let (n, phi, th, psi) = (ix("Aircraft/x_e[1]"), ix("Aircraft/φθψ[1]"), ix("Aircraft/φθψ[2]"), ix("Aircraft/φθψ[3]"));
+        for (k, t) in f.t.iter().enumerate() {
+            let i = r.t.iter().position(|x| x == t).unwrap();
+            assert_eq!(f.pos[k][0], r.y[n][i]);
+            let c = &f.rot[k];
+            for a in 0..3 {
+                for b in 0..3 {
+                    let d: f64 = (0..3).map(|j| c[3 * j + a] * c[3 * j + b]).sum();
+                    assert!((d - if a == b { 1.0 } else { 0.0 }).abs() < 1e-12, "orthonormal at {t}");
+                }
+            }
+            let (ps, tt) = (r.y[psi][i], r.y[th][i]);
+            let x = [tt.cos() * ps.cos(), tt.cos() * ps.sin(), -tt.sin()];
+            assert!((0..3).all(|j| (c[3 * j] - x[j]).abs() < 1e-12), "body x at {t}");
+            let _ = r.y[phi][i];
+        }
+        let mut lone = Mk::new(1.0, "rk45");
+        lone.add("AircraftView", &[]);
+        assert!(crate::flight::frames(1, &lone.run(), 10).is_err(), "not fed: says what it needs");
+    }
     fn trainer_trim(gamma: f64, turn: f64) -> (crate::model::Model, crate::flight::Trimmed) {
         let m = examples::get("trainercruise").unwrap();
         let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma, turn, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };

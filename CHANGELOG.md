@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.7 — 2026-12-11
+
+Watch the aircraft fly, in 3D.
+
+- **Aircraft 3D view**: a new Flight block. Feed it the position and Euler angles of a Rigid body or the Aircraft block. After a run, double-click it to watch the flight: the aircraft flies its path over a ground grid, the path flown so far is drawn in orange and the rest dashed, and its track is drawn on the ground below.
+- Play runs faster than real time (10× by default), the slider moves through the flight, and the mouse turns and zooms the camera. The aircraft is drawn larger than life (60× by default) so that it shows over a circuit kilometres across. Both are parameters of the block.
+- The Autopilot and Mission examples have a 3D view.
+- It is in Modules › Flight › Body and Air, and in Help and Where Is…?.
+- Checked against known answers: the view's frames are the run's positions, and its attitudes are true rotations pointing the aircraft along its heading and pitch.
+
+Next: 0.8.0, the flight module's milestone: its verification record, help and documents.
+
 ## 0.7.6 — 2026-12-11
 
 The flight module's showcase: a mission.

@@ -48,7 +48,8 @@
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `src-tauri/src/smoke.rs`, `ui/src/smoke.ts` | The smoke test (0.7.0): `--smoke FILE` makes the window drive the real bridge (open, check, run with a setup script, sweep, console, analysis engine) and write a report; exit 0/1/2 (passed, failed, timed out) |
-| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); aircraft trim and flight modes (0.7.4); Wind (Dryden filters), the sampled sensors IMU, GPS and AirDataSensor (`Sensor`, using `rt::Noise`) (0.7.5); Waypoint guidance (`Waypoints`, 0.7.6); `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); aircraft trim and flight modes (0.7.4); Wind (Dryden filters), the sampled sensors IMU, GPS and AirDataSensor (`Sensor`, using `rt::Noise`) (0.7.5); Waypoint guidance (`Waypoints`, 0.7.6); the aircraft 3D view's frames (`frames`, 0.7.7); `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `ui/src/aircraft3d.tsx` | The aircraft 3D view (0.7.7): three.js, as `robot3d.tsx`; frames from the `aircraft_frames` command; the plane from boxes in body axes, placed by S·R (S = diag(1, −1, −1): earth north-east-down to the picture's north-west-up); path, flown part, ground track, grid, drop line; Play at the block's speed |
 | `ui/src/flight.tsx` | Modules › Flight › Aircraft Trim (0.7.4): the flight asked for, the free variables, the trim, the modes table, Start runs here (one Batch edit) and Save operating point |
 | `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
@@ -249,6 +250,7 @@
 | 0.7.4 | Aircraft trim (`flight::trim`: level, climb, coordinated turn), flight modes (`flight::modes`), Modules › Flight › Aircraft Trim (`ui/src/flight.tsx`), the Trimmed cruise and modes example | ✅ |
 | 0.7.5 | Wind (steady, (1 − cos) gust, Dryden turbulence), IMU, GPS, Air data sensor; the Aircraft and Autopilot masked subsystems (`examples::aircraft_sub`, `autopilot_sub`); the Autopilot example; Modules › Flight › Wind and Sensors | ✅ |
 | 0.7.6 | Waypoint guidance block; the Mission example (route from its setup script, Mass and CG study script, Track XY graph); the shared `fly`/`start_trimmed` helpers; the File page's Showcase tile; Modules › Flight › Mission Example | ✅ |
+| 0.7.7 | Aircraft 3D view (`AircraftView`, `flight::frames`, `aircraft_frames`, `ui/src/aircraft3d.tsx`), in the Autopilot and Mission examples | ✅ |
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
@@ -761,4 +763,14 @@
   - The worst error after 100 s, and a 60 s "level" window, both measured the climb, not the holding; hence the per-segment measure.
 - **UI:** a Showcase tile on the File page (drawn route art); Mission Example is the Flight group's big button (the glide stays in Flight Examples); Waypoint guidance in Wind and Sensors.
 - **Tests:** `waypoint_guidance` (headings, switching, restart and hold), `mission_example` (the order 1 2 3 4 1 2, each waypoint left within 520 m, heights within 10 m when level); Python `MissionExample` (the setup changes nothing and prints four legs; the study prints five rows and one plot and puts the mass back); UI checks for the tile and the button.
+
+### 2026-12-11: Session 9 continued (0.7.7, the aircraft 3D view)
+- 0.7.6 released (CI and the release build green, first time).
+- **AircraftView** (Flight): a sink with inputs x_e and φθψ; parameters Aircraft drawn (× life size, 60) and Play speed (× real time, 10). It is listed with the other view sinks in `rt.rs`, `compile.rs` (logged channels), `scope.tsx`, `canvas.tsx`, `frame.tsx` and `cmds.ts`.
+- `flight::frames(view, results, max)`: time, position and the body-to-earth matrix per drawn frame (about 1500 from the app). The window only places them.
+- The window (`aircraft3d.tsx`): the grid spacing is a round 1, 2 or 5 × 10ⁿ, about ten lines across the track. The camera fits the path. The aircraft at 30× was hard to see over a 4 km circuit, so the default is 60×.
+- In the Autopilot and Mission examples (double-click after a run; their notes say so).
+- **Tests:** `aircraft_view_frames` (positions are the results; the matrices are orthonormal, with body x along heading and pitch; an unfed view says what it needs). UI checks: every frame drawn over a grid, with the play bar; Play moves the aircraft. The fixture has the Autopilot's frames.
+- **Real app:** the Mission's 3D view on the Scopes page, before and during Play (t = 91 s, h = 1653 m).
+- **Next:** 0.8.0, the milestone: the flight verification record, help cards and docs. Not requested yet.
 

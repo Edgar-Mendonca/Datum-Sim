@@ -677,6 +677,13 @@ fn robot_frames(st: State<St>, id: u32) -> R<datum_core::robot::Frames> {
     datum_core::robot::frames(&a.doc.m, base_dir(&a).as_deref(), id, &r, 600)
 }
 
+/// The aircraft 3D view's frames for an AircraftView block from the last run (0.7.7).
+#[tauri::command]
+fn aircraft_frames(st: State<St>, id: u32) -> R<datum_core::flight::Frames> {
+    let r = st.lock().run.results.clone().ok_or("Run the model first.")?;
+    datum_core::flight::frames(id, &r, 1500)
+}
+
 /// An induction motor's equivalent circuit from its nameplate (0.3.5).
 #[tauri::command]
 fn nameplate(plate: datum_core::nameplate::Plate) -> R<datum_core::nameplate::Circuit> {
@@ -1052,6 +1059,7 @@ fn main() {
             spectrum,
             nameplate,
             robot_frames,
+            aircraft_frames,
             run_pace,
             control::trim,
             control::flight_trim,

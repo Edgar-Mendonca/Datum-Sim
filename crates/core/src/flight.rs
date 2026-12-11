@@ -814,6 +814,40 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Option<Result<(Box<dyn Rt>, Ve
     matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator" | "Wind" | "IMU" | "GPS" | "AirDataSensor" | "Waypoints").then(r)
 }
 
+// ---------------------------------------------------------------- the aircraft 3D view (0.7.7)
+
+/// The aircraft 3D view's frames: time, position (north, east, down) and the attitude as the
+/// body-to-earth rotation matrix, row by row, for each drawn frame.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Frames {
+    pub t: Vec<f64>,
+    pub pos: Vec<[f64; 3]>,
+    pub rot: Vec<[f64; 9]>,
+}
+
+/// The frames for the AircraftView block `view` from a run's results, at most about `max`.
+pub fn frames(view: u32, r: &crate::compile::Results, max: usize) -> Result<Frames, String> {
+    let col = |port: usize| -> Vec<usize> { (0..r.chans.len()).filter(|i| r.chans[*i].sink == view && !r.chans[*i].probe && r.chans[*i].port == port).collect() };
+    let (p, a) = (col(0), col(1));
+    if p.len() != 3 || a.len() != 3 {
+        return Err("Run the model first, with the view fed the position x_e and the Euler angles φθψ (width 3 each) of a Rigid body or an Aircraft block.".into());
+    }
+    let len = r.t.len();
+    let step = len.div_ceil(max.max(2)).max(1);
+    let mut idx: Vec<usize> = (0..len).step_by(step).collect();
+    if idx.last() != Some(&(len.saturating_sub(1))) && len > 0 {
+        idx.push(len - 1);
+    }
+    let mut f = Frames::default();
+    for i in idx {
+        f.t.push(r.t[i]);
+        f.pos.push([r.y[p[0]][i], r.y[p[1]][i], r.y[p[2]][i]]);
+        let c = dcm(quat([r.y[a[0]][i], r.y[a[1]][i], r.y[a[2]][i]]));
+        f.rot.push([c[0][0], c[0][1], c[0][2], c[1][0], c[1][1], c[1][2], c[2][0], c[2][1], c[2][2]]);
+    }
+    Ok(f)
+}
+
 // ---------------------------------------------------------------- trim and flight modes (0.7.4)
 
 /// What an aircraft trim holds: airspeed, height, climb angle and turn rate, in still air; the

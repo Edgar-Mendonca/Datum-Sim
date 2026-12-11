@@ -178,7 +178,7 @@ export const Ribbon = () => (
           <B i="specs" l="Control" dd={menuOf([add("Controller (any arm)", "ArmControllerN"), add("Controller (two-link)", "ArmController"), add("Gravity torques", "ArmGravity"), add("Inverse dynamics", "ArmInvDyn")])} /></S>
         <S><B i="scope" l="Views" dd={menuOf([add("3D view", "RobotView"), add("Arm view (two-link)", "ArmView")])} /><B i="open" l="Robot Examples" dd={e => exampleMenu(e, "Robotics")} /></S></G>
       <G l="Flight" h="flight"><B big i="motor" l="Mission Example" run={() => C.newModel("mission")} title="The showcase: the Datum Trainer, an invented light plane, flies a circuit built by a script, under its autopilot" />
-        <S><B i="block" l="Body and Air" dd={menuOf([add("Rigid body, six degrees of freedom", "RigidBody6DOF"), add("Standard atmosphere", "Atmosphere"), add("Gravity", "Gravity"), add("Air data", "AirData")])} />
+        <S><B i="block" l="Body and Air" dd={menuOf([add("Rigid body, six degrees of freedom", "RigidBody6DOF"), add("Standard atmosphere", "Atmosphere"), add("Gravity", "Gravity"), add("Air data", "AirData"), add("Aircraft 3D view", "AircraftView")])} />
           <B i="solver" l="Forces" dd={menuOf([add("Aerodynamics (Datum Trainer)", "Aerodynamics"), add("Propeller and engine (Datum Trainer)", "Propeller"), add("Actuators", "Actuator")])} />
           <B i="block" l="Flight Blocks" run={libCat("Flight")} title="The flight library" /></S>
         <S><B i="scope" l="Wind and Sensors" dd={menuOf([add("Wind and turbulence (Dryden)", "Wind"), add("IMU and attitude", "IMU"), add("GPS", "GPS"), add("Air data sensor", "AirDataSensor"), add("White noise for turbulence", "BandNoise"), add("Waypoint guidance", "Waypoints")])} />

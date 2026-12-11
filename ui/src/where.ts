@@ -30,6 +30,7 @@ export const TASKS: Task[] = [
   t("Add aerodynamics, a propeller or actuators", "aerodynamics lift drag coefficients propeller engine thrust actuator elevator aileron rudder flap servo", "modules", "Flight", "Forces"),
   t("Trim an aircraft; see its flight modes", "trim aircraft steady flight level climb turn modes phugoid short period dutch roll spiral eigenvalues", "modules", "Flight", "Aircraft Trim"),
   t("Add wind, turbulence or aircraft sensors", "wind gust turbulence dryden imu gyro accelerometer gps air data sensor pitot noise", "modules", "Flight", "Wind and Sensors"),
+  t("Watch an aircraft fly in 3D", "3d view aircraft plane flight path animation play watch", "modules", "Flight", "Body and Air"),
   t("Open the flight mission example", "mission waypoints route circuit aircraft plane example trainer autopilot showcase", "modules", "Flight", "Mission Example"),
   t("Draw a circuit (R, L, C, switches, diodes)", "electrical circuit resistor capacitor inductor diode switch converter", "modules", "Physical Parts", "Electrical"),
   t("Draw mechanics (inertias, gears, masses, springs)", "mechanical gear inertia mass spring damper friction rotational translational", "modules", "Physical Parts", "Rotational"),

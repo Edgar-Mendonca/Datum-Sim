@@ -1288,7 +1288,7 @@ fn autopilot_sub(b: &mut B, x: f64, y: f64) -> u32 {
 fn autopilot() -> Model {
     let mut b = B::new(
         "Autopilot: climb, turn, speed and descent",
-        "The Datum Trainer flies a short mission under an autopilot, in light turbulence, on noisy sampled sensors: an IMU (100 Hz), a GPS (5 Hz, one sample late) and an air-data sensor (20 Hz). It starts in the trimmed cruise (55 m/s, 1500 m, heading north). At 10 s it climbs to 1600 m at 2 m/s, at full throttle (the airspeed sags to about 52 m/s: that is all the engine has); at 65 s it turns to the east (90°); at 85 s a gust from the west, with an updraft, arrives and stays; at 100 s it speeds up to 62 m/s; at 125 s it descends back to 1500 m. The Aircraft and Autopilot blocks are masked subsystems: select one to see its parameters, or look under the mask to see the blocks. Try stronger turbulence (Wind σ), a slower GPS, or other gains.",
+        "The Datum Trainer flies a short mission under an autopilot, in light turbulence, on noisy sampled sensors: an IMU (100 Hz), a GPS (5 Hz, one sample late) and an air-data sensor (20 Hz). It starts in the trimmed cruise (55 m/s, 1500 m, heading north). At 10 s it climbs to 1600 m at 2 m/s, at full throttle (the airspeed sags to about 52 m/s: that is all the engine has); at 65 s it turns to the east (90°); at 85 s a gust from the west, with an updraft, arrives and stays; at 100 s it speeds up to 62 m/s; at 125 s it descends back to 1500 m. The Aircraft and Autopilot blocks are masked subsystems: select one to see its parameters, or look under the mask to see the blocks. Double-click the 3D view after a run to watch the flight. Try stronger turbulence (Wind σ), a slower GPS, or other gains.",
         190.0,
     );
     let h1 = b.blk("Constant", "Height 1500 m", 20.0, 40.0, &[("value", "1500")]);
@@ -1309,6 +1309,9 @@ fn autopilot() -> Model {
     let sv = b.blk("Scope", "Airspeed", 980.0, 200.0, &[("n", "2")]);
     let sc = b.blk("Scope", "Surfaces and throttle", 980.0, 280.0, &[("n", "2")]);
     let sw = b.blk("Scope", "Wind", 980.0, 360.0, &[]);
+    let v3 = b.blk("AircraftView", "3D view", 1100.0, 200.0, &[]);
+    b.w(ac, 0, v3, 0);
+    b.w(ac, 2, v3, 1);
     b.w(h1, 0, hs, 0);
     b.w(h2, 0, hs, 1);
     b.w(h3, 0, hs, 2);
@@ -1459,7 +1462,7 @@ fn start_trimmed(m: &mut Model, ap: u32, ac: u32) {
 fn mission() -> Model {
     let mut b = B::new(
         "Mission: a circuit from a script",
-        "The showcase of the flight module. The Datum Trainer flies a rectangular circuit, 4 km by 2.5 km, under its autopilot, in light turbulence, on its sensors. The route comes from the setup script (Model › Scripts › Setup): it works out the four corners from the circuit's size, heights and speeds, sets the waypoint variables and prints a table of the legs. Waypoint guidance turns the GPS position into the targets (height, heading, airspeed): it climbs to 1650 m on the first leg, speeds up on the second, descends on the third and starts again. ▶ Run Mass and CG study (Model › Scripts) flies it at three masses and with the centre of gravity 15 cm forward and aft, then plots the heights. The Track graph shows the path over the ground; Results › Send to Datum Plot takes the flight data further.",
+        "The showcase of the flight module. The Datum Trainer flies a rectangular circuit, 4 km by 2.5 km, under its autopilot, in light turbulence, on its sensors. The route comes from the setup script (Model › Scripts › Setup): it works out the four corners from the circuit's size, heights and speeds, sets the waypoint variables and prints a table of the legs. Waypoint guidance turns the GPS position into the targets (height, heading, airspeed): it climbs to 1650 m on the first leg, speeds up on the second, descends on the third and starts again. ▶ Run Mass and CG study (Model › Scripts) flies it at three masses and with the centre of gravity 15 cm forward and aft, then plots the heights. The Track graph shows the path over the ground, and the 3D view (double-click it after a run) plays the flight; Results › Send to Datum Plot takes the flight data further.",
         330.0,
     );
     b.var("mass", "1000", "kg", "The aircraft's mass (the study script changes it)");
@@ -1488,6 +1491,9 @@ fn mission() -> Model {
     let sl = b.blk("Scope", "Waypoint", 980.0, 440.0, &[]);
     let st = b.blk("XY", "Track (north against east, m)", 980.0, 280.0, &[]);
     let sc = b.blk("Scope", "Surfaces and throttle", 980.0, 520.0, &[("n", "2")]);
+    let v3 = b.blk("AircraftView", "3D view", 1100.0, 280.0, &[]);
+    b.w(ac, 0, v3, 0);
+    b.w(ac, 2, v3, 1);
     b.w(gd, 0, hr, 0);
     b.w(gd, 0, pr, 0);
     b.w(gd, 0, vr, 0);
