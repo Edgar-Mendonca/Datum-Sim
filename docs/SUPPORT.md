@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-174 blocks in 18 groups: 129 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 33 worked examples, 87 verification tests.
+174 blocks in 18 groups: 129 verified, 13 in a verified example, 0 unit-tested, 32 shipped. 5 solvers, 34 worked examples, 91 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -336,6 +336,7 @@ Every example is run by the tests (`verify::examples_run`).
 | Pump and tank level control (`tank`) | Getting started | Verified | `verify::examples_run` |
 | Vehicle cruise control (`cruise`) | Getting started | Verified | `verify::examples_run` |
 | Glide: the Datum Trainer with the engine off (`glide`) | Flight | Verified | `verify::glide_example` |
+| Trimmed cruise and flight modes (`trainercruise`) | Flight | Verified | `verify::glide_example` |
 | Robot arm: pick and place (`robotarm`) | Robotics | Verified | `verify::robot_arm_tracks` |
 | Physical parts: motor, gearbox and flexible shaft (`gearbox`) | Physical parts | Verified | `verify::examples_run`, `verify::physical_errors` |
 | Physical parts: DC motor from an H-bridge, with a gearbox (`hbridge`) | Physical parts | Verified | `verify::examples_run` |

@@ -48,7 +48,8 @@
 | `crates/core/src/compile.rs` | Flatten, parameters, widths, sorting, signal layout, logged channels; the run loop; CSV; decimation; the linear model of one block for analysis |
 | `crates/core/src/solve.rs` | Euler, Heun, RK4, Dormand–Prince 5(4), Rosenbrock 2(3); the stepping loop with hits and zero-crossings; solver conformance tests |
 | `src-tauri/src/smoke.rs`, `ui/src/smoke.ts` | The smoke test (0.7.0): `--smoke FILE` makes the window drive the real bridge (open, check, run with a setup script, sweep, console, analysis engine) and write a report; exit 0/1/2 (passed, failed, timed out) |
-| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `crates/core/src/flight.rs` | The flight module (stage FL, 0.7.2 on): the 6-DOF rigid body (quaternion attitude, NED earth axes, body x forward z down), the standard atmosphere (`isa`), gravity; air data, aerodynamics (`Coef::loads`, stability derivatives with a smooth stall blend), propeller and engine, actuators (0.7.3); the Datum Trainer's data (`TRAINER`, the blocks' defaults and the examples' variables); aircraft trim and flight modes (0.7.4); `width_hint` lets the body → gravity loop settle in `compile.rs` |
+| `ui/src/flight.tsx` | Modules › Flight › Aircraft Trim (0.7.4): the flight asked for, the free variables, the trim, the modes table, Start runs here (one Batch edit) and Save operating point |
 | `crates/core/src/support.rs`, `crates/core/examples/support.rs` | The support matrix (0.6.12): reads the engine's tests and `ui/src/features.ts`, writes `docs/SUPPORT.md` and the README's facts |
 | `crates/core/src/setup.rs`, `py/setup_runner.py` | Setup scripts for every entry point (0.6.11): the runner process, its cache and time limit; `compile::prepare` applies them |
 | `crates/core/src/mfile.rs` | Parameter files (.m): split into statements (comments, `%{ %}`, `...`, `;`/`,`, matrices), translate to `expr` syntax, evaluate, merge into the model's variables (0.6.9) |
@@ -245,6 +246,7 @@
 | 0.7.1 | Cross product (`Cross`), matrix product (`MatMul`, matrices row by row), band-limited white noise (`BandNoise`, variance PSD/ts, one seeded sequence per element); known-answer tests for them and for the 2-D lookup table | ✅ |
 | 0.7.2 | Flight module begins (`flight.rs`): Rigid body 6DOF, Standard atmosphere, Gravity; the Flight family in the library and group in Modules | ✅ |
 | 0.7.3 | Air data, Aerodynamics, Propeller and engine, Actuator; the Datum Trainer (`flight::TRAINER`); the Glide example (Flight topic) | ✅ |
+| 0.7.4 | Aircraft trim (`flight::trim`: level, climb, coordinated turn), flight modes (`flight::modes`), Modules › Flight › Aircraft Trim (`ui/src/flight.tsx`), the Trimmed cruise and modes example | ✅ |
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
@@ -673,6 +675,52 @@
   - the library has the seven flight blocks;
   - Glide Example opens the model;
   - five example topics on the File page and in the Examples menu.
+
+### 2026-12-11: Session 9 continued (0.7.4, aircraft trim and flight modes)
+- 0.7.3 released (CI and the release build green). 0.7.2's macOS CI job had been cancelled after 15 minutes waiting for a runner, with no steps run. Re-running that job once passed it.
+- **Aircraft trim** (`flight::trim`):
+  - The generic trim drives every derivative to zero, which an aircraft cannot satisfy (its position changes), so flight has its own trim.
+  - Unknowns: α, β, φ, θ, every other state, and the free variables. Ψ is 0, and the rates come from the turn's kinematics.
+  - Residuals: the body's velocity and rate derivatives, ḣ − V·sin γ, β (coordinated), and every other state's derivative.
+  - Solver: Levenberg–Marquardt, now one function, `linalg::lm`. The generic trim keeps its own loop; moving it over is a possible tidy-up. Recompiles are cached by variable values.
+  - It returns α, β, φ, θ, the variables, `apply` (the body's x0/v0/e0/w0, the propeller's rpm0 and the actuators' x0) and the modes.
+  - It runs in still air.
+- **Flight modes** (`flight::modes`):
+  - Central differences in flight coordinates [u v w p q r φ θ ψ h], with the other states held.
+  - Eigenvalues of the longitudinal (u w q θ) and lateral (v p r φ) blocks.
+  - Naming: the longitudinal pairs are the short period (faster) and the phugoid; the lateral pair is the Dutch roll, and of its real roots the faster is the roll and the slower the spiral.
+  - The Trainer at cruise:
+
+    | Mode | Period | Damping ζ | Time constant |
+    | --- | --- | --- | --- |
+    | Short period | 1.47 s | 0.57 | |
+    | Phugoid | 29.8 s | 0.12 | |
+    | Dutch roll | 2.39 s | 0.20 | |
+    | Roll | | | 0.11 s |
+    | Spiral | | | stable, slow |
+
+- `Sim::states(i)` gives a node's state offset and count.
+- **Example `trainercruise`** ("Trimmed cruise and flight modes"):
+  - It trims itself when built (`examples::set_trim`).
+  - Engine, actuators, and an elevator doublet at 5 s (three Steps, so the times are hit exactly).
+  - A 55 m/s, 2.9° climb is beyond the Trainer's power; trim says so (a residual 9e-2 and the "too steep a climb" text). The test climbs 1.1° instead.
+- **UI:**
+  - Modules › Flight › Aircraft Trim (`ui/src/flight.tsx`, command `flight_trim`).
+  - The fixture has a real trim (`dump.rs`).
+  - UI checks: the spec is sent and the five modes are listed; Start runs here is one Batch.
+- **Real app** (debug build, Xvfb):
+  - The dialog opens with thr/de/da/dr ticked.
+  - A 5°/s turn trims to 26.15° of bank (atan(VΩ/g) = 26.08°) with β = 0.
+  - Start runs here, then Run, works.
+  - Fixed on the way: the fields' layout (the `rfields` class won), "Pmax kW" as the engine label when the power is a variable, and the cruise example's overlapping blocks.
+- **Tests (`verify.rs`):**
+  - `trainer_trim_level_and_climb`: residuals < 1e-8; Cm = 0; body-z balance q̄S(CL cos α + CD sin α) = mg cos θ; θ = α + γ; more throttle to climb.
+  - `trainer_trim_turn`: β = 0, and φ within 1 % of atan(VΩ/g).
+  - `trainer_modes`:
+    - Lanchester √2πV/g within 20 % (it leaves out the fixed-pitch propeller's thrust falling with speed).
+    - The two-state short period and the roll root within 10 %.
+    - The nonlinear phugoid period, from the airspeed crossings after the doublet, within 2 % of the linear one.
+  - `trim_applied_flies_steady`: after set_trim, a 60 s turn holds V to 1e-3, h to 1e-2 and α to 1e-4.
 
 ## 5. Known limits and next steps
 

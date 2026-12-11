@@ -21,6 +21,10 @@ fn main() {
     let r6 = compile::simulate(&m6, None, &BTreeMap::new()).unwrap();
     let v6 = m6.root.blocks.iter().find(|b| b.kind == "RobotView").unwrap().id;
     let frames6 = serde_json::to_value(datum_core::robot::frames(&m6, None, v6, &r6, 40).unwrap()).unwrap();
+    // Aircraft trim of the Trainer's cruise (0.7.4).
+    let tc = examples::get("trainercruise").unwrap();
+    let ts = datum_core::flight::TrimSpec { v: 55.0, h: 1500.0, gamma: 0.0, turn: 0.0, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };
+    let flighttrim = serde_json::to_value(datum_core::flight::trim(&tc, None, &ts).unwrap()).unwrap();
     println!("{}", serde_json::json!({
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
@@ -35,6 +39,7 @@ fn main() {
         "sub": sub,
         "lin": lin,
         "frames6": frames6,
+        "flighttrim": flighttrim,
         "physview": view::view(&examples::get("gearbox").unwrap(), 0).unwrap(),
     }));
 }

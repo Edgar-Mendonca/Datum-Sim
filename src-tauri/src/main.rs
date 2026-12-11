@@ -1054,6 +1054,7 @@ fn main() {
             robot_frames,
             run_pace,
             control::trim,
+            control::flight_trim,
             state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params, save, save_file,
             run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update,

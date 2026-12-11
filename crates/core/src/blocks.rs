@@ -858,7 +858,7 @@ pub fn label(b: &Block) -> String {
         "Gravity" => "m·g".into(),
         "AirData" => "air data".into(),
         "Aerodynamics" => "CL · CD · Cm".into(),
-        "Propeller" => format!("{} kW", p("Pmax").trim().parse::<f64>().map_or(p("Pmax"), |w| format!("{}", w / 1000.0))),
+        "Propeller" => p("Pmax").trim().parse::<f64>().map_or("engine".into(), |w| format!("{} kW", w / 1000.0)),
         "Actuator" => format!("ωn {}", p("wn")),
         _ => String::new(),
     }

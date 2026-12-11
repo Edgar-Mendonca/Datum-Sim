@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.4 — 2026-12-11
+
+Trim an aircraft and see its flight modes.
+
+- **Aircraft Trim** (Modules › Flight): give an airspeed, height, climb angle and turn rate. It finds steady flight in still air: the angle of attack, pitch and bank, and the throttle and surfaces (the model variables you let it change), with no sideslip in a turn. If the aircraft can't fly like that (too slow, or too steep a climb for its power), it says so.
+- **Flight modes**: at the trim, a table of the aircraft's five modes. These are the short period, phugoid, roll, spiral and Dutch roll, each with its eigenvalue, natural frequency, damping, period and time to half amplitude.
+- **Start runs here** sets the model to begin at the trim (throttle, surfaces and starting attitude) in one undoable edit. **Save operating point** keeps it for the Analyze tools.
+- **Trimmed cruise and flight modes** example: the Datum Trainer cruising at 55 m/s and 1500 m with its engine running, trimmed when the example was made. An elevator doublet shows the quick short period and the slow phugoid.
+- Checked against known answers: the trimmed pitching moment is zero and the forces balance. A coordinated turn banks at atan(V·Ω/g). The phugoid period measured in a full nonlinear run matches the table within 2 %.
+
+Next: wind and gusts, sensors, and an autopilot you can open (0.7.5).
+
 ## 0.7.3 — 2026-12-11
 
 The flight module gets its aerodynamics, and an aircraft to fly: the **Datum Trainer**, an invented 1000 kg two-seat light plane.

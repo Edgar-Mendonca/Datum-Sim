@@ -1143,3 +1143,7 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 /* 0.6.11 the inputs of a run */
 .page h2.inh { font-size: 14px; margin: 20px 0 4px; }
 .tbl.inputs tr.src-setup td:last-child, .tbl.inputs tr.src-run td:last-child { color: var(--blue); font-weight: 600; }
+/* Aircraft trim (0.7.4): the flight asked for, in one row of aligned fields. */
+.ftrim { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0; }
+.ftrim label { display: flex; align-items: center; gap: 6px; }
+.ftrim input { width: 72px; }

@@ -18,7 +18,7 @@ pub fn topic(id: &str) -> &'static str {
     match id {
         "blank" | "msd" | "tank" | "cruise" | "thermostat" | "masked" | "scripting" => "Getting started",
         "robotarm" | "pick6" | "pick7" | "arm6swing" => "Robotics",
-        "glide" => "Flight",
+        "glide" | "trainercruise" => "Flight",
         "gearbox" | "hbridge" | "buck" | "motorheat" | "press" | "robotjoint" => "Physical parts",
         _ => "Motors and drives",
     }
@@ -54,6 +54,7 @@ fn all() -> Vec<Example> {
         Example { topic: "", id: "tank", name: "Pump and tank level control", what: "A pump fills a tank that drains through a valve (flow ∝ √level); a PI controller holds the level." },
         Example { topic: "", id: "cruise", name: "Vehicle cruise control", what: "A car with aerodynamic drag and rolling resistance; a PI controller sets the drive force to hold the speed." },
         Example { topic: "", id: "glide", name: "Glide: the Datum Trainer with the engine off", what: "An invented light plane glides from 1500 m: the rigid body, the standard atmosphere, air data, aerodynamics and the surface actuators. It settles at about 1 in 11, the angle whose tangent is drag over lift." },
+        Example { topic: "", id: "trainercruise", name: "Trimmed cruise and flight modes", what: "The Datum Trainer trimmed for level cruise at 55 m/s and 1500 m, engine running. An elevator doublet shows the short period (quick, well damped) and the phugoid (a slow exchange of speed and height). Modules › Flight › Aircraft Trim finds the trim and lists the modes." },
         Example { topic: "", id: "robotarm", name: "Robot arm: pick and place", what: "A two-link arm follows a smooth joint trajectory through four way points under computed-torque control; the Arm view animates the motion." },
         Example { topic: "", id: "gearbox", name: "Physical parts: motor, gearbox and flexible shaft", what: "Drawn as it is built: a motor's inertia, a 5:1 gearbox, a flexible shaft (spring and damper) and a load with friction, connected by physical ports. A PID holds the motor speed through a torque source." },
         Example { topic: "", id: "hbridge", name: "Physical parts: DC motor from an H-bridge, with a gearbox", what: "Four switches driven by PWM make an H-bridge that drives a physical DC motor; a 10:1 gearbox turns a load with friction. A PI holds the load speed." },
@@ -163,6 +164,7 @@ pub fn get(id: &str) -> Option<Model> {
         "scripting" => scripting(),
         "robotarm" => robot_arm(),
         "glide" => glide(),
+        "trainercruise" => trainer_cruise(),
         "arm6swing" => arm6_swing(),
         "gearbox" => gearbox(),
         "hbridge" => hbridge(),
@@ -974,6 +976,111 @@ fn glide() -> Model {
     b.w(al, 0, sa, 0);
     b.w(ga, 0, sa, 1);
     b.done()
+}
+
+/// Set a model to a trim: its free variables and the starting states of its body, propeller and
+/// actuators.
+pub(crate) fn set_trim(m: &mut Model, t: &crate::flight::Trimmed) {
+    for (name, v) in &t.vars {
+        if let Some(var) = m.vars.iter_mut().find(|x| &x.name == name) {
+            var.expr = format!("{}", (v * 1e9).round() / 1e9 + 0.0);
+        }
+    }
+    for (id, k, v) in &t.apply {
+        if let Some(b) = m.block_mut(*id) {
+            b.params.insert(k.clone(), v.clone());
+        }
+    }
+}
+
+/// Trimmed cruise and modes (0.7.4): the Trainer with its engine, trimmed when the example is
+/// built, and an elevator doublet.
+fn trainer_cruise() -> Model {
+    let mut b = B::new(
+        "Trimmed cruise and flight modes",
+        "The Datum Trainer, an invented 1000 kg light plane, cruises level at 55 m/s and 1500 m with its engine running. The example was trimmed when it was made (Modules › Flight › Aircraft Trim does the same): the throttle (thr), the elevator (de) and the starting attitude hold it steady. At 5 s an elevator doublet (up, down, back) disturbs it. Watch the pitch rate: the short period, quick and well damped, is over in a second or two. Then the airspeed and height trade back and forth for minutes: the phugoid, with a period close to √2·π·V/g ≈ 25 s. Open Aircraft Trim to see the table of all five flight modes, or trim for a climb or a turn.",
+        150.0,
+    );
+    trainer_vars(&mut b, &[]);
+    b.var("thr", "0.7", "", "Throttle, 0 to 1 (trimmed)");
+    b.var("de", "0.01", "rad", "Elevator (trimmed)");
+    b.var("da", "0", "rad", "Aileron (trimmed)");
+    b.var("dr", "0", "rad", "Rudder (trimmed)");
+    b.var("dd", "0.02", "rad", "Elevator doublet size");
+    let ec = b.blk("Constant", "Elevator trim", 20.0, 360.0, &[("value", "de")]);
+    let s1 = b.blk("Step", "Doublet up", 20.0, 420.0, &[("time", "5"), ("initial", "0"), ("final", "dd")]);
+    let s2 = b.blk("Step", "Doublet down", 20.0, 480.0, &[("time", "6"), ("initial", "0"), ("final", "-2*dd")]);
+    let s3 = b.blk("Step", "Doublet back", 20.0, 540.0, &[("time", "7"), ("initial", "0"), ("final", "dd")]);
+    let es = b.blk("Sum", "Elevator", 150.0, 446.0, &[("signs", "++++")]);
+    let lat = b.blk("Constant", "Aileron, rudder, flap", 150.0, 540.0, &[("value", "[da dr 0]")]);
+    let mx = b.blk("Mux", "Surfaces", 270.0, 460.0, &[("n", "2")]);
+    let act = b.blk("Actuator", "Actuators", 320.0, 470.0, &[]);
+    let ae = b.blk("Aerodynamics", "Aerodynamics", 240.0, 60.0, &[("S", "S"), ("b", "b"), ("c", "c"), ("CL", "CL"), ("CD", "CD"), ("CY", "CY"), ("Cl", "Cl"), ("Cm", "Cm"), ("Cn", "Cn"), ("stall", "stall")]);
+    let th = b.blk("Constant", "Throttle", 20.0, 220.0, &[("value", "thr")]);
+    let pr = b.blk("Propeller", "Engine", 120.0, 205.0, &[("D", "Dp"), ("CT", "CT"), ("CP", "CP"), ("Pmax", "Pmax"), ("Jp", "Jp")]);
+    let tz = b.blk("Constant", "No side or down thrust", 120.0, 300.0, &[("value", "[0 0]")]);
+    let tv = b.blk("Mux", "Thrust", 270.0, 220.0, &[("n", "2")]);
+    let fs = b.blk("Sum", "Forces", 400.0, 66.0, &[("signs", "+++")]);
+    let body = b.blk("RigidBody6DOF", "Trainer", 480.0, 50.0, &[("m", "m"), ("J", "J"), ("x0", "[0 0 -1500]"), ("v0", "[55 0 0]")]);
+    let g = b.blk("Gravity", "Weight", 470.0, 240.0, &[("m", "m")]);
+    b.flip(g);
+    let at = b.blk("Atmosphere", "Air", 660.0, 240.0, &[]);
+    let wind = b.blk("Constant", "Still air", 660.0, 160.0, &[("value", "[0 0 0]")]);
+    let ad = b.blk("AirData", "Air data", 780.0, 40.0, &[]);
+    let pitch = b.blk("Selector", "θ", 660.0, 360.0, &[("idx", "[2]")]);
+    let qsel = b.blk("Selector", "q", 660.0, 420.0, &[("idx", "[2]")]);
+    let deg = b.blk("Gain", "θ (°)", 740.0, 360.0, &[("k", "180/pi")]);
+    let adeg = b.blk("Gain", "α (°)", 900.0, 100.0, &[("k", "180/pi")]);
+    let qdeg = b.blk("Gain", "q (°/s)", 740.0, 420.0, &[("k", "180/pi")]);
+    let sv = b.blk("Scope", "Airspeed", 960.0, 180.0, &[]);
+    let sh = b.blk("Scope", "Height", 960.0, 260.0, &[]);
+    let sp = b.blk("Scope", "Pitch and angle of attack (°)", 960.0, 340.0, &[("n", "2")]);
+    let sq = b.blk("Scope", "Pitch rate (°/s)", 960.0, 420.0, &[]);
+    for (k, s) in [ec, s1, s2, s3].into_iter().enumerate() {
+        b.w(s, 0, es, k);
+    }
+    b.w(es, 0, mx, 0);
+    b.w(lat, 0, mx, 1);
+    b.w(mx, 0, act, 0);
+    b.w(act, 0, ae, 5);
+    for k in 0..4 {
+        b.w(ad, k, ae, k);
+    }
+    b.w(body, 4, ae, 4);
+    b.w(th, 0, pr, 0);
+    b.w(ad, 0, pr, 1);
+    b.w(at, 2, pr, 2);
+    b.w(pr, 0, tv, 0);
+    b.w(tz, 0, tv, 1);
+    b.w(ae, 0, fs, 0);
+    b.w(g, 0, fs, 1);
+    b.w(tv, 0, fs, 2);
+    b.w(fs, 0, body, 0);
+    b.w(ae, 1, body, 1);
+    b.w(body, 2, g, 0);
+    b.w(body, 5, g, 1);
+    b.w(body, 5, at, 0);
+    b.w(body, 3, ad, 0);
+    b.w(body, 2, ad, 1);
+    b.w(wind, 0, ad, 2);
+    b.w(at, 2, ad, 3);
+    b.w(at, 3, ad, 4);
+    b.w(body, 2, pitch, 0);
+    b.w(pitch, 0, deg, 0);
+    b.w(body, 4, qsel, 0);
+    b.w(qsel, 0, qdeg, 0);
+    b.w(ad, 1, adeg, 0);
+    b.w(ad, 0, sv, 0);
+    b.w(body, 5, sh, 0);
+    b.w(deg, 0, sp, 0);
+    b.w(adeg, 0, sp, 1);
+    b.w(qdeg, 0, sq, 0);
+    let mut m = b.done();
+    let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma: 0.0, turn: 0.0, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };
+    if let Ok(t) = crate::flight::trim(&m, None, &spec) {
+        set_trim(&mut m, &t);
+    }
+    m
 }
 
 fn robot_arm() -> Model {

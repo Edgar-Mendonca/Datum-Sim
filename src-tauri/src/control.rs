@@ -70,6 +70,18 @@ pub async fn trim(app: tauri::AppHandle, st: State<'_, St>, spec: TrimSpec) -> R
     linearise::trim(&m, base.as_deref(), &spec)
 }
 
+/// Trim an aircraft (Modules › Flight › Aircraft Trim, 0.7.4): steady flight at an airspeed,
+/// height, climb angle and turn rate, with its flight modes.
+#[tauri::command]
+pub async fn flight_trim(app: tauri::AppHandle, st: State<'_, St>, spec: datum_core::flight::TrimSpec) -> R<datum_core::flight::Trimmed> {
+    let (m, base) = {
+        let a = st.lock();
+        (a.doc.m.clone(), base_dir(&a))
+    };
+    crate::py::ensure_for(&app, &m)?;
+    datum_core::flight::trim(&m, base.as_deref(), &spec)
+}
+
 /// Linearise at an operating point and analyse one input–output pair.
 #[tauri::command]
 pub async fn lin_analysis(app: tauri::AppHandle, st: State<'_, St>, at: At, inp: usize, outp: usize) -> R<Value> {

@@ -1139,6 +1139,10 @@ impl Sim {
     pub fn take_rts(&mut self, ids: &[u32]) -> Vec<(u32, Box<dyn Rt>)> {
         self.nodes.iter().filter(|n| ids.contains(&n.id)).map(|n| (n.id, n.rt.clone_box())).collect()
     }
+    /// Where node `i`'s continuous states sit in the state vector: (offset, count).
+    pub fn states(&self, i: usize) -> (usize, usize) {
+        (self.nodes[i].xo, self.nodes[i].nx)
+    }
     pub fn node_of(&self, id: u32) -> Option<usize> {
         self.nodes.iter().position(|n| n.id == id)
     }

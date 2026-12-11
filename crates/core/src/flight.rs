@@ -7,6 +7,7 @@
 //! shown are roll φ, pitch θ and yaw ψ (z-y-x order).
 
 use crate::rt::{Ctx, Pv, Rt};
+use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
 /// Standard gravity, m/s².
@@ -545,6 +546,304 @@ pub fn build(kind: &str, p: &Pv, iw: &[usize]) -> Option<Result<(Box<dyn Rt>, Ve
         }
     };
     matches!(kind, "RigidBody6DOF" | "Atmosphere" | "Gravity" | "AirData" | "Aerodynamics" | "Propeller" | "Actuator").then(r)
+}
+
+// ---------------------------------------------------------------- trim and flight modes (0.7.4)
+
+/// What an aircraft trim holds: airspeed, height, climb angle and turn rate, in still air; the
+/// model variables it may change (throttle and surfaces).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct TrimSpec {
+    /// True airspeed, m/s.
+    pub v: f64,
+    /// Height, m.
+    pub h: f64,
+    /// Climb angle, rad (negative = descending).
+    pub gamma: f64,
+    /// Turn rate, rad/s (positive = to the right).
+    pub turn: f64,
+    pub free: Vec<String>,
+}
+
+/// One flight mode: an eigenvalue of the linearised motion, named by its shape.
+#[derive(Clone, Debug, Serialize)]
+pub struct Mode {
+    pub name: String,
+    pub re: f64,
+    pub im: f64,
+    /// Natural frequency (rad/s) and damping ratio.
+    pub wn: f64,
+    pub zeta: f64,
+    /// Period of the oscillation, s (0 when it does not oscillate).
+    pub period: f64,
+    /// Time to half amplitude, s (to double when `grows`).
+    pub t2: f64,
+    pub grows: bool,
+}
+
+/// A parameter of a block to set so a run starts at the trim: (block id, key, value).
+pub type SetParam = (u32, String, String);
+
+#[derive(Clone, Debug, Serialize)]
+pub struct Trimmed {
+    pub op: crate::model::OpPoint,
+    pub met: bool,
+    /// The largest residual (accelerations, rates, climb-rate and sideslip misses).
+    pub resid: f64,
+    pub iters: usize,
+    pub unmet: Vec<String>,
+    /// Angle of attack, sideslip, roll and pitch, rad.
+    pub alpha: f64,
+    pub beta: f64,
+    pub phi: f64,
+    pub theta: f64,
+    pub vars: Vec<(String, f64)>,
+    /// The parameters that make a run start here (the body, propellers and actuators).
+    pub apply: Vec<SetParam>,
+    pub modes: Vec<Mode>,
+}
+
+fn issues(e: Vec<crate::compile::Issue>) -> String {
+    e.into_iter().filter(|i| !i.warn).map(|i| i.msg).collect::<Vec<_>>().join("\n")
+}
+
+/// The one rigid body of a compiled model: (node index, state offset).
+fn body_of(sim: &crate::compile::Sim) -> Result<(usize, usize), String> {
+    let b: Vec<usize> = (0..sim.nodes.len()).filter(|i| sim.nodes[*i].kind == "RigidBody6DOF").collect();
+    match b[..] {
+        [i] => Ok((i, sim.states(i).0)),
+        [] => Err("Aircraft trim needs a Rigid body (six degrees of freedom) block in the model.".into()),
+        _ => Err("Aircraft trim needs exactly one Rigid body block; the model has more.".into()),
+    }
+}
+
+fn fmt(v: f64) -> String {
+    let s = format!("{:.9}", v);
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.into() }
+}
+
+/// Trim an aircraft: find the angle of attack, sideslip, roll and pitch, the other states and the
+/// free variables where it flies steadily at the airspeed, height, climb angle and turn rate
+/// asked, with no sideslip (a coordinated turn). Levenberg–Marquardt on the compiled model.
+pub fn trim(m: &crate::model::Model, base: Option<&std::path::Path>, s: &TrimSpec) -> Result<Trimmed, String> {
+    use crate::compile;
+    use std::collections::BTreeMap;
+    if s.v <= 0.0 {
+        return Err("The airspeed must be positive.".into());
+    }
+    let vals = compile::var_values(m).map_err(issues)?;
+    let mut v0 = vec![];
+    for f in &s.free {
+        v0.push(*vals.get(f).ok_or_else(|| format!("No model variable '{f}'."))?);
+    }
+    let build = |v: &[f64]| -> Result<compile::Sim, String> {
+        let over: BTreeMap<String, f64> = s.free.iter().cloned().zip(v.iter().cloned()).collect();
+        compile::compile(m, base, &over).map_err(issues)
+    };
+    let sim0 = build(&v0)?;
+    let (_, xo) = body_of(&sim0)?;
+    let n = sim0.nx();
+    let others: Vec<usize> = (0..n).filter(|k| *k < xo || *k >= xo + 13).collect();
+    let no = others.len();
+    let x0 = sim0.x0.clone();
+    let (v, om, t) = (s.v, s.turn, m.sim.start);
+    let full = |z: &[f64]| -> Vec<f64> {
+        let (a, b, ph, th) = (z[0], z[1], z[2], z[3]);
+        let mut x = x0.clone();
+        x[xo + 2] = -s.h;
+        x[xo + 3] = v * a.cos() * b.cos();
+        x[xo + 4] = v * b.sin();
+        x[xo + 5] = v * a.sin() * b.cos();
+        x[xo + 6..xo + 10].copy_from_slice(&quat([ph, th, 0.0]));
+        x[xo + 10] = -om * th.sin();
+        x[xo + 11] = om * ph.sin() * th.cos();
+        x[xo + 12] = om * ph.cos() * th.cos();
+        for (k, i) in others.iter().enumerate() {
+            x[*i] = z[4 + k];
+        }
+        x
+    };
+    // Compiled models by variable values: the current one and the last perturbed one.
+    let mut cache: Vec<(Vec<f64>, compile::Sim)> = vec![(v0.clone(), sim0)];
+    let mut res = |z: &[f64]| -> Result<Vec<f64>, String> {
+        let vars = z[4 + no..].to_vec();
+        let k = match cache.iter().position(|c| c.0 == vars) {
+            Some(k) => k,
+            None => {
+                let sim = build(&vars)?;
+                if cache.len() > 1 {
+                    cache.remove(0);
+                }
+                cache.push((vars, sim));
+                cache.len() - 1
+            }
+        };
+        let sim = &mut cache[k].1;
+        let x = full(z);
+        let mut dx = vec![0.0; n];
+        sim.eval(t, &x, &mut dx);
+        let mut r: Vec<f64> = dx[xo + 3..xo + 6].iter().chain(&dx[xo + 10..xo + 13]).cloned().collect();
+        r.push(dx[xo + 2] + v * s.gamma.sin());
+        r.push(z[1]);
+        r.extend(others.iter().map(|i| dx[*i]));
+        Ok(r)
+    };
+    let phi0 = (v * om / G0).atan();
+    let mut z = vec![0.05, 0.0, phi0, 0.05 + s.gamma];
+    z.extend(others.iter().map(|i| x0[*i]));
+    z.extend(&v0);
+    let (z, r, iters) = crate::linalg::lm(z, 400, &mut res)?;
+    let resid = r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+    let met = resid < 1e-8;
+    let mut unmet = vec![];
+    if !met {
+        unmet.push(format!(
+            "No steady flight found exactly (a residual is still {resid:.2e}). The aircraft may not be able to fly like this: too slow (stalled), too steep a climb for its power, or too tight a turn; or let trim change more variables (throttle, elevator, aileron, rudder)."
+        ));
+    }
+    let x = full(&z);
+    let vars: Vec<(String, f64)> = s.free.iter().cloned().zip(z[4 + no..].iter().cloned()).collect();
+    let deg = |r: f64| r.to_degrees();
+    let op = crate::model::OpPoint {
+        name: String::new(),
+        t,
+        x: x.clone(),
+        vars: vars.clone(),
+        note: format!("V = {} m/s, h = {} m, climb {}°, turn {}°/s", fmt(v), fmt(s.h), fmt(deg(s.gamma)), fmt(deg(om))),
+    };
+    // What to set so a run starts here.
+    let sim = &cache.last().unwrap().1;
+    let mut apply = vec![];
+    for (i, nd) in sim.nodes.iter().enumerate() {
+        let (o, k) = sim.states(i);
+        let v3 = |a: f64, b: f64, c: f64| format!("[{} {} {}]", fmt(a), fmt(b), fmt(c));
+        match nd.kind.as_str() {
+            "RigidBody6DOF" => {
+                apply.push((nd.id, "x0".into(), v3(x[o], x[o + 1], x[o + 2])));
+                apply.push((nd.id, "v0".into(), v3(x[o + 3], x[o + 4], x[o + 5])));
+                apply.push((nd.id, "e0".into(), v3(z[2], z[3], 0.0)));
+                apply.push((nd.id, "w0".into(), v3(x[o + 10], x[o + 11], x[o + 12])));
+            }
+            "Propeller" => apply.push((nd.id, "rpm0".into(), fmt(x[o] * 60.0 / (2.0 * PI)))),
+            "Actuator" => apply.push((nd.id, "x0".into(), format!("[{}]", x[o..o + k / 2].iter().map(|v| fmt(*v)).collect::<Vec<_>>().join(" ")))),
+            _ => {}
+        }
+    }
+    let modes = if met { modes(m, base, &op).unwrap_or_default() } else { vec![] };
+    Ok(Trimmed { op, met, resid, iters, unmet, alpha: z[0], beta: z[1], phi: z[2], theta: z[3], vars, apply, modes })
+}
+
+/// The derivatives of the body in flight coordinates r = [u v w p q r φ θ ψ h], at the model's
+/// state `x` with the body's part replaced by r (the other states held).
+fn flight_deriv(sim: &mut crate::compile::Sim, t: f64, x: &[f64], xo: usize, r: &[f64]) -> Vec<f64> {
+    let mut x = x.to_vec();
+    x[xo + 3..xo + 6].copy_from_slice(&r[0..3]);
+    x[xo + 10..xo + 13].copy_from_slice(&r[3..6]);
+    x[xo + 6..xo + 10].copy_from_slice(&quat([r[6], r[7], r[8]]));
+    x[xo + 2] = -r[9];
+    let mut dx = vec![0.0; x.len()];
+    sim.eval(t, &x, &mut dx);
+    let (p, q, rr, ph, th) = (r[3], r[4], r[5], r[6], r[7]);
+    let (sp, cp) = ph.sin_cos();
+    vec![
+        dx[xo + 3],
+        dx[xo + 4],
+        dx[xo + 5],
+        dx[xo + 10],
+        dx[xo + 11],
+        dx[xo + 12],
+        p + (q * sp + rr * cp) * th.tan(),
+        q * cp - rr * sp,
+        (q * sp + rr * cp) / th.cos(),
+        -dx[xo + 2],
+    ]
+}
+
+fn mode(name: &str, l: &crate::lti::Cx) -> Mode {
+    let wn = (l.re * l.re + l.im * l.im).sqrt();
+    let grows = l.re > 0.0;
+    Mode {
+        name: name.into(),
+        re: l.re,
+        im: l.im.abs(),
+        wn,
+        zeta: if wn > 0.0 { -l.re / wn } else { 0.0 },
+        period: if l.im.abs() > 1e-9 { 2.0 * PI / l.im.abs() } else { 0.0 },
+        t2: if l.re.abs() > 1e-12 { 2f64.ln() / l.re.abs() } else { f64::INFINITY },
+        grows,
+    }
+}
+
+/// Name the modes of one axis: complex pairs once each (by their upper half), real roots alone.
+fn axis_modes(l: Vec<crate::lti::Cx>, lon: bool) -> Vec<Mode> {
+    let mut l: Vec<crate::lti::Cx> = l.into_iter().filter(|c| c.im >= -1e-12).collect();
+    l.sort_by(|a, b| (b.re.hypot(b.im)).total_cmp(&a.re.hypot(a.im)));
+    let pairs: Vec<&crate::lti::Cx> = l.iter().filter(|c| c.im > 1e-9).collect();
+    let reals: Vec<&crate::lti::Cx> = l.iter().filter(|c| c.im <= 1e-9).collect();
+    let mut out = vec![];
+    if lon {
+        // Fastest first: the short period, then the phugoid.
+        let names = ["Short period", "Phugoid"];
+        match pairs.len() {
+            2 => out.extend(pairs.iter().zip(names).map(|(c, n)| mode(n, c))),
+            1 => {
+                let fast = reals.iter().all(|r| r.re.hypot(r.im) < pairs[0].re.hypot(pairs[0].im));
+                out.push(mode(if fast { "Short period" } else { "Phugoid" }, pairs[0]));
+                let other = if fast { "Phugoid (not oscillating)" } else { "Short period (not oscillating)" };
+                out.extend(reals.iter().map(|c| mode(other, c)));
+            }
+            _ => out.extend(reals.iter().enumerate().map(|(i, c)| mode(if i < 2 { "Short period (not oscillating)" } else { "Phugoid (not oscillating)" }, c))),
+        }
+    } else {
+        // A pair is the Dutch roll; of the real roots the faster is the roll, the slower the spiral.
+        out.extend(pairs.iter().take(1).map(|c| mode("Dutch roll", c)));
+        let n = reals.len();
+        out.extend(reals.iter().enumerate().map(|(i, c)| {
+            mode(
+                match (i, n) {
+                    (0, _) => "Roll",
+                    (i, n) if i == n - 1 => "Spiral",
+                    _ => "Dutch roll (not oscillating)",
+                },
+                c,
+            )
+        }));
+    }
+    out
+}
+
+/// The flight modes at an operating point: the motion linearised in flight coordinates, split into
+/// the longitudinal (u, w, q, θ) and lateral (v, p, r, φ) axes. Engine, actuator and other states
+/// are held at their trim values.
+pub fn modes(m: &crate::model::Model, base: Option<&std::path::Path>, op: &crate::model::OpPoint) -> Result<Vec<Mode>, String> {
+    let over = op.vars.iter().cloned().collect();
+    let mut sim = crate::compile::compile(m, base, &over).map_err(issues)?;
+    let (_, xo) = body_of(&sim)?;
+    if op.x.len() != sim.nx() {
+        return Err(format!("The operating point has {} states; the model now has {}. Trim again.", op.x.len(), sim.nx()));
+    }
+    let x = &op.x;
+    let q = [x[xo + 6], x[xo + 7], x[xo + 8], x[xo + 9]];
+    let e = euler(q);
+    let r0 = [x[xo + 3], x[xo + 4], x[xo + 5], x[xo + 10], x[xo + 11], x[xo + 12], e[0], e[1], e[2], -x[xo + 2]];
+    let mut a = vec![vec![0.0; 10]; 10];
+    for j in 0..10 {
+        let h = 1e-6 * r0[j].abs().max(1.0);
+        let (mut rp, mut rm) = (r0, r0);
+        rp[j] += h;
+        rm[j] -= h;
+        let fp = flight_deriv(&mut sim, op.t, x, xo, &rp);
+        let fm = flight_deriv(&mut sim, op.t, x, xo, &rm);
+        for i in 0..10 {
+            a[i][j] = (fp[i] - fm[i]) / (2.0 * h);
+        }
+    }
+    let sub = |ix: [usize; 4]| -> crate::lti::M { ix.iter().map(|i| ix.iter().map(|j| a[*i][*j]).collect()).collect() };
+    let mut out = axis_modes(crate::lti::eig(&sub([0, 2, 4, 7])), true);
+    out.extend(axis_modes(crate::lti::eig(&sub([1, 3, 5, 6])), false));
+    Ok(out)
 }
 
 #[cfg(test)]

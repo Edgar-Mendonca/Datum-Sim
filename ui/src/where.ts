@@ -28,6 +28,7 @@ export const TASKS: Task[] = [
   t("Add a robot arm", "robot arm urdf joints manipulator", "modules", "Robotics", "Arms"),
   t("Fly an aircraft (rigid body, atmosphere, gravity)", "flight aircraft plane airplane 6dof rigid body atmosphere air density gravity", "modules", "Flight", "Body and Air"),
   t("Add aerodynamics, a propeller or actuators", "aerodynamics lift drag coefficients propeller engine thrust actuator elevator aileron rudder flap servo", "modules", "Flight", "Forces"),
+  t("Trim an aircraft; see its flight modes", "trim aircraft steady flight level climb turn modes phugoid short period dutch roll spiral eigenvalues", "modules", "Flight", "Aircraft Trim"),
   t("Open the glide example (an aircraft)", "glide glider aircraft plane example trainer", "modules", "Flight", "Glide Example"),
   t("Draw a circuit (R, L, C, switches, diodes)", "electrical circuit resistor capacitor inductor diode switch converter", "modules", "Physical Parts", "Electrical"),
   t("Draw mechanics (inertias, gears, masses, springs)", "mechanical gear inertia mass spring damper friction rotational translational", "modules", "Physical Parts", "Rotational"),

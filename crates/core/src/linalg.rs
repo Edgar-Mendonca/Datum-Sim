@@ -61,6 +61,57 @@ impl Lu {
     }
 }
 
+/// Levenberg–Marquardt: the z that makes the residuals f(z) smallest (least squares), from z0.
+/// The Jacobian is by forward differences. Returns (z, f(z), iterations).
+pub fn lm(mut z: Vec<f64>, max_iter: usize, f: &mut dyn FnMut(&[f64]) -> Result<Vec<f64>, String>) -> Result<(Vec<f64>, Vec<f64>, usize), String> {
+    let nz = z.len();
+    let norm = |r: &[f64]| r.iter().map(|v| v * v).sum::<f64>();
+    let mut r = f(&z)?;
+    let (mut lam, mut iters) = (1e-3, 0);
+    while iters < max_iter && norm(&r) > 1e-24 {
+        iters += 1;
+        let mut j = vec![vec![0.0; nz]; r.len()];
+        for c in 0..nz {
+            let h = 1e-7 * z[c].abs().max(1.0);
+            let mut zp = z.clone();
+            zp[c] += h;
+            let rp = f(&zp)?;
+            for i in 0..r.len() {
+                j[i][c] = (rp[i] - r[i]) / h;
+            }
+        }
+        let jtj: Vec<f64> = (0..nz).flat_map(|a| (0..nz).map(move |b| (a, b))).map(|(a, b)| (0..r.len()).map(|i| j[i][a] * j[i][b]).sum()).collect();
+        let jtr: Vec<f64> = (0..nz).map(|a| -(0..r.len()).map(|i| j[i][a] * r[i]).sum::<f64>()).collect();
+        let mut stepped = false;
+        for _ in 0..12 {
+            let mut aa = jtj.clone();
+            for k in 0..nz {
+                aa[k * nz + k] += lam * (jtj[k * nz + k] + 1e-9);
+            }
+            let Some(lu) = Lu::new(aa, nz) else {
+                lam *= 10.0;
+                continue;
+            };
+            let mut d = jtr.clone();
+            lu.solve(&mut d);
+            let zn: Vec<f64> = z.iter().zip(&d).map(|(a, b)| a + b).collect();
+            let rn = f(&zn)?;
+            if rn.iter().all(|v| v.is_finite()) && norm(&rn) < norm(&r) {
+                z = zn;
+                r = rn;
+                lam = (lam / 3.0).max(1e-12);
+                stepped = true;
+                break;
+            }
+            lam *= 4.0;
+        }
+        if !stepped {
+            break;
+        }
+    }
+    Ok((z, r, iters))
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

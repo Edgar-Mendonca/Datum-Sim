@@ -27,13 +27,13 @@
     "Draw a model as blocks and wires, press Run and watch live scopes",
     "Easy to find your way: tabs in working order (build, run, analyse, results), one home for every tool, the library and the examples grouped by topic, and Help › Where Is…? to find any everyday task",
     "A clear window: coloured icons, a browser beside the diagram listing the model's blocks, variables, scripts and runs, chips that show whether the model is checked and how the last run went, one panel under the diagram for scopes, the Python console, scripts, messages and results, and the Inspector only when you select something",
-    "A File page to start from: a blank model or a starter (control loop, motor drive, circuit, mechanism, robot arm, or a script), recent models with a picture of their last run, and 33 examples by topic, each shown with its result",
+    "A File page to start from: a blank model or a starter (control loop, motor drive, circuit, mechanism, robot arm, or a script), recent models with a picture of their last run, and 34 examples by topic, each shown with its result",
     "Control design on the whole model: analysis points on wires, loop Bode with gain and phase margins, Nyquist, root locus, sensitivity, closed-loop step and impulse",
     "Trim finds operating points; a PID tuner with two sliders (speed and robustness), Ziegler–Nichols and SIMC; one-click tuning of motor drives",
     "Live tuning: move variables on sliders while the model runs, in real time or faster",
     "Drives in depth: spectrum and THD, space-vector PWM and dead time, inverter losses with junction temperature, induction-machine saturation and iron loss, and machine parameters from the nameplate",
     "A robot arm module: a two-link arm, smooth joint trajectories, computed-torque control, inverse kinematics and an animated view",
-    "Flight: a rigid body with six degrees of freedom, the standard atmosphere, gravity, air data, aerodynamics, a propeller and engine and control-surface actuators, with the data of an invented light plane, the Datum Trainer, and a glide example",
+    "Flight: a rigid body with six degrees of freedom, the standard atmosphere, gravity, air data, aerodynamics, a propeller and engine and control-surface actuators, with the data of an invented light plane, the Datum Trainer; trim for level flight, climbs and turns with a table of the flight modes; glide and cruise examples",
     "Robotics: arms with any number of joints, a 6-joint and a 7-joint arm, robots from URDF files, a 3D view, inverse kinematics, controllers, joint motors, a gripper with a payload, a task scheduler and pick-and-place examples",
     "Physical parts drawn as they are built and joined by ports: inertias, gears, springs and friction; masses and end stops; resistors, capacitors, inductors, switches, diodes, transformers and op-amps; heat capacities, conduction, convection and radiation; pumps, valves, cylinders and relief valves. Motors on ports, and heat ports that pass losses to thermal networks",
     "Scopes with two measuring cursors, step-response marks, comparison of the last five runs, stacked plots, and PNG or SVG pictures",
@@ -122,13 +122,13 @@
     {
       "v": "0.7.x → 0.8",
       "title": "Flight",
-      "when": "Now (0.7.3)",
+      "when": "Now (0.7.4)",
       "items": [
         "Vector maths (cross and matrix products) and band-limited noise for turbulence (0.7.1)",
         "A six-degree-of-freedom rigid body, a standard atmosphere and gravity, as blocks, checked against known answers (0.7.2)",
         "Air data, aerodynamics, a propeller and engine, and control-surface actuators, as blocks (0.7.3)",
         "An invented light trainer aircraft to fly, with its data as model variables, and a glide example (0.7.3)",
-        "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes",
+        "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes, with a trimmed cruise example (0.7.4)",
         "Wind, gusts and sensors, an autopilot you can open, and a mission flown from a script",
         "A 3D view of the aircraft and its path"
       ]

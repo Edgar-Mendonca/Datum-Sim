@@ -55,6 +55,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
             : { out: f.state, added: 1, changed: 1 };
           if (c === "lin_analysis") return f.lin;
           if (c === "trim_info") return [["Level"], 4];
+          if (c === "flight_trim") { window.__ftspec = a.spec; return f.flighttrim; }
           if (c === "robot_frames") return f.frames6;
           if (c === "nameplate") return { rs: 0.35, rr: 0.3, lls: 0.004, llr: 0.004, lm: 0.12843, pp: 2, i: 20.7, slip: 0.0267 };
           if (c === "spectrum") return { f0: 50, cycles: 4, t0: 0.12, t1: 0.2, dc: 0.3, harmonics: [2, 0, 0, 0, 0.2, 0, 0.1, 0, 0, 0], thd: 0.1118, f: [0, 12.5], mag: [0.3, 0] };
@@ -810,6 +811,20 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const fa = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Add).pop();
   check("Modules › Flight › Body and Air adds a flight block", fa?.Add?.kind === "Atmosphere", JSON.stringify(fa));
+  // 0.7.4: Modules › Flight › Aircraft Trim sends the flight asked for, shows the trim and the five
+  // flight modes, and Start runs here sets the variables and the starting states in one edit.
+  await p.click('.ribbon button:has-text("Aircraft Trim")');
+  await p.waitForTimeout(150);
+  await p.fill(".ftg", "2");
+  await p.click(".ftgo");
+  await p.waitForTimeout(200);
+  const fts = await p.evaluate(() => window.__ftspec);
+  const modeNames = await p.$$eval(".modes tbody tr td:first-child", t => t.map(x => x.textContent));
+  check("Aircraft Trim sends the flight asked for and lists the five flight modes", fts?.v === 55 && fts?.h === 1500 && Math.abs(fts?.gamma - 2 * Math.PI / 180) < 1e-12 && JSON.stringify(modeNames) === JSON.stringify(["Short period", "Phugoid", "Dutch roll", "Roll", "Spiral"]) && (await p.textContent(".ftres")).includes("Angle of attack"), JSON.stringify([fts, modeNames]));
+  await p.click(".ftapply");
+  await p.waitForTimeout(200);
+  const ftb = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").map(c => c[1].op).filter(o => o.Batch).pop();
+  check("Start runs here sets the trim as one edit", !!ftb && ftb.Batch.some(o => o.SetVars) && ftb.Batch.filter(o => o.SetParam).length === fix.flighttrim.apply.length && fix.flighttrim.apply.some(a => a[1] === "e0"), JSON.stringify(ftb).slice(0, 300));
   // 0.7.3: Modules › Flight › Glide Example opens the glide model.
   await p.click('.ribbon button:has-text("Glide Example")');
   await p.waitForTimeout(300);

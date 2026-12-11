@@ -2985,4 +2985,105 @@ mod tests {
         assert!((a - al.to_degrees()).abs() < 0.05, "α {a}° not {}°", al.to_degrees());
         assert!(h.last().unwrap() < &1000.0 && h.windows(2).skip(h.len() / 3).all(|w| w[1] < w[0]), "it sinks steadily");
     }
+    fn trainer_trim(gamma: f64, turn: f64) -> (crate::model::Model, crate::flight::Trimmed) {
+        let m = examples::get("trainercruise").unwrap();
+        let spec = crate::flight::TrimSpec { v: 55.0, h: 1500.0, gamma, turn, free: ["thr", "de", "da", "dr"].map(String::from).to_vec() };
+        let t = crate::flight::trim(&m, None, &spec).unwrap();
+        assert!(t.met && t.resid < 1e-8, "γ {gamma}, turn {turn}: {:?} {}", t.unmet, t.resid);
+        (m, t)
+    }
+
+    /// Aircraft trim (0.7.4), level and climbing: the residuals are below 1e-8; the pitching moment
+    /// is zero (the thrust acts through the centre of gravity); along body z, lift and drag carry
+    /// the weight, q̄S·(CL cos α + CD sin α) = m·g·cos θ; and θ = α + γ.
+    #[test]
+    fn trainer_trim_level_and_climb() {
+        let rho = crate::flight::isa(1500.0, 0.0)[2];
+        let qs = 0.5 * rho * 55.0 * 55.0 * 16.0;
+        let mut thr = vec![];
+        for gamma in [0.0, 0.02] {
+            let (_, t) = trainer_trim(gamma, 0.0);
+            let var = |n: &str| t.vars.iter().find(|v| v.0 == n).unwrap().1;
+            let (al, de) = (t.alpha, var("de"));
+            assert!(t.beta.abs() < 1e-9 && t.phi.abs() < 1e-9 && var("da").abs() < 1e-9 && var("dr").abs() < 1e-9, "straight flight is symmetric");
+            assert!((t.theta - al - gamma).abs() < 1e-9, "θ = α + γ");
+            assert!((0.04 - 0.9 * al - 1.28 * de).abs() < 1e-8, "Cm = 0");
+            let e1 = (-50.0 * (al - 0.28)).exp();
+            let e2 = (50.0 * (al + 0.28)).exp();
+            let sg = (1.0 + e1 + e2) / ((1.0 + e1) * (1.0 + e2));
+            let cl = (1.0 - sg) * (0.25 + 4.8 * al) + sg * 2.0 * al.sin().powi(2) * al.cos() + 0.43 * de;
+            let cd = 0.031 + 0.0616 * cl * cl + sg * 2.0 * al.sin().powi(2);
+            let w = 1000.0 * crate::flight::G0;
+            assert!((qs * (cl * al.cos() + cd * al.sin()) - w * t.theta.cos()).abs() < 1e-5, "body-z balance");
+            thr.push(var("thr"));
+            assert!(t.modes.len() == 5, "{:?}", t.modes);
+        }
+        assert!(thr[1] > thr[0] + 0.05, "a climb needs more throttle: {thr:?}");
+    }
+
+    /// A coordinated turn (0.7.4): no sideslip, and the bank close to atan(V·Ω/g) (exact without a
+    /// side force; the rudder's small one moves it a little).
+    #[test]
+    fn trainer_trim_turn() {
+        let om = 0.1;
+        let (_, t) = trainer_trim(0.0, om);
+        let want = (55.0 * om / crate::flight::G0).atan();
+        assert!(t.beta.abs() < 1e-9, "coordinated");
+        assert!((t.phi - want).abs() < 0.01 * want, "bank {} not {want}", t.phi);
+    }
+
+    /// The flight modes (0.7.4) against the textbook approximations: the phugoid period √2·π·V/g
+    /// (within 20 %: it leaves out how the fixed-pitch propeller's thrust falls with speed), the
+    /// short period from its two-state model, and the roll root q̄Sb²·Clp/(2V·Ixx) (each within
+    /// 10 %); and a nonlinear run: the phugoid period measured from the airspeed after the doublet
+    /// matches the linear one within 2 %.
+    #[test]
+    fn trainer_modes() {
+        let (m, t) = trainer_trim(0.0, 0.0);
+        let md = |n: &str| t.modes.iter().find(|x| x.name == n).unwrap_or_else(|| panic!("{n}: {:?}", t.modes)).clone();
+        let (v, g) = (55.0, crate::flight::G0);
+        let ph = md("Phugoid");
+        let lanchester = std::f64::consts::SQRT_2 * std::f64::consts::PI * v / g;
+        assert!((ph.period - lanchester).abs() < 0.2 * lanchester, "phugoid {} s, approximation {lanchester} s", ph.period);
+        let rho = crate::flight::isa(1500.0, 0.0)[2];
+        let qs = 0.5 * rho * v * v * 16.0;
+        let cd = 0.031 + 0.0616 * 0.383f64.powi(2);
+        let za = -qs * (4.8 + cd);
+        let ma = qs * 1.5 * -0.9 / 1800.0;
+        let mq = qs * 1.5 * -12.4 * 1.5 / (2.0 * v) / 1800.0;
+        let wsp = (za * mq / (1000.0 * v) - ma).sqrt();
+        let sp = md("Short period");
+        assert!((sp.wn - wsp).abs() < 0.1 * wsp, "short period ωn {} vs {wsp}", sp.wn);
+        let lroll = qs * 10.5 * 10.5 * -0.47 / (2.0 * v * 1300.0);
+        let ro = md("Roll");
+        assert!((ro.re - lroll).abs() < 0.1 * lroll.abs(), "roll {} vs {lroll}", ro.re);
+        assert!(md("Dutch roll").period > 0.0 && md("Spiral").im == 0.0);
+        assert!(sp.zeta > 0.3 && ph.zeta > 0.0 && ph.zeta < 0.2, "a well-damped short period, a lightly damped phugoid");
+        // The nonlinear run: upward crossings of 55 m/s after the short period has gone.
+        let r = simulate(&m, None, &none()).unwrap();
+        let iv = r.chans.iter().position(|c| c.name == "Air data.V").unwrap();
+        let ups: Vec<f64> = (1..r.t.len()).filter(|&i| r.t[i] > 15.0 && r.y[iv][i - 1] < 55.0 && r.y[iv][i] >= 55.0).map(|i| {
+            let (a, b) = (r.y[iv][i - 1] - 55.0, r.y[iv][i] - 55.0);
+            r.t[i - 1] + (r.t[i] - r.t[i - 1]) * a / (a - b)
+        }).collect();
+        assert!(ups.len() >= 3, "{ups:?}");
+        let period = (ups[ups.len() - 1] - ups[0]) / (ups.len() - 1) as f64;
+        assert!((period - ph.period).abs() < 0.02 * ph.period, "nonlinear phugoid {period} s, linear {} s", ph.period);
+    }
+
+    /// Starting runs at a trim (0.7.4): the Trainer set to a 5.7°/s level turn (and no doublet)
+    /// flies it steadily in the nonlinear run: airspeed, height and angle of attack stay put.
+    #[test]
+    fn trim_applied_flies_steady() {
+        let (mut m, t) = trainer_trim(0.0, 0.1);
+        examples::set_trim(&mut m, &t);
+        m.vars.iter_mut().find(|v| v.name == "dd").unwrap().expr = "0".into();
+        m.sim.stop = 60.0;
+        let r = simulate(&m, None, &none()).unwrap();
+        for (name, want, tol) in [("Air data.V", 55.0, 1e-3), ("Trainer.h", 1500.0, 1e-2), ("α (°)", t.alpha.to_degrees(), 1e-4)] {
+            let i = r.chans.iter().position(|c| c.name == name).unwrap();
+            let e = r.y[i].iter().map(|y| (y - want).abs()).fold(0.0, f64::max);
+            assert!(e < tol, "{name} strays {e} from {want}");
+        }
+    }
 }
