@@ -794,3 +794,9 @@
 - Updated: ROADMAP (§1, §3 and every stage table, §7b), COVERAGE (where each gap is planned), site.json (the public roadmap, 17 stages to 1.0), `features.ts` (35 planned features with their releases), the library's planned FMU block (0.15.1), SUPPORT.md.
 - **Open questions** (PLAN-roadmap §5): the order; which module first; Linux and macOS earlier; place communications, discrete events, neural networks or spacecraft; split big stages.
 - **Next:** 0.8.0, the flight milestone, when the user asks.
+
+### 2026-12-11: Session 9 continued (the two studies combined)
+- 0.7.8 released (CI and the release build green, first time).
+- The user shared their own depth study of 0.7.7 (made with another assistant; it names commercial tools, so it stays out of the repository). Combined with the breadth study in `docs/PLAN-0.8.md`, in generic words.
+- **Reproduced here** (`datum-sim-cli serve`): F1, the importer takes bare `A^2` and `A/B` element-wise (`*` and `.*` are right); F2, a relay on a 6 ms pulse is missed with a 0.2 s maximum step (9 steps, 0 events) and found at 1 ms (2 events). F6, two ResourceWarnings in the Python tests (Python 3.13).
+- **Proposed order:** 0.7.9 correctness patch (F1, F2, linearisation labels, F6) → 0.8.0 flight milestone with its limits → drive studies → diagnostics and discrete linearisation (stage V moves up) → FMI 2.0 import and physical subsystem ports → ease of use → core blocks, state machines and the modules. Five questions in PLAN-0.8 §4; nothing built yet.
