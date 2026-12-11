@@ -605,6 +605,7 @@
 - The README was out of date (84 blocks, no robotics, physical parts or Python). Its "What it does" was rewritten from what ships, without numbers; the numbers live in the generated facts block.
 - Bug found by the matrix: two library blocks had the kind "Backlash". Since 0.5.1 the signal Backlash took the rotational one's ports and could not be wired. The rotational one is now `RotBacklash`; files saved before are upgraded on opening (by their physical wires or their own parameters). Tests: `signal_backlash` (known answer), `block_kinds_unique`, `old_rotational_backlash_opens`.
 - The library's FMU block said 0.8; now 0.11.1, as in the roadmap.
+- First release run failed on Windows: (1) `support_is_current` compared CRLF checkouts with LF text, now line ends are normalised (checked locally by converting the files to CRLF); (2) the Windows runner image no longer has `unzip`, so the Python runtime pack step now extracts with Python's zipfile.
 - The matrix also showed that lookup tables and a Noise block already ship, which the flight plan had missed: its 0.7.1 is now vector maths, band-limited noise and a known-answer test for the 2-D table.
 
 ## 5. Known limits and next steps

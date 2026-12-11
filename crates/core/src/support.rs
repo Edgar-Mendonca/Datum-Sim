@@ -285,8 +285,10 @@ mod tests {
     fn support_is_current() {
         let (srcs, planned) = read(&root()).unwrap();
         let (support, facts) = generate(&srcs, &planned);
-        let now = std::fs::read_to_string(root().join("docs/SUPPORT.md")).unwrap_or_default();
-        let readme = std::fs::read_to_string(root().join("README.md")).unwrap();
+        // A Windows checkout may turn line ends into CRLF; compare the text, not the line ends.
+        let lf = |p: &str| std::fs::read_to_string(root().join(p)).unwrap_or_default().replace("\r\n", "\n");
+        let now = lf("docs/SUPPORT.md");
+        let readme = lf("README.md");
         let fresh = "out of date: run `cargo run -p datum-core --example support`";
         assert!(now == support, "docs/SUPPORT.md is {fresh}");
         assert!(splice(&readme, &facts).unwrap() == readme, "README.md's facts are {fresh}");
