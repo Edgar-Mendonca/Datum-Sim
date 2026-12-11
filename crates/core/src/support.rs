@@ -313,6 +313,6 @@ mod tests {
             assert!(f.solvers.contains_key(*id), "solver {id} should be verified");
         }
         let (s, _) = generate(&srcs, &planned);
-        assert!(s.contains("| 0.11.1 | FMU Import |") && !s.contains("| FMU | `FMU` |"));
+        assert!(s.contains("| 0.15.1 | FMU Import |") && !s.contains("| FMU | `FMU` |"));
     }
 }

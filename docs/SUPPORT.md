@@ -366,19 +366,39 @@ From the register of planned features (`ui/src/features.ts`) and the library's d
 
 | Release | Feature | What |
 | --- | --- | --- |
-| 0.11.1 | FMU Import | Run another tool's FMU as a block. |
-| 0.11.1 | FMU block | Run a model exported by another tool (FMI standard). |
-| 0.11.2 | FMU Export | Export the model as an FMU (co-simulation) to run inside other tools. |
-| 0.11.3 | MAT and HDF5 | Save results as MAT or HDF5 files. |
-| 0.11.4 | Modelica | Modelica models through an external compiler. |
-| 0.12.1 | State Machine | States, transitions and actions drawn as a chart. |
-| 0.12.2 | Monte Carlo | Run many times with parameters drawn from distributions; spread of the results. |
-| 0.12.2 | Sensitivity | Which parameters change a result most. |
-| 0.12.3 | Optimise and Fit | Find parameters that meet goals, or that make the model match measured data. |
-| 0.12.4 | Report | The model, its runs and its plots in one printable report. |
-| 0.13.1 | Linux and macOS | Installers for Linux and macOS. |
-| 0.13.2 | Fast Mode | A compiled run mode for big models. |
-| 0.13.3 | Variants | Switchable subsystems, and a comparison of two model files. |
-| later | Arc Tool Paths | Tool paths along arcs and with orientation changes. |
+| 0.10.1 | Logic Blocks | AND, OR, NOT, comparisons, bit operations, edge detection and counters. |
+| 0.10.2 | Enabled and Triggered | Subsystems that run only when enabled or triggered, with held or reset outputs. |
+| 0.10.5 | Signal Editor | Draw a test signal by hand and use it as a source. |
+| 0.10.6 | Dashboard Controls | Knobs, sliders, switches, lamps and gauges on the diagram, live while the model runs. |
+| 0.11.1 | State Machine | States, transitions and actions drawn as a chart. |
+| 0.11.3 | Truth Table | Decisions written as a table of conditions and actions. |
+| 0.12.2 | Model Check | Find unconnected ports, unit clashes, rate problems and loops before a run, with a click to each. |
+| 0.13.1 | Spectrum Analyser | The spectrum of a signal while the model runs: FFT and power spectra with windows. |
+| 0.13.2 | Filter Designer | Design FIR and IIR filters and place them as blocks. |
+| 0.14.1 | Frequency Response from Simulation | Measure a Bode plot by exciting the running model, for models that cannot be linearised. |
+| 0.14.2 | Kalman Filters | Linear, extended and unscented Kalman filters and observers as blocks. |
+| 0.14.4 | Model Predictive Control | A controller that plans ahead with a model, within limits. |
+| 0.14.5 | System Identification | Fit transfer functions and state-space models to measured data. |
+| 0.15.1 | FMU Import | Run another tool's FMU as a block. |
+| 0.15.1 | FMU block | Run a model exported by another tool (FMI standard). |
+| 0.15.2 | FMU Export | Export the model as an FMU (co-simulation) to run inside other tools. |
+| 0.15.3 | MAT and HDF5 | Save results as MAT or HDF5 files. |
+| 0.15.4 | SSP | Systems of FMUs and their parameters, in and out (system structure and parameterisation). |
+| 0.15.5 | Modelica | Modelica models through an external compiler. |
+| 0.16.1 | Batteries | Cells and packs: equivalent circuits, state of charge, heat and ageing. |
+| 0.16.3 | Power Grids | Three-phase sources, lines, transformers, loads, breakers and faults; grid-tied inverters, PV and wind. |
+| 0.17.1 | Vehicle | Vehicles on drive cycles: drivelines, tyres, a driver model, electric and hybrid reference vehicles. |
+| 0.18.1 | Multibody | 3-D bodies and joints for any mechanism, with contact and a 3D view. |
+| 0.18.4 | Drone | A quadrotor drone with its controller. |
+| 0.18.5 | Arc Tool Paths | Tool paths along arcs and with orientation changes. |
+| 0.19.2 | Fluids and Thermal | Cooling loops, gases, pneumatics, moist air and heat exchangers. |
+| 0.20.1 | Monte Carlo | Run many times with parameters drawn from distributions; spread of the results. |
+| 0.20.1 | Sensitivity | Which parameters change a result most. |
+| 0.20.2 | Optimise and Fit | Find parameters that meet goals, or that make the model match measured data. |
+| 0.20.4 | Report | The model, its runs and its plots in one printable report. |
+| 0.21.1 | Fast Mode | A compiled run mode for big models. |
+| 0.21.2 | Model References | Use another model file as a block, and libraries linked to their source. |
+| 0.21.3 | Variants | Switchable subsystems, and a comparison of two model files. |
+| 0.22.1 | Custom Parts | Write a new physical part as equations. |
+| 0.22.3 | Linux and macOS | Installers for Linux and macOS. |
 | later | Hardware Bench | Connect the model to real controllers and sensors, with the planned Datum bench app. |
-| later | Vehicle | A module for electric vehicles: drive cycle, battery, motor and driveline. |

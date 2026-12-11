@@ -122,7 +122,7 @@
     {
       "v": "0.7.x → 0.8",
       "title": "Flight",
-      "when": "Now (0.7.7)",
+      "when": "Now (0.7.8)",
       "items": [
         "Vector maths (cross and matrix products) and band-limited noise for turbulence (0.7.1)",
         "A six-degree-of-freedom rigid body, a standard atmosphere and gravity, as blocks, checked against known answers (0.7.2)",
@@ -132,6 +132,7 @@
         "Wind, gusts and Dryden turbulence, an IMU, a GPS and an air-data sensor, and an autopilot you can open, flying a climb, a turn, a speed change and a descent (0.7.5)",
         "A mission: a setup script builds a waypoint circuit, waypoint guidance and the autopilot fly it, and a study script compares masses and centres of gravity; a showcase tile on the File page (0.7.6)",
         "A 3D view of the aircraft flying its path, over its ground track and a grid, with a play bar (0.7.7)",
+        "The road to 1.0: a study of what block-diagram simulators and their modules offer, and a roadmap that fills the gaps before 1.0 (0.7.8)",
         "The flight verification record (0.8.0)"
       ]
     },
@@ -159,43 +160,148 @@
     },
     {
       "v": "0.10.x → 0.11",
+      "title": "Core blocks complete",
+      "when": "Then",
+      "items": [
+        "Logic, comparison and bit blocks, edge detection and counters",
+        "Enabled, triggered and iterated subsystems, and data stores",
+        "Matrix signals and n-D lookup tables",
+        "A signal editor to draw test signals, and dashboard controls (knobs, switches, lamps, gauges) on the diagram"
+      ]
+    },
+    {
+      "v": "0.11.x → 0.12",
+      "title": "Logic",
+      "when": "Then",
+      "items": [
+        "State machines with hierarchy, parallel states and history",
+        "Truth tables and flow charts",
+        "Charts animated while the model runs"
+      ]
+    },
+    {
+      "v": "0.12.x → 0.13",
       "title": "Diagnostics and reference cases",
       "when": "Then",
       "items": [
         "A timeline of solver events and rejected steps, with the blocks involved",
+        "A model check before a run, with a click to each problem",
         "Published reference cases with their data and scripts, checked against closed forms and independent open-source solvers",
         "Units on the ports of drive templates (rpm and rad/s, RMS and peak, °C and K)"
       ]
     },
     {
-      "v": "0.11.x → 0.12",
+      "v": "0.13.x → 0.14",
+      "title": "Signal processing module",
+      "when": "Later",
+      "items": [
+        "A spectrum analyser, FFT and power spectra",
+        "A filter designer (FIR and IIR)",
+        "Frames, buffers and multirate",
+        "Examples: vibration analysis, sensor filtering, an audio equaliser"
+      ]
+    },
+    {
+      "v": "0.14.x → 0.15",
+      "title": "Control and estimation module",
+      "when": "Later",
+      "items": [
+        "Frequency response from a simulation",
+        "Kalman filters and observers as blocks",
+        "LQR/LQG, multivariable analysis and model predictive control",
+        "System identification from measured data, gain scheduling"
+      ]
+    },
+    {
+      "v": "0.15.x → 0.16",
       "title": "Exchange",
       "when": "Later",
       "items": [
         "FMU import, then export",
         "Physical parts inside subsystems",
         "Results as MAT and HDF5",
-        "Modelica through an external compiler"
+        "SSP, and Modelica through an external compiler"
       ]
     },
     {
-      "v": "0.12.x → 0.13",
-      "title": "Studies and logic",
+      "v": "0.16.x → 0.17",
+      "title": "Power and energy module",
       "when": "Later",
       "items": [
-        "State machines",
-        "Monte Carlo, sensitivity, optimisation and fitting",
+        "Batteries: cells and packs with state of charge, heat and ageing",
+        "Device-level switches with losses",
+        "Three-phase grids, grid-tied inverters, PV and wind",
+        "Magnetics"
+      ]
+    },
+    {
+      "v": "0.17.x → 0.18",
+      "title": "Vehicle module",
+      "when": "Later",
+      "items": [
+        "A vehicle on drive cycles",
+        "Drivelines, tyres and handling",
+        "A driver model, and electric and hybrid reference vehicles"
+      ]
+    },
+    {
+      "v": "0.18.x → 0.19",
+      "title": "Multibody, mobile robots and drones",
+      "when": "Later",
+      "items": [
+        "3-D bodies and joints for any mechanism, with contact",
+        "A general 3D view",
+        "A quadrotor drone, mobile robots and arc tool paths"
+      ]
+    },
+    {
+      "v": "0.19.x → 0.20",
+      "title": "Fluids and thermal module",
+      "when": "Later",
+      "items": [
+        "More hydraulics",
+        "Cooling loops, gases and pneumatics",
+        "Moist air, rooms and heat exchangers"
+      ]
+    },
+    {
+      "v": "0.20.x → 0.21",
+      "title": "Studies",
+      "when": "Later",
+      "items": [
+        "Monte Carlo, sensitivity and design of experiments, in parallel",
+        "Optimisation and fitting to measured data",
         "Report builder"
       ]
     },
     {
-      "v": "0.13.x → 0.14",
-      "title": "Reach and speed",
+      "v": "0.21.x → 0.22",
+      "title": "Speed and scale",
       "when": "Later",
       "items": [
-        "Linux and macOS installers",
         "A fast run mode for big models",
-        "Variants and model comparison"
+        "Model references and linked libraries",
+        "Variants, model comparison and shared parameter sets"
+      ]
+    },
+    {
+      "v": "0.22.x → 0.23",
+      "title": "Open up",
+      "when": "Later",
+      "items": [
+        "Custom physical parts written as equations",
+        "Block libraries packaged and shared as modules",
+        "Linux and macOS installers"
+      ]
+    },
+    {
+      "v": "1.0",
+      "title": "Validated and documented",
+      "when": "Far",
+      "items": [
+        "A verification record across the whole app and a public benchmark suite",
+        "A complete user guide",
+        "A signed installer"
       ]
     }
   ]

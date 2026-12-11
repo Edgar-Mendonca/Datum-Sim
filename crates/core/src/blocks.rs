@@ -581,7 +581,7 @@ pub fn library() -> Vec<Def> {
             vec![n("pset", "Set pressure", "1e7", "Pa", "100 bar = 1e7"), n("g", "Opening conductance g", "1e-9", "m³/(s·Pa)", "")]),
         d("PressureSensor", "Pressure sensor", "Hydraulic", "Measures its port's gauge pressure. Signal output: p (Pa).", "", vec![]),
         d("FlowSensor", "Flow sensor", "Hydraulic", "Measures the flow through it, from a to b. Put it in series. Signal output: q (m³/s).", "", vec![]),
-        planned("FMU", "FMU", "Subsystems", "Run a model exported by another tool (FMI standard).", "0.11.1"),
+        planned("FMU", "FMU", "Subsystems", "Run a model exported by another tool (FMI standard).", "0.15.1"),
     ]
 }
 

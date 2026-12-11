@@ -969,7 +969,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
 
   // 14. Every view and File page opens without errors.
   for (const v of ["Variables", "Scopes", "Results", "Issues", "Diagram"]) { await p.click(`.side button[title="${v}"]`); await p.waitForTimeout(150); }
-  for (const k of ["print", "options", "roadmap", "about", "home"]) { await p.evaluate(() => document.querySelector(".tabs .file").click()); await p.waitForTimeout(100); await p.click(`.bs aside button:has-text("${{ print: "Print", options: "Options", roadmap: "Roadmap", about: "Updates", home: "Home" }[k]}")`); await p.waitForTimeout(200); if (k === "roadmap") check("roadmap lists the planned releases and every planned feature", (await p.textContent(".bsmain")).includes("Feature by feature")); }
+  for (const k of ["print", "options", "roadmap", "about", "home"]) { await p.evaluate(() => document.querySelector(".tabs .file").click()); await p.waitForTimeout(100); await p.click(`.bs aside button:has-text("${{ print: "Print", options: "Options", roadmap: "Roadmap", about: "Updates", home: "Home" }[k]}")`); await p.waitForTimeout(200); if (k === "roadmap") { const t = await p.textContent(".bsmain"); check("roadmap lists the planned releases and every planned feature", t.includes("Feature by feature")); check("roadmap runs to 1.0, with the modules on the way (0.7.8)", t.includes("Validated and documented") && t.includes("Signal processing module") && t.includes("State Machine")); } }
   await p.click(".bs aside .back");
   for (let i = 0; i < 3 && (await p.evaluate(() => document.documentElement.dataset.theme)) !== "dark"; i++) await p.click(".theme");
   check("theme switches to dark", (await p.evaluate(() => document.documentElement.dataset.theme)) === "dark");

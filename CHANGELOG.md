@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.8 — 2026-12-11
+
+The road to 1.0: a bigger roadmap.
+
+- **The road to 1.0**: a study of what block-diagram simulators and their add-on modules offer, where Datum Sim stands, and a roadmap that fills the gaps before 1.0. File › Roadmap shows it all.
+- **Fifteen more stages**, each a set of small releases: drive studies; easy to find your way; core blocks (logic, enabled and triggered subsystems, matrices, n-D tables, a signal editor, dashboard controls); state machines; diagnostics; signal processing; control and estimation; exchange (FMI, SSP, MAT/HDF5, Modelica); power and energy; vehicles; multibody, mobile robots and drones; fluids and thermal; studies; speed and scale; and opening up (custom parts as equations, shared libraries, Linux and macOS).
+- Field-specific stages arrive as **modules** on the Modules tab, each with its blocks, examples, help and a verification record.
+- **1.0** now means: every module done, a verification record across the whole app with a public benchmark suite, a complete user guide and a signed installer.
+- The planned features shown dimmed on the ribbon now cover the new stages, each with the release that brings it.
+
 ## 0.7.7 — 2026-12-11
 
 Watch the aircraft fly, in 3D.

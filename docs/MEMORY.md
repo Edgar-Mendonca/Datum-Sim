@@ -254,11 +254,21 @@
 | 0.7.2–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
 | 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
-| 0.10.1–0.11.0 | Stage V: diagnostics and reference cases | ⬜ |
-| 0.11.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
-| 0.12.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
-| 0.13.x | Linux and macOS, fast mode, variants | ⬜ |
-| 1.0 | Validation suite and report, user guide, signed installer | ⬜ |
+| 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
+| 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
+| 0.11.1–0.12.0 | Stage L: logic (state machines, truth tables, flow charts) | ⬜ |
+| 0.12.1–0.13.0 | Stage V: diagnostics and reference cases | ⬜ |
+| 0.13.1–0.14.0 | Stage SP: signal processing module | ⬜ |
+| 0.14.1–0.15.0 | Stage CE: control and estimation module | ⬜ |
+| 0.15.1–0.16.0 | Stage D: exchange (FMI, SSP, MAT/HDF5, Modelica) | ⬜ |
+| 0.16.1–0.17.0 | Stage P: power and energy module | ⬜ |
+| 0.17.1–0.18.0 | Stage VE: vehicle module | ⬜ |
+| 0.18.1–0.19.0 | Stage M: multibody, mobile robots, drones | ⬜ |
+| 0.19.1–0.20.0 | Stage FT: fluids and thermal module | ⬜ |
+| 0.20.1–0.21.0 | Stage E: studies (Monte Carlo, sensitivity, optimisation, fitting, reports) | ⬜ |
+| 0.21.1–0.22.0 | Stage F: speed and scale (fast mode, model references, variants) | ⬜ |
+| 0.22.1–0.23.0 | Stage X: open up (custom parts as equations, shared libraries, Linux and macOS) | ⬜ |
+| 1.0 | Verification across the app, a public benchmark suite, a complete user guide, a signed installer (moved here by the user, 2026-12-11) | ⬜ |
 
 ## 4. Session log
 
@@ -774,3 +784,13 @@
 - **Real app:** the Mission's 3D view on the Scopes page, before and during Play (t = 91 s, h = 1653 m).
 - **Next:** 0.8.0, the milestone: the flight verification record, help cards and docs. Not requested yet.
 
+
+### 2026-12-11: Session 9 continued (0.7.8, the road to 1.0)
+- 0.7.7 released (CI and the release build green, first time).
+- **The user's request:** a deep look at what block-diagram tools offer, including their add-on modules ("toolboxes"), and at open-source tools; where Datum Sim stands; a bigger roadmap. The verification record and the signed installer **move to 1.0**, far away; the gaps are filled first.
+- **The named comparison was given in the chat only** (ROADMAP §7). `docs/PLAN-roadmap.md` has the generic result: what the field offers by area, our gaps by size, fifteen more stages, why this order, five questions with defaults.
+- **New stages after FL, DS and U:** K core blocks (0.10.x), L logic (0.11.x), V diagnostics (0.12.x), SP signal processing (0.13.x), CE control and estimation (0.14.x), D exchange with SSP (0.15.x), P power and energy (0.16.x), VE vehicle (0.17.x), M multibody, mobile robots and drones (0.18.x), FT fluids and thermal (0.19.x), E studies (0.20.x), F speed and scale (0.21.x), X open up with Linux and macOS (0.22.x), then 1.0.
+- **Field stages are modules** on the Modules tab (the user did not know what to call toolboxes; the window already says Modules).
+- Updated: ROADMAP (§1, §3 and every stage table, §7b), COVERAGE (where each gap is planned), site.json (the public roadmap, 17 stages to 1.0), `features.ts` (35 planned features with their releases), the library's planned FMU block (0.15.1), SUPPORT.md.
+- **Open questions** (PLAN-roadmap §5): the order; which module first; Linux and macOS earlier; place communications, discrete events, neural networks or spacecraft; split big stages.
+- **Next:** 0.8.0, the flight milestone, when the user asks.
