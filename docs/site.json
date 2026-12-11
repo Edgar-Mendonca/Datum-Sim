@@ -119,8 +119,21 @@
     },
     {
       "v": "0.7.x → 0.8",
-      "title": "Drive studies",
+      "title": "Flight",
       "when": "Next",
+      "items": [
+        "Lookup tables and a seeded noise source",
+        "A six-degree-of-freedom rigid body, a standard atmosphere, aerodynamics and a propeller, as blocks",
+        "An invented light trainer aircraft to fly, with its data as model variables",
+        "Trim for level flight, climbs and turns, and a table of the aircraft's flight modes",
+        "Wind, gusts and sensors, an autopilot you can open, and a mission flown from a script",
+        "A 3D view of the aircraft and its path"
+      ]
+    },
+    {
+      "v": "0.8.x → 0.9",
+      "title": "Drive studies",
+      "when": "Then",
       "items": [
         "A table of cases (commands, disturbances, overrides) that runs the same in the window, the command line and Python",
         "Pass/fail checks on signals, with the time and the value of every failure",
@@ -130,7 +143,7 @@
       ]
     },
     {
-      "v": "0.8.x → 0.9",
+      "v": "0.9.x → 0.10",
       "title": "Easy to find your way",
       "when": "Then",
       "items": [
@@ -140,7 +153,7 @@
       ]
     },
     {
-      "v": "0.9.x → 0.10",
+      "v": "0.10.x → 0.11",
       "title": "Diagnostics and reference cases",
       "when": "Then",
       "items": [
@@ -150,7 +163,7 @@
       ]
     },
     {
-      "v": "0.10.x → 0.11",
+      "v": "0.11.x → 0.12",
       "title": "Exchange",
       "when": "Later",
       "items": [
@@ -161,7 +174,7 @@
       ]
     },
     {
-      "v": "0.11.x → 0.12",
+      "v": "0.12.x → 0.13",
       "title": "Studies and logic",
       "when": "Later",
       "items": [
@@ -171,7 +184,7 @@
       ]
     },
     {
-      "v": "0.12.x → 0.13",
+      "v": "0.13.x → 0.14",
       "title": "Reach and speed",
       "when": "Later",
       "items": [

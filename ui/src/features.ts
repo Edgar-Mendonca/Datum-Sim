@@ -27,26 +27,26 @@ export const FEATS: Feat[] = [
 
   // ---- Stage S: scripting, the Datum way (0.6.x → 0.7.0)
 
-  // ---- Drive Study (0.7.x → 0.8.0), then stage U: easy to find your way (0.8.x → 0.9.0), then stage V: validation (0.9.x → 0.10.0)
+  // ---- Stage FL: flight (0.7.x → 0.8.0), then Drive Study (0.8.x → 0.9.0), then stage U: easy to find your way (0.9.x → 0.10.0), then stage V: validation (0.10.x → 0.11.0)
 
-  // ---- Stage D: exchange (0.10.x → 0.11.0)
-  f("fmuexp", "results", "Exchange", "0.10.2", "FMU Export", "export", "Export the model as an FMU (co-simulation) to run inside other tools."),
-  f("fmuimp", "model", "Exchange", "0.10.1", "FMU Import", "import", "Run another tool's FMU as a block."),
-  f("hdf5", "results", "Export", "0.10.3", "MAT and HDF5", "export", "Save results as MAT or HDF5 files."),
-  f("modelica", "model", "Exchange", "0.10.4", "Modelica", "import", "Modelica models through an external compiler."),
+  // ---- Stage D: exchange (0.11.x → 0.12.0)
+  f("fmuexp", "results", "Exchange", "0.11.2", "FMU Export", "export", "Export the model as an FMU (co-simulation) to run inside other tools."),
+  f("fmuimp", "model", "Exchange", "0.11.1", "FMU Import", "import", "Run another tool's FMU as a block."),
+  f("hdf5", "results", "Export", "0.11.3", "MAT and HDF5", "export", "Save results as MAT or HDF5 files."),
+  f("modelica", "model", "Exchange", "0.11.4", "Modelica", "import", "Modelica models through an external compiler."),
 
-  // ---- Stage E: studies and logic (0.11.x → 0.12.0)
-  f("chart", "model", "Logic", "0.11.1", "State Machine", "sub", "States, transitions and actions drawn as a chart."),
-  f("mc", "simulate", "Studies", "0.11.2", "Monte Carlo", "sweep", "Run many times with parameters drawn from distributions; spread of the results."),
-  f("sensi", "simulate", "Studies", "0.11.2", "Sensitivity", "specs", "Which parameters change a result most."),
-  f("optim", "simulate", "Studies", "0.11.3", "Optimise and Fit", "plot", "Find parameters that meet goals, or that make the model match measured data."),
-  f("report", "results", "Export", "0.11.4", "Report", "report", "The model, its runs and its plots in one printable report."),
+  // ---- Stage E: studies and logic (0.12.x → 0.13.0)
+  f("chart", "model", "Logic", "0.12.1", "State Machine", "sub", "States, transitions and actions drawn as a chart."),
+  f("mc", "simulate", "Studies", "0.12.2", "Monte Carlo", "sweep", "Run many times with parameters drawn from distributions; spread of the results."),
+  f("sensi", "simulate", "Studies", "0.12.2", "Sensitivity", "specs", "Which parameters change a result most."),
+  f("optim", "simulate", "Studies", "0.12.3", "Optimise and Fit", "plot", "Find parameters that meet goals, or that make the model match measured data."),
+  f("report", "results", "Export", "0.12.4", "Report", "report", "The model, its runs and its plots in one printable report."),
 
   // ---- Stage F and modules later
-  f("os", "view", "Reach", "0.12.1", "Linux and macOS", "info", "Installers for Linux and macOS."),
-  f("fast", "simulate", "Solver", "0.12.2", "Fast Mode", "run", "A compiled run mode for big models."),
-  f("variants", "model", "Signals", "0.12.3", "Variants", "sub", "Switchable subsystems, and a comparison of two model files."),
-  f("flight", "modules", "Modules", "later", "Flight", "motor", "A module for aircraft and drones: rigid-body dynamics, aerodynamics, autopilot loops."),
+  f("os", "view", "Reach", "0.13.1", "Linux and macOS", "info", "Installers for Linux and macOS."),
+  f("fast", "simulate", "Solver", "0.13.2", "Fast Mode", "run", "A compiled run mode for big models."),
+  f("variants", "model", "Signals", "0.13.3", "Variants", "sub", "Switchable subsystems, and a comparison of two model files."),
+  f("flight", "modules", "Modules", "0.7.2", "Flight", "motor", "A module for aircraft: a six-degree-of-freedom body, atmosphere, aerodynamics, propeller, sensors and autopilot loops, with a light-plane example."),
   f("vehicle", "modules", "Modules", "later", "Vehicle", "motor", "A module for electric vehicles: drive cycle, battery, motor and driveline."),
   f("bench", "modules", "Hardware", "later", "Hardware Bench", "run", "Connect the model to real controllers and sensors, with the planned Datum bench app."),
 ];

@@ -48,14 +48,15 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | R | 0.4.1 → 0.5.0 | Robotics: any arm, URDF, 3D view, IK, controllers, gripper, scheduler, pick and place | ✅ |
 | C | 0.5.1 → 0.6.0 | Physical parts: rotational, translational, electrical, thermal, motors on ports, hydraulics, examples | ✅ |
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
-| **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2–0.6.5 done) |
+| **S** | 0.6.2 → 0.7.0 | **Scripting, the Datum way** | **now** (0.6.2–0.6.11 done) |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
-| **DS** | 0.7.1 → 0.8.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | next |
-| U | 0.8.1 → 0.9.0 | **Easy to find your way** | then |
-| V | 0.9.1 → 0.10.0 | Diagnostics and reference cases | then |
-| D | 0.10.1 → 0.11.0 | Exchange with other tools | later |
-| E | 0.11.1 → 0.12.0 | Studies and logic | later |
-| F | 0.12.1 → 0.13.0 | Reach and speed | later |
+| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | next |
+| **DS** | 0.8.1 → 0.9.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | then |
+| U | 0.9.1 → 0.10.0 | **Easy to find your way** | then |
+| V | 0.10.1 → 0.11.0 | Diagnostics and reference cases | then |
+| D | 0.11.1 → 0.12.0 | Exchange with other tools | later |
+| E | 0.12.1 → 0.13.0 | Studies and logic | later |
+| F | 0.13.1 → 0.14.0 | Reach and speed | later |
 
 ### Stage C: physical parts (0.5.1 → 0.6.0)
 Draw parts as they are built; the app writes the equations. Plan: `docs/PLAN-0.6.md` (agreed with the defaults).
@@ -104,7 +105,21 @@ Python for those who want it, inside the window, on the Python already bundled. 
 | 0.6.12 | **README and support matrix** generated from the source: shipped, verified, validated, planned |
 | **0.7.0** | **Milestone**: the scripting verification record, a smoke test of the packaged app through the real bridge, docs |
 
-### Drive studies (0.7.1 → 0.8.0)
+### Stage FL: flight (0.7.1 → 0.8.0)
+The user, 2026-12-11: a complicated airplane example module to show what the app can do; before drive studies; a light plane; invented data; reusable blocks; the 3D view last. Plan: `docs/PLAN-flight.md`.
+
+| Release | What it adds |
+| --- | --- |
+| 0.7.1 | **Lookup tables** (1-D, 2-D) and a seeded **Noise** block |
+| 0.7.2 | **Rigid Body 6DOF**, **Atmosphere**, **Gravity**; the Flight group in Modules |
+| 0.7.3 | **Air Data**, **Aerodynamics**, **Propeller**, **Actuator**; the invented Datum Trainer; the **Glide** example |
+| 0.7.4 | Aircraft **trim** (level, climb, turn), linearisation, the **flight modes** table; the **Trimmed cruise and modes** example |
+| 0.7.5 | **Wind** and gusts, **sensors**, the **Autopilot** and **Aircraft** subsystems; the **Autopilot** example |
+| 0.7.6 | The **Mission** example: waypoints from a setup script, sweeps of mass and centre of gravity, export to Datum Plot, a home-page tile |
+| 0.7.7 | The **aircraft 3D view** |
+| **0.8.0** | **Milestone**: the flight verification record, help, docs |
+
+### Drive studies (0.8.1 → 0.9.0)
 The user's technical study of 0.6.9 (2026-12-10): the opportunity is reproducible drive and equipment studies with evidence attached to every run. A plan with questions comes first (`docs/PLAN-study.md`). Pieces, to be decided there:
 - a **case table** (time, command, disturbance, overrides, initial conditions, expected ranges) that drives the window, the command line and Python alike;
 - **checks** on signals with pass/fail, each failure giving the signal, the time or interval, the limit and the value;
@@ -113,14 +128,14 @@ The user's technical study of 0.6.9 (2026-12-10): the opportunity is reproducibl
 - a machine-readable summary so CI can fail on a regression;
 - first studies: PMSM FOC, induction motor start, inverter heating; later a motor–drive–gearbox–load study with average and switched variants.
 
-### Stage V: diagnostics and reference cases (0.9.1 → 0.10.0)
+### Stage V: diagnostics and reference cases (0.10.1 → 0.11.0)
 - Step, rejection and event counts in the run report; an **event timeline** with block paths; Newton iterations and residuals for physical networks.
 - Regression cases for simultaneous events, chatter, close crossings and badly scaled networks.
 - **Reference cases** published with data and scripts: closed forms, and independent open-source solvers where their licences allow.
 - **Units on ports** of drive templates (rpm/rad/s, RMS/peak, line/phase, °C/K, gauge/absolute).
 - Measured equipment data when the user has some (none yet, 2026-12-10).
 
-### Stage U: easy to find your way (0.8.1 → 0.9.0)
+### Stage U: easy to find your way (0.9.1 → 0.10.0)
 The user, 2026-11-15: "the interface is okay, but navigating between the tools and understanding where to go is very difficult." This stage gets its own plan with questions (`docs/PLAN-ease.md`), written from a walk through the app and the user's notes. Possible pieces, to be decided in that plan:
 - a **start page** organised by task ("simulate a motor", "tune a loop", "move a robot arm", "build a circuit"), each opening the right example and tools;
 - a **map of the tools**: where each one lives and when to use it;
@@ -129,32 +144,32 @@ The user, 2026-11-15: "the interface is okay, but navigating between the tools a
 - clearer names and fewer places to look;
 - **tutorials** for teaching (moved here from stage F).
 
-### Stage D: exchange (0.10.1 → 0.11.0)
+### Stage D: exchange (0.11.1 → 0.12.0)
 | Release | What it adds |
 | --- | --- |
-| 0.10.1 | **FMU import** (FMI 2.0 co-simulation first), checked against the reference FMUs |
-| 0.10.2 | **FMU export**; **physical parts inside subsystems** |
-| 0.10.3 | Results as **MAT and HDF5** |
-| 0.10.4 | **Modelica models** through an external compiler (if one with a fitting licence is installed) |
-| **0.11.0** | **Milestone** |
-
-### Stage E: studies and logic (0.11.1 → 0.12.0)
-| Release | What it adds |
-| --- | --- |
-| 0.11.1 | **State machines** |
-| 0.11.2 | **Monte Carlo** and **sensitivity** |
-| 0.11.3 | **Optimisation** and **parameter fitting** to measured data |
-| 0.11.4 | **Report builder** |
+| 0.11.1 | **FMU import** (FMI 2.0 co-simulation first), checked against the reference FMUs |
+| 0.11.2 | **FMU export**; **physical parts inside subsystems** |
+| 0.11.3 | Results as **MAT and HDF5** |
+| 0.11.4 | **Modelica models** through an external compiler (if one with a fitting licence is installed) |
 | **0.12.0** | **Milestone** |
 
-### Stage F: reach and speed (0.12.1 → 0.13.0)
+### Stage E: studies and logic (0.12.1 → 0.13.0)
 | Release | What it adds |
 | --- | --- |
-| 0.12.1 | **Linux and macOS installers** (CI already builds and tests on both; "later, not needed now", the user 2026-11-15) |
-| 0.12.2 | **Faster runs** for big models |
-| 0.12.3 | **Variants** and **model comparison** |
-| 0.12.4 | **Contributor guide** |
+| 0.12.1 | **State machines** |
+| 0.12.2 | **Monte Carlo** and **sensitivity** |
+| 0.12.3 | **Optimisation** and **parameter fitting** to measured data |
+| 0.12.4 | **Report builder** |
 | **0.13.0** | **Milestone** |
+
+### Stage F: reach and speed (0.13.1 → 0.14.0)
+| Release | What it adds |
+| --- | --- |
+| 0.13.1 | **Linux and macOS installers** (CI already builds and tests on both; "later, not needed now", the user 2026-11-15) |
+| 0.13.2 | **Faster runs** for big models |
+| 0.13.3 | **Variants** and **model comparison** |
+| 0.13.4 | **Contributor guide** |
+| **0.14.0** | **Milestone** |
 
 ### After that
 The way to **1.0**: a public benchmark suite, a complete user guide and a signed installer.
@@ -173,6 +188,9 @@ The user agreed:
 - the order: finish stage C, then S, then U;
 - Linux and macOS later;
 - the bundled Python stays as it is (`docs/PLAN-script.md` §3).
+
+## 7a. Decisions (2026-12-11)
+The user asked for a flight stage before drive studies (`docs/PLAN-flight.md` §1): a light plane, invented data, reusable blocks, the 3D view last, extras as needed. Drive studies and every later stage moved down one minor number.
 
 ## 7. Decisions (2026-12-10, after the technical study of 0.6.9)
 The user agreed:

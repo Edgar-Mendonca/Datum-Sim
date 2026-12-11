@@ -239,11 +239,13 @@
 | 0.6.11 | Setup parity: the setup script runs inside `compile::compile` (`compile::prepare`; `setup.rs` with one long-lived `py/setup_runner.py` process, 60 s limit, answers cached per script and inputs), so Run, sweeps (per case), the check, analyses, live tuning, the CLI and Python agree; order model → setup → the run's overrides; the CLI uses DATUM_PYTHON or the installed app's Python (`%LOCALAPPDATA%/com.edgarmendonca.datumsim/runtime/N`), else stops with a clear message; every run keeps its `Inputs` (engine version, each variable's value and source, the setup outcome, the settings), in the run JSON, Python `Results.inputs` and the Results page | ✅ |
 | 0.6.12 | README and support matrix generated from the source | ⬜ |
 | 0.7.0 | Milestone: scripting verification record, packaged-app smoke test, docs | ⬜ |
-| 0.7.1–0.8.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
-| 0.8.1–0.9.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written); then V (diagnostics, reference cases), D, E, F | ⬜ |
-| 0.8.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
-| 0.9.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
-| 0.10.x | Linux and macOS, fast mode, variants | ⬜ |
+| 0.7.1–0.8.0 | Stage FL, flight (`docs/PLAN-flight.md`): lookup tables, 6DOF body, atmosphere, aerodynamics, propeller, the invented Datum Trainer, trim and flight modes, autopilot, mission, 3D view | ⬜ |
+| 0.8.1–0.9.0 | Drive studies (`docs/PLAN-study.md`, to be written): cases, checks, provenance, comparison, report | ⬜ |
+| 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
+| 0.10.1–0.11.0 | Stage V: diagnostics and reference cases | ⬜ |
+| 0.11.x | Exchange: FMU, MAT/HDF5, Modelica | ⬜ |
+| 0.12.x | State machines, Monte Carlo, sensitivity, fitting, report builder | ⬜ |
+| 0.13.x | Linux and macOS, fast mode, variants | ⬜ |
 | 1.0 | Validation suite and report, user guide, signed installer | ⬜ |
 
 ## 4. Session log
@@ -588,6 +590,12 @@
 - Decision (the user's answer 2): the CLI uses DATUM_PYTHON, else the installed app's Python; without either, a model with a setup script stops with a message saying what to do. The Python API passes its own Python. The Python block keeps the PATH python as a last fallback.
 - Each run keeps its `Inputs` (engine version, each variable's value and source, what the setup script set and printed, the settings): in the run JSON, Python `Results.inputs`, the CLI summary line and a new "Inputs of this run" table on the Results page. The example thumbnails were regenerated, because the scripting example's result now includes its setup script.
 - Checks: `api::setup_runs_on_every_path` (run, override wins, sweep per case, check clean, JSON inputs, error with traceback), `examples_run` with the setup script, Python `test_setup` (the runner itself; the reference case through the Python API and the CLI with a Python; the CLI without one stops with the message), the console's scripting example through the engine, UI checks (Run leaves setup to the engine, the console notes what it set and printed, an error stops the run, the Results page lists the inputs), and the real app (scripting example: Run, the console note, the inputs table). The real app caught one bug: the row class `setup` picked up the setup panel's style and broke the table; rows now use `src-*` classes, with a UI check.
+
+### 2026-12-11: Session 9 continued (the flight plan)
+- The user asked for "a very complicated airplane simulation example module to show the capability of our app". Proposed a flight stage and asked six questions.
+- The user's answers: before drive studies; a light plane; invented data; reusable blocks; the 3D view last; extras as needed.
+- Wrote `docs/PLAN-flight.md` (stage FL, 0.7.1 → 0.8.0, seven patches and a milestone; the invented Datum Trainer; blocks, examples and the known answers each is checked against).
+- Renumbered: drive studies 0.8.1 → 0.9.0, U 0.9.1, V 0.10.1, D 0.11.x, E 0.12.x, F 0.13.x, in ROADMAP, site.json, features.ts (planned versions) and here. 0.6.12 and 0.7.0 still close stage S first.
 
 ## 5. Known limits and next steps
 
