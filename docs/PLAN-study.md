@@ -1,4 +1,4 @@
-# Plan: phase 1, drive studies (0.8.1 → 0.9.0)
+# Plan: phase 1, drive studies (0.8.1 → 0.8.7)
 
 Written 2026-12-13 at 0.8.0. The first phase built in one go (ROADMAP §3, "How a phase works"): the questions in §6 are answered once, then every release below is built and published in a row, and the user checks the phase at its end.
 
@@ -47,7 +47,9 @@ One JSON file (`.dstudy`) next to the model, readable and diffable. Sketch:
 | 0.8.4 | Provenance in the file and the results; the bundle (`.dbundle`): model, study, inputs with hashes, versions, results, checks, summary | A bundle reruns in a fresh folder to the same verdict; a changed input file is caught by its hash |
 | 0.8.5 | The Studies page: the case table, the inputs table with sources, Run all, the pass/fail grid, open a case's run at its first failure, the envelope on the scopes | UI checks; a real-app check |
 | 0.8.6 | The report (printable, from the window and `--report`); the first studies as examples: **PMSM with a flexible shaft and load** (start, load step, controlled stop; average and switched inverter from one set of parameters), **induction motor start**, **inverter heating** | Each study passes its own checks; the average and switched variants agree within the stated tolerance on speed and mean current |
-| **0.9.0** | Milestone: the verification record; a rerun of each example study from its bundle on a second machine (the release workflow's installed app) | The record |
+| 0.8.7 | The close of the phase: the verification record; a rerun of an example study from its bundle on a second machine (the release workflow's installed app) | The record; the installed-app smoke test |
+
+**0.9.0 waits for the user's check** (the user, 2026-12-13): the phase stops at 0.8.7, the user tries the releases, and anything found is fixed in 0.8.x before the version moves on.
 
 ## 4. What it will not do (this phase)
 
@@ -57,9 +59,9 @@ One JSON file (`.dstudy`) next to the model, readable and diffable. Sketch:
 
 ## 5. Size
 
-Six releases and a milestone. If one grows, it is split and the phase gets one more release rather than shipping late.
+Seven releases; the number jump to 0.9.0 comes after the user's check. If one grows, it is split and the phase gets one more release rather than shipping late.
 
-## 6. Questions (each has a default; "go" takes them all)
+## 6. Questions (answered 2026-12-13: all defaults)
 
 1. **Format of the study file:** JSON, like the model files? *Default: JSON (`.dstudy`).*
 2. **The bundle:** one zip file, or a plain folder? *Default: one zip file (`.dbundle`), using a zip library with a permissive licence, recorded in NOTICE.*

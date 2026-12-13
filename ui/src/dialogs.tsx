@@ -225,7 +225,8 @@ export const automation = () => openDialog(() => {
       <Cmd t={`${cli()} run ${model()} --set Kp=120 --stop 5 --signals "Speed" --out speed.csv`} />
       <Cmd t={`${cli()} sweep ${model()} --var Kp --values 50,100,150 --out runs`} />
       <Cmd t={`${cli()} check ${model()}`} />
-      <p class="muted">Also: <span class="mono">info</span> (blocks, parameters, variables, signals), <span class="mono">examples</span>, <span class="mono">help</span>. Exit code 1 means the model has errors, 2 a wrong command line.</p>
+      <Cmd t={`${cli()} study study.dstudy --out results`} />
+      <p class="muted">Also: <span class="mono">info</span> (blocks, parameters, variables, signals), <span class="mono">examples</span>, <span class="mono">help</span>. Exit code 1 means the model has errors, 2 a wrong command line. A study file (.dstudy) lists cases to run on one model, each with its own values, stop time and start; <span class="mono">study</span> runs them all, or one with <span class="mono">--case</span>.</p>
       <h4>Python</h4>
       <Cmd t={`pip install "git+https://github.com/Edgar-Mendonca/Datum-Sim#subdirectory=py"`} />
       <pre class="pysnip">{`import datum_sim as ds
@@ -234,7 +235,8 @@ m.set(Kp=120)                     # model variables
 m.set_param("PID", "D", 5)        # block parameters, by name or path
 r = m.run(stop=5)                 # NumPy arrays: r.t, r["Speed"]
 for value, r in m.sweep("Kp", [50, 100, 150]):
-    print(value, r.final(r.names[0]))`}</pre>
+    print(value, r.final(r.names[0]))
+st = ds.Study("study.dstudy").run()   # a study's cases: st["step"]`}</pre>
       <button class="btn sm" onClick={() => copy(document.querySelector(".pysnip")?.textContent ?? "")}>Copy the Python</button>
       <p class="muted">The package finds the command line from DATUM_SIM_CLI, the PATH or the installed app.{info()?.py ? <> It is also in the app's folder: <span class="mono">{info()!.py}</span>.</> : ""}</p>
     </div>

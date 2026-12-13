@@ -74,6 +74,7 @@ Run models without the window, from scripts, batch files and build servers, or d
 datum-sim-cli run motor.dsim --set Kp=120 --stop 5 --out speed.csv
 datum-sim-cli sweep motor.dsim --var Kp --values 50,100,150 --out runs
 datum-sim-cli check motor.dsim          # exit code 1 when the model has errors
+datum-sim-cli study motor.dstudy --out results   # a study file's cases: one CSV each
 ```
 
 ```python
@@ -83,6 +84,7 @@ m = ds.open("motor.dsim")
 m.set(Kp=120)                     # model variables
 m.set_param("PID", "D", 5)        # block parameters, by name or path
 r = m.run(stop=5)                 # NumPy arrays: r.t, r["Speed"]
+st = ds.Study("motor.dstudy").run()   # every case: st["load step"]["Speed"]
 ```
 
 ## Build from source

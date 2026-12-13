@@ -1186,6 +1186,12 @@ pub fn run_to(mut sim: Sim, t: f64) -> Result<(Sim, Vec<f64>), String> {
 
 /// Run a compiled system to the stop time.
 pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn FnMut(&Results)>) -> Result<Results, String> {
+    run_x(sim, ctl, on_major).map(|r| r.0)
+}
+
+/// Run to the stop time and also give the continuous state there (a study's next case can start
+/// from it, 0.8.1).
+pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn FnMut(&Results)>) -> Result<(Results, Vec<f64>), String> {
     let started = std::time::Instant::now();
     let opts = sim.opts();
     if !opts.method.adaptive() && !(opts.h > 0.0) {
@@ -1209,7 +1215,7 @@ pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn 
     }
     let mut res = r.res;
     res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, zc_checks: st.zc_checks, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3 };
-    Ok(res)
+    Ok((res, x))
 }
 
 /// Compile and run in one go (tests, sweeps, the command line).

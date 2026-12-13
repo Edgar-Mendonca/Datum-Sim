@@ -103,7 +103,7 @@ fn issues_text(e: Vec<compile::Issue>) -> String {
     e.iter().filter(|i| !i.warn).map(|i| i.msg.clone()).collect::<Vec<_>>().join("\n")
 }
 
-fn num_or_text(v: &Value) -> Result<String, String> {
+pub(crate) fn num_or_text(v: &Value) -> Result<String, String> {
     match v {
         Value::Number(n) => Ok(n.to_string()),
         Value::String(s) => Ok(s.clone()),
@@ -267,6 +267,11 @@ impl Session {
         Session { doc: Doc::new(Model::new()), path: None }
     }
 
+    /// A session on a model already in memory; `path` is where it came from (for relative files).
+    pub fn with(m: Model, path: Option<PathBuf>) -> Session {
+        Session { doc: Doc::new(m), path }
+    }
+
     pub fn open(&mut self, path: &Path) -> Result<(), String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
         self.doc = Doc::new(model::from_json(&text)?);
@@ -275,6 +280,10 @@ impl Session {
     }
 
     /// The model file's folder (relative file names in blocks are read from there).
+    pub fn path(&self) -> Option<PathBuf> {
+        self.path.clone()
+    }
+
     pub fn base(&self) -> Option<PathBuf> {
         self.path.as_ref().and_then(|p| p.parent().map(Path::to_path_buf))
     }
@@ -438,6 +447,19 @@ impl Session {
                 let out: Result<Vec<Value>, String> = values.iter().zip(runs.iter()).map(|(v, r)| Ok(json!({ "value": v, "results": results_json(r, &names, points)? }))).collect();
                 Ok(json!({ "var": var, "runs": out? }))
             }
+            // A study file's cases (0.8.1); the study names its own model.
+            "study" => {
+                let path = Path::new(s("path")?);
+                let st = crate::study::Study::load(path)?;
+                let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+                let runs = crate::study::run(&st, &dir, q.get("case").and_then(Value::as_str))?;
+                let mut names: Vec<String> = q.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                if names.is_empty() {
+                    names = st.signals.clone();
+                }
+                let points = q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize;
+                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
+            }
             "save" => {
                 self.save(Path::new(s("path")?))?;
                 Ok(json!(true))
@@ -460,7 +482,7 @@ impl Session {
                 "kind": d.kind, "name": d.name, "category": d.cat, "what": d.what,
                 "params": d.params.iter().map(|p| json!({ "key": p.key, "label": p.label, "default": p.def, "unit": p.unit })).collect::<Vec<_>>(),
             })).collect::<Vec<_>>())),
-            _ => Err(format!("Unknown request '{cmd}'. Requests: version, open, new, examples, info, set_var, set_param, set_sim, check, run, sweep, save, add, connect, link, delete, rename, kinds")),
+            _ => Err(format!("Unknown request '{cmd}'. Requests: version, open, new, examples, info, set_var, set_param, set_sim, check, run, sweep, study, save, add, connect, link, delete, rename, kinds")),
         }
     }
 

@@ -28,7 +28,7 @@ export const FEATS: Feat[] = [
 
   // ---- Stage FL: flight (0.7.x → 0.8.0), then Drive Study (0.8.x → 0.9.0), then stage U: easy to find your way (0.9.x → 0.10.0). The road to 1.0: docs/PLAN-roadmap.md
 
-  // ---- Phase 1: drive studies (0.8.x → 0.9.0)
+  // ---- Phase 1: drive studies (0.8.1 → 0.8.7)
   f("studies", "simulate", "Studies", "0.8.5", "Studies", "specs", "A table of cases with checks: run them all, see pass or fail, compare with a baseline, and save a bundle another engineer can rerun."),
 
   // ---- Phase 5: core blocks (0.12.x → 0.13.0)

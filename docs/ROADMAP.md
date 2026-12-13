@@ -43,7 +43,7 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
 | **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | ✅ |
-| **1** | 0.8.1 → 0.9.0 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report | **next** |
+| **1** | 0.8.1 → 0.8.7 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report | **in progress** |
 | 2 | 0.9.1 → 0.10.0 | **Diagnostics**: event timeline, rate overlay, network residuals, discrete linearisation, reference cases | then |
 | 3 | 0.10.1 → 0.11.0 | **The bridge**: FMU import, physical ports across subsystems | then |
 | 4 | 0.11.1 → 0.12.0 | **Easy to find your way** | then |
@@ -131,7 +131,7 @@ The user, 2026-12-11: a complicated airplane example module to show what the app
 3. **The phase ends** with its milestone (x.y.0, a verification record) and a short summary: what shipped, what each release adds, what to look at first, what was not verified.
 4. **Stop early only** for a decision that is the user's (a question the plan did not foresee) or a failure that cannot be fixed inside the phase; then the phase pauses with a note of where it stands.
 
-### Phase 1: drive studies (0.8.1 → 0.9.0)
+### Phase 1: drive studies (0.8.1 → 0.8.7)
 The depth study's first workflow (`docs/PLAN-0.8.md` §3), planned in `docs/PLAN-study.md`.
 
 | Release | What it adds |
@@ -142,7 +142,9 @@ The depth study's first workflow (`docs/PLAN-0.8.md` §3), planned in `docs/PLAN
 | 0.8.4 | **Provenance and the bundle**: each input marked measured, specified, fitted, assumed or default with its source; one file with the model, cases, inputs (hashed), versions, results and checks that reruns anywhere |
 | 0.8.5 | **The Studies page** in the window: the case table, Run all, a pass/fail grid, open a run at its first failure, the tolerance envelope on the scopes |
 | 0.8.6 | **The report** (printable); the first studies: a PMSM drive with a flexible shaft and load (average and switched inverter from one set of parameters), an induction motor start, an inverter heating up |
-| **0.9.0** | **Milestone**: verification record; a second engineer's rerun from the bundle |
+| 0.8.7 | **Close of the phase**: verification record; a rerun from the bundle on the installed app |
+
+0.9.0 comes after the user has checked 0.8.1–0.8.7; fixes found in the check ship as 0.8.x first.
 
 ### Phase 2: diagnostics (0.9.1 → 0.10.0)
 | Release | What it adds |

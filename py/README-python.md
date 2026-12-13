@@ -17,6 +17,15 @@ for value, r in m.sweep("Kp", [50, 100, 150]):
     print(value, r.final(r.names[0]))
 ```
 
+Run a study file (0.8.1): its cases, each with its own overrides, stop time and start, exactly as `datum-sim-cli study` runs them:
+
+```python
+st = ds.Study("motor.dstudy").run()       # or .run(case="load step")
+st.cases                                    # names in file order
+st["load step"]["Speed"]                    # a case's Results
+st.notes["load step"], st.errors            # where it started; cases that could not run
+```
+
 Build a model from code (0.6.4), then save it and open it in the app:
 
 ```python

@@ -114,5 +114,51 @@ class Build(unittest.TestCase):
                 m.run(stop=1)
             self.assertIn("no torque table", str(e.exception))
 
+@unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+class Studies(unittest.TestCase):
+    """A study file (0.8.1): the same numbers from Python as from the command line."""
+
+    def test_study_matches_the_command_line(self):
+        import json
+        import subprocess
+        with tempfile.TemporaryDirectory() as d:
+            with ds.example("msd") as m:
+                m.save(os.path.join(d, "msd.dsim"))
+            study = {
+                "study": "Step and release", "model": "msd.dsim", "signals": ["Position"],
+                "cases": [
+                    {"name": "step", "stop": 10},
+                    {"name": "stiff spring", "stop": 10, "set": {"k": 40}},
+                    {"name": "release", "stop": 14, "from": "step", "params": {"Force": {"final": 0}}},
+                ],
+            }
+            path = os.path.join(d, "msd.dstudy")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(study, f)
+            st = ds.Study(path).run()
+            self.assertTrue(st.ok)
+            self.assertEqual(st.cases, ["step", "stiff spring", "release"])
+            self.assertEqual(st.start["release"], 10.0)
+            self.assertIn("'step'", st.notes["release"][0])
+            self.assertAlmostEqual(st["stiff spring"].final("Position"), 0.25, delta=1e-3)
+            out = os.path.join(d, "out")
+            subprocess.run([CLI, "study", path, "--out", out], check=True, capture_output=True)
+            for case, f in (("step", "step.csv"), ("stiff spring", "stiff-spring.csv"), ("release", "release.csv")):
+                csv = np.loadtxt(os.path.join(out, f), delimiter=",", skiprows=1)
+                np.testing.assert_array_equal(csv[:, 0], st[case].t)
+                np.testing.assert_array_equal(csv[:, 1], st[case]["Position"])
+            # One case runs with the case it starts from; a case that could not run says why.
+            one = ds.Study(path).run(case="release")
+            self.assertEqual(one.cases, ["step", "release"])
+            study["cases"].append({"name": "broken", "set": {"nope": 1}})
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(study, f)
+            st = ds.Study(path).run()
+            self.assertFalse(st.ok)
+            with self.assertRaises(ds.DatumSimError):
+                st["broken"]
+            self.assertIn("nope", st.errors["broken"])
+
+
 if __name__ == "__main__":
     unittest.main()

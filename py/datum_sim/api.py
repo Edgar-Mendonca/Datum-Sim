@@ -10,6 +10,8 @@
     r = m.run(stop=5)                     # Results
     r.t, r["DC motor/ω"]                  # NumPy arrays
     for value, r in m.sweep("Kp", [50, 100, 150]): ...
+    st = ds.Study("motor.dstudy").run()   # a study's cases (0.8.1)
+    st["load step"]["Speed"], st.notes["load step"]
 
 It talks to the engine through the command-line program `datum-sim-cli` (its `serve` mode), so
 results are exactly the app's. The program is found from DATUM_SIM_CLI, the PATH, the installed
@@ -25,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-__all__ = ["open", "example", "examples", "new", "Model", "Results", "DatumSimError", "find_cli"]
+__all__ = ["open", "example", "examples", "new", "Model", "Results", "Study", "StudyRun", "DatumSimError", "find_cli"]
 
 
 class DatumSimError(RuntimeError):
@@ -278,6 +280,62 @@ class Model:
             self.close()
         except Exception:
             pass
+
+
+class StudyRun:
+    """A study's cases after a run: `run["step"]` is that case's Results (it raises if the case
+    could not run); `cases` in file order, `errors` and `notes` by case, `ok` when every case ran."""
+
+    def __init__(self, d):
+        self.study = d.get("study", "")
+        self.inputs = d.get("inputs", {})
+        self.cases = [c["name"] for c in d["cases"]]
+        self.start = {c["name"]: c.get("start", 0.0) for c in d["cases"]}
+        self.notes = {c["name"]: c.get("notes", []) for c in d["cases"]}
+        self.errors = {c["name"]: c["error"] for c in d["cases"] if not c.get("ok")}
+        self._r = {c["name"]: Results(c["results"]) for c in d["cases"] if c.get("ok")}
+        self.ok = not self.errors
+
+    def __getitem__(self, case):
+        if case in self.errors:
+            raise DatumSimError(f"Case {case!r} could not run: {self.errors[case]}")
+        try:
+            return self._r[case]
+        except KeyError:
+            raise KeyError(f"No case {case!r}. Cases: {', '.join(self.cases)}") from None
+
+    def __iter__(self):
+        return iter(self.cases)
+
+    def __len__(self):
+        return len(self.cases)
+
+    def __repr__(self):
+        return f"<StudyRun {self.study!r}: {len(self.cases)} cases, {len(self.errors)} could not run>"
+
+
+class Study:
+    """A study file (.dstudy, 0.8.1): cases to run on one model, the same as
+    `datum-sim-cli study` and the window run them."""
+
+    def __init__(self, path, cli=None):
+        self.path = Path(path).resolve()
+        if not self.path.is_file():
+            raise DatumSimError(f"No study file {self.path}")
+        self._cli = cli
+
+    def run(self, case=None, signals=None, points=0):
+        """Run every case (or one, with the cases it starts from). Returns a StudyRun."""
+        q = {"path": str(self.path), "points": int(points)}
+        if case is not None:
+            q["case"] = case
+        if signals:
+            q["signals"] = [signals] if isinstance(signals, str) else list(signals)
+        e = _Engine(self._cli)
+        try:
+            return StudyRun(e.ask("study", **q))
+        finally:
+            e.close()
 
 
 def open(path, cli=None):  # noqa: A001 (the natural name, as in other tools)

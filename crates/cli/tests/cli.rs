@@ -87,3 +87,45 @@ fn serve_answers_each_line() {
     assert!(lines[1]["result"]["t"].as_array().unwrap().len() <= 50);
     assert_eq!((lines[2]["id"].as_i64(), lines[2]["ok"].as_bool()), (Some(3), Some(false)));
 }
+
+/// A study file (0.8.1) next to its model: every case runs, one CSV each and study.json; the
+/// numbers are the engine's own; a missing case or a broken file exits 2.
+#[test]
+fn study_runs_its_cases() {
+    let dir = tmp("study");
+    std::fs::create_dir_all(&dir).unwrap();
+    let model = dir.join("msd.dsim");
+    assert_eq!(cli(&["example", "msd", "--out", model.to_str().unwrap()]).0, 0);
+    let text = r#"{ "study": "Step and release", "model": "msd.dsim", "signals": ["Position"],
+      "inputs": { "zeta": { "value": 0.2, "source": "specified", "ref": "test" } },
+      "cases": [ { "name": "step", "stop": 10 }, { "name": "stiff spring", "stop": 10, "set": { "k": 40 } },
+                 { "name": "release", "stop": 14, "from": "step", "params": { "Force": { "final": 0 } } } ] }"#;
+    let file = dir.join("msd.dstudy");
+    std::fs::write(&file, text).unwrap();
+    let out = dir.join("out");
+    let (c, so, e) = cli(&["study", file.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    assert_eq!(c, 0, "{so}{e}");
+    assert!(so.contains("case 'release': ran from 10 to 14 s") && so.contains("Started where case 'step' ended"), "{so}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out.join("study.json")).unwrap()).unwrap();
+    assert_eq!(v["cases"].as_array().unwrap().len(), 3);
+    assert_eq!(v["cases"][1]["file"], "stiff-spring.csv");
+    assert_eq!(v["inputs"]["zeta"]["source"], "specified");
+    // The same numbers as the engine's study run.
+    let st = datum_core::study::Study::load(&file).unwrap();
+    let runs = datum_core::study::run(&st, &dir, None).unwrap();
+    for (c, f) in runs.iter().zip(["step.csv", "stiff-spring.csv", "release.csv"]) {
+        let r = c.results.as_ref().unwrap();
+        let csv = std::fs::read_to_string(out.join(f)).unwrap();
+        let last: f64 = csv.lines().last().unwrap().split(',').nth(1).unwrap().parse().unwrap();
+        let want = *r.y[r.chans.iter().position(|ch| ch.name == "Position").unwrap()].last().unwrap();
+        assert_eq!(last, want, "{f}");
+    }
+    let (c, _, e) = cli(&["study", file.to_str().unwrap(), "--case", "release"]);
+    assert_eq!(c, 0, "{e}");
+    let (c, _, e) = cli(&["study", file.to_str().unwrap(), "--case", "nope"]);
+    assert!(c == 2 && e.contains("No case called 'nope'"), "{e}");
+    assert_eq!(cli(&["study", file.to_str().unwrap(), "--set", "k=1"]).0, 2);
+    std::fs::write(dir.join("bad.dstudy"), r#"{ "model": "msd.dsim", "cases": [ { "name": "a", "set": { "nope": 1 } } ] }"#).unwrap();
+    let (c, so, _) = cli(&["study", dir.join("bad.dstudy").to_str().unwrap()]);
+    assert!(c == 2 && so.contains("'nope' is not a variable"), "{so}");
+}

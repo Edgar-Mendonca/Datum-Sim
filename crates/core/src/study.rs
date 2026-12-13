@@ -1,0 +1,372 @@
+//! Studies (0.8.1): a JSON file (`.dstudy`) of cases to run on one model. Each case has its own
+//! stop time, run settings, variable overrides, block parameters, input files, and may start
+//! where another case ended (or at a saved operating point). The same file runs the same way from
+//! the command line (`datum-sim-cli study`), Python (`ds.Study`) and the window.
+//!
+//! ```json
+//! { "study": "Step and release", "model": "msd.dsim",
+//!   "inputs": { "k": { "value": 10, "unit": "N/m", "source": "specified", "ref": "spring data" } },
+//!   "cases": [
+//!     { "name": "step", "stop": 10 },
+//!     { "name": "stiff", "stop": 10, "set": { "k": 40 } },
+//!     { "name": "release", "stop": 20, "from": "step", "params": { "Force": { "final": 0 } } } ] }
+//! ```
+
+use crate::api::{self, Session};
+use crate::compile::{self, Results};
+use crate::model::{self, Model};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Study {
+    /// The study's name.
+    pub study: String,
+    pub notes: String,
+    /// The model file, relative to the study file, or "example:ID" for a built-in example.
+    pub model: String,
+    /// Model variables this study sets, each with where its value comes from.
+    pub inputs: BTreeMap<String, Input>,
+    /// Signals to keep (empty: every logged one).
+    pub signals: Vec<String>,
+    pub cases: Vec<Case>,
+}
+
+/// One input: its value (a number or an expression; none keeps the model's), unit, source
+/// ("measured", "specified", "fitted", "assumed" or "default") and a reference.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Input {
+    #[serde(skip_serializing_if = "Value::is_null")]
+    pub value: Value,
+    pub unit: String,
+    pub source: String,
+    #[serde(rename = "ref")]
+    pub reference: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Case {
+    pub name: String,
+    pub notes: String,
+    /// Stop time (s); none keeps the model's.
+    pub stop: Option<f64>,
+    /// Other run settings ({"solver": "stiff", "max_step": 1e-4, …}).
+    pub sim: Option<Value>,
+    /// Variables: a number overrides for this case only; text is a new expression.
+    pub set: BTreeMap<String, Value>,
+    /// Block parameters by block path: {"Load": {"final": 10}}.
+    pub params: BTreeMap<String, BTreeMap<String, Value>>,
+    /// Input files by block path (a From file block), relative to the study file.
+    pub files: BTreeMap<String, String>,
+    /// Start where this case ended ("start"), or at a saved operating point ("op:Cruise").
+    pub from: String,
+    /// Checks on the results (0.8.2).
+    pub checks: Vec<Value>,
+}
+
+/// What running one case gave.
+pub struct CaseRun {
+    pub name: String,
+    /// The time the case started (its own start, or where it took over).
+    pub start: f64,
+    pub results: Result<Results, String>,
+    /// What the run should be read with (where it started, what carried over).
+    pub notes: Vec<String>,
+    end: Option<(f64, Vec<f64>)>,
+}
+
+impl Study {
+    /// Read a study from its text, checking what can be checked without the model.
+    pub fn parse(text: &str) -> Result<Study, String> {
+        let st: Study = serde_json::from_str(text).map_err(|e| format!("The study file is not valid: {e}"))?;
+        if st.model.trim().is_empty() {
+            return Err("The study needs a \"model\": the model file next to it, or \"example:ID\".".into());
+        }
+        if st.cases.is_empty() {
+            return Err("The study has no cases.".into());
+        }
+        let mut seen: Vec<&str> = vec![];
+        for c in &st.cases {
+            let n = c.name.trim();
+            if n.is_empty() {
+                return Err("Every case needs a \"name\".".into());
+            }
+            if seen.contains(&n) {
+                return Err(format!("Two cases are called '{n}'."));
+            }
+            if let Some(s) = c.stop {
+                if !(s.is_finite() && s > 0.0) {
+                    return Err(format!("Case '{n}': the stop time must be a positive number."));
+                }
+            }
+            let f = c.from.trim();
+            if !f.is_empty() && !f.starts_with("op:") && !seen.contains(&f) {
+                return Err(format!("Case '{n}' starts from '{f}', which is not a case before it. Name an earlier case, or a saved operating point as \"op:NAME\"."));
+            }
+            seen.push(n);
+        }
+        for (k, i) in &st.inputs {
+            if !i.source.is_empty() && !SOURCES.contains(&i.source.as_str()) {
+                return Err(format!("Input '{k}': the source '{}' is not one of {}.", i.source, SOURCES.join(", ")));
+            }
+        }
+        Ok(st)
+    }
+
+    pub fn load(path: &Path) -> Result<Study, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
+        Study::parse(&text)
+    }
+
+    /// The study's model and the path it came from (none for an example).
+    pub fn model(&self, dir: &Path) -> Result<(Model, Option<PathBuf>), String> {
+        let m = self.model.trim();
+        if let Some(id) = m.strip_prefix("example:") {
+            return crate::examples::get(id.trim()).map(|m| (m, None)).ok_or_else(|| format!("No example '{}'.", id.trim()));
+        }
+        let p = dir.join(m);
+        let text = std::fs::read_to_string(&p).map_err(|e| format!("Could not open the study's model {}: {e}", p.display()))?;
+        Ok((model::from_json(&text)?, Some(p)))
+    }
+
+    /// The cases a run of `only` needs: it and the cases it starts from, in file order.
+    pub fn plan(&self, only: Option<&str>) -> Result<Vec<usize>, String> {
+        let Some(name) = only else { return Ok((0..self.cases.len()).collect()) };
+        let idx = |n: &str| self.cases.iter().position(|c| c.name.trim() == n.trim());
+        let mut i = idx(name).ok_or_else(|| format!("No case called '{name}'. Cases: {}", self.names().join(", ")))?;
+        let mut need = vec![i];
+        while let Some(j) = idx(&self.cases[i].from).filter(|_| !self.cases[i].from.starts_with("op:")) {
+            need.push(j);
+            i = j;
+        }
+        need.sort_unstable();
+        Ok(need)
+    }
+
+    pub fn names(&self) -> Vec<&str> {
+        self.cases.iter().map(|c| c.name.as_str()).collect()
+    }
+}
+
+/// The sources an input may name (0.8.4 records them with the results).
+pub const SOURCES: [&str; 5] = ["measured", "specified", "fitted", "assumed", "default"];
+
+/// Run a study's cases (all, or one and those it starts from). `dir` is the study file's folder.
+/// An error in one case is that case's result; the others still run.
+pub fn run(st: &Study, dir: &Path, only: Option<&str>) -> Result<Vec<CaseRun>, String> {
+    let (base_model, path) = st.model(dir)?;
+    let mut base = Session::with(base_model, path);
+    for (name, i) in &st.inputs {
+        if i.value.is_null() {
+            continue;
+        }
+        if !base.doc.m.vars.iter().any(|v| v.name == *name) {
+            return Err(format!("Input '{name}' is not a variable of the model."));
+        }
+        base.set_var(name, &api::num_or_text(&i.value).map_err(|e| format!("Input '{name}': {e}"))?)?;
+    }
+    let mut out: Vec<CaseRun> = vec![];
+    for i in st.plan(only)? {
+        let c = &st.cases[i];
+        let done = run_case(&base, c, dir, &out);
+        out.push(done);
+    }
+    Ok(out)
+}
+
+fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun {
+    let name = c.name.trim().to_string();
+    let mut notes = vec![];
+    let r = (|| -> Result<(f64, Results, Vec<f64>), String> {
+        let mut s = Session::with(base.doc.m.clone(), base.path());
+        let mut over = BTreeMap::new();
+        for (k, v) in &c.set {
+            match v {
+                Value::Number(n) => {
+                    if !s.doc.m.vars.iter().any(|x| x.name == *k) {
+                        return Err(format!("'{k}' is not a variable of the model."));
+                    }
+                    over.insert(k.clone(), n.as_f64().unwrap_or(f64::NAN));
+                }
+                _ => s.set_var(k, &api::num_or_text(v).map_err(|e| format!("{k}: {e}"))?)?,
+            }
+        }
+        for (b, kv) in &c.params {
+            for (k, v) in kv {
+                s.set_param(b, k, &api::num_or_text(v).map_err(|e| format!("{b}, {k}: {e}"))?)?;
+            }
+        }
+        for (b, f) in &c.files {
+            let p = dir.join(f);
+            if !p.is_file() {
+                return Err(format!("{b}: the input file {} was not found.", p.display()));
+            }
+            s.set_param(b, "file", &p.to_string_lossy())?;
+        }
+        if let Some(v) = &c.sim {
+            s.set_sim(v)?;
+        }
+        if let Some(stop) = c.stop {
+            s.set_sim(&json!({ "stop": stop }))?;
+        }
+        // Where it starts.
+        let from = c.from.trim();
+        let mut start: Option<(f64, Vec<f64>)> = None;
+        if let Some(op) = from.strip_prefix("op:") {
+            let op = op.trim();
+            let p = s.doc.m.ops.iter().find(|o| o.name == op).ok_or_else(|| {
+                let all: Vec<&str> = s.doc.m.ops.iter().map(|o| o.name.as_str()).collect();
+                format!("The model has no operating point '{op}'. Saved: {}", if all.is_empty() { "none".into() } else { all.join(", ") })
+            })?;
+            for (k, v) in &p.vars {
+                over.entry(k.clone()).or_insert(*v);
+            }
+            start = Some((p.t, p.x.clone()));
+            notes.push(format!("Started at the operating point '{op}' (t = {} s).", p.t));
+        } else if !from.is_empty() {
+            let prev = before.iter().find(|b| b.name == from).ok_or_else(|| format!("Case '{from}' has not run."))?;
+            let end = prev.end.clone().ok_or_else(|| format!("Case '{from}' did not finish, so this case has nowhere to start."))?;
+            notes.push(format!("Started where case '{from}' ended (t = {} s).", end.0));
+            start = Some(end);
+        }
+        let mut sim = compile::compile(&s.doc.m, s.base().as_deref(), &over).map_err(|e| e.iter().filter(|i| !i.warn).map(|i| i.msg.clone()).collect::<Vec<_>>().join("\n"))?;
+        if let Some((t0, x)) = start {
+            if x.len() != sim.x0.len() {
+                return Err(format!("The start has {} states but this case's model has {}: the cases must share one structure.", x.len(), sim.x0.len()));
+            }
+            if !(sim.settings.stop > t0) {
+                return Err(format!("The stop time ({} s) must be after the start ({t0} s): a case that continues another runs on to its own stop time.", sim.settings.stop));
+            }
+            sim.x0 = x;
+            sim.settings.start = t0;
+            if sim.has_discrete() {
+                notes.push("Continuous states carry over; discrete blocks start again from their initial values.".into());
+            }
+        }
+        let t0 = sim.settings.start;
+        let (res, x) = compile::run_x(sim, None, None)?;
+        Ok((t0, res, x))
+    })();
+    match r {
+        Ok((t0, res, x)) => {
+            let end = res.t.last().map(|t| (*t, x));
+            CaseRun { name, start: t0, results: Ok(res), notes, end }
+        }
+        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, end: None },
+    }
+}
+
+/// One case's outcome as JSON, with its signals (reduced to `points`, 0 = all).
+pub fn case_json(c: &CaseRun, signals: &[String], points: usize) -> Value {
+    match &c.results {
+        Ok(r) => match api::results_json(r, signals, points) {
+            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "results": v }),
+            Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
+        },
+        Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
+    }
+}
+
+/// A file name for a case ("load step" → "load-step").
+pub fn slug(name: &str) -> String {
+    let s: String = name.trim().chars().map(|c| if c.is_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+    let s = s.split('-').filter(|p| !p.is_empty()).collect::<Vec<_>>().join("-");
+    if s.is_empty() { "case".into() } else { s }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn study(cases: &str) -> Study {
+        Study::parse(&format!(r#"{{ "study": "msd", "model": "example:msd", "inputs": {{ "zeta": {{ "value": 0.2, "source": "specified", "ref": "test" }} }}, "cases": {cases} }}"#)).unwrap()
+    }
+
+    fn get<'a>(r: &'a Results, n: &str) -> &'a [f64] {
+        &r.y[r.chans.iter().position(|c| c.name == n).unwrap()]
+    }
+
+    /// The mass–spring–damper (m = 1, k = 10, ζ = 0.2, a 10 N step at 0.5 s) against closed
+    /// forms: final values, the peak and its time; a stiffer spring; and a free release from where
+    /// the first case ended.
+    #[test]
+    fn three_cases_against_closed_forms() {
+        let st = study(r#"[
+            { "name": "step", "stop": 10, "sim": { "max_step": 0.002 } },
+            { "name": "stiff spring", "stop": 10, "set": { "k": 40 }, "sim": { "max_step": 0.002 } },
+            { "name": "release", "stop": 14, "from": "step", "params": { "Force": { "final": 0 } }, "sim": { "max_step": 0.002 } } ]"#);
+        let runs = run(&st, Path::new("."), None).unwrap();
+        assert_eq!(runs.len(), 3);
+        let z: f64 = 0.2;
+        let mp = (-std::f64::consts::PI * z / (1.0 - z * z).sqrt()).exp();
+        for (i, k) in [(0, 10.0), (1, 40.0)] {
+            let r = runs[i].results.as_ref().unwrap();
+            let x = get(r, "Position");
+            let (xs, wn): (f64, f64) = (10.0 / k, k.sqrt());
+            let (imax, peak) = x.iter().enumerate().fold((0, f64::MIN), |a, (j, v)| if *v > a.1 { (j, *v) } else { a });
+            assert!((peak / xs - (1.0 + mp)).abs() < 2e-3, "case {i}: peak {peak} against {}", xs * (1.0 + mp));
+            let tp = 0.5 + std::f64::consts::PI / (wn * (1.0 - z * z).sqrt());
+            assert!((r.t[imax] - tp).abs() < 5e-3, "case {i}: peak at {} against {tp}", r.t[imax]);
+            assert!((x.last().unwrap() - xs).abs() < 2e-3 * xs, "case {i}: final");
+        }
+        // The release starts at 10 s from the first case's end and decays freely.
+        let (a, r) = (runs[0].results.as_ref().unwrap(), runs[2].results.as_ref().unwrap());
+        assert_eq!(runs[2].start, 10.0);
+        assert!(runs[2].notes[0].contains("'step'"));
+        let (x0, v0) = (*get(a, "Position").last().unwrap(), *get(a, "Velocity").last().unwrap());
+        assert_eq!(r.t[0], 10.0);
+        assert!((get(r, "Position")[0] - x0).abs() < 1e-12);
+        let wn = 10f64.sqrt();
+        let wd = wn * (1.0 - z * z).sqrt();
+        for (j, t) in r.t.iter().enumerate().step_by(97) {
+            let tau = t - 10.0;
+            let want = (-z * wn * tau).exp() * (x0 * (wd * tau).cos() + (v0 + z * wn * x0) / wd * (wd * tau).sin());
+            assert!((get(r, "Position")[j] - want).abs() < 1e-4, "release at {t}: {} against {want}", get(r, "Position")[j]);
+        }
+        // The effective inputs say where each value came from.
+        assert!(runs[1].results.as_ref().unwrap().inputs.vars.iter().any(|v| v.name == "k" && v.value == "40" && v.from == "run"));
+    }
+
+    #[test]
+    fn one_case_runs_with_the_cases_it_starts_from() {
+        let st = study(r#"[ { "name": "a", "stop": 1 }, { "name": "b", "stop": 1 }, { "name": "c", "stop": 2, "from": "a" } ]"#);
+        assert_eq!(st.plan(Some("c")).unwrap(), vec![0, 2]);
+        let runs = run(&st, Path::new("."), Some("c")).unwrap();
+        assert_eq!(runs.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(), ["a", "c"]);
+        assert!(runs.iter().all(|r| r.results.is_ok()));
+        // A text value is a new expression for the variable.
+        let st = study(r#"[ { "name": "heavy", "stop": 1, "set": { "m": "2*1.5" } } ]"#);
+        let r = run(&st, Path::new("."), None).unwrap();
+        assert!(r[0].results.as_ref().unwrap().inputs.vars.iter().any(|v| v.name == "m" && v.value == "3"));
+    }
+
+    #[test]
+    fn mistakes_are_named() {
+        let bad = |t: &str| Study::parse(t).unwrap_err();
+        assert!(bad(r#"{ "model": "example:msd", "cases": [] }"#).contains("no cases"));
+        assert!(bad(r#"{ "cases": [ { "name": "a" } ] }"#).contains("\"model\""));
+        assert!(bad(r#"{ "model": "example:msd", "cases": [ { "name": "a" }, { "name": "a" } ] }"#).contains("Two cases"));
+        assert!(bad(r#"{ "model": "example:msd", "cases": [ { "name": "b", "from": "a" }, { "name": "a" } ] }"#).contains("not a case before it"));
+        assert!(bad(r#"{ "model": "example:msd", "cases": [ { "name": "a", "stop": -1 } ] }"#).contains("positive"));
+        assert!(bad(r#"{ "model": "example:msd", "inputs": { "k": { "source": "guessed" } }, "cases": [ { "name": "a" } ] }"#).contains("guessed"));
+        assert!(bad("{ nope").contains("not valid"));
+        let st = Study::parse(r#"{ "model": "example:msd", "inputs": { "kk": { "value": 3 } }, "cases": [ { "name": "a" } ] }"#).unwrap();
+        assert!(run(&st, Path::new("."), None).err().unwrap().contains("'kk'"));
+        assert!(st.plan(Some("zz")).unwrap_err().contains("No case called 'zz'"));
+        // Errors inside a case are that case's result; the rest still run.
+        let st = study(r#"[ { "name": "a", "stop": 1, "set": { "kk": 2 } }, { "name": "b", "stop": 1, "params": { "Nope": { "k": 1 } } },
+                         { "name": "c", "stop": 1, "from": "op:Trim" }, { "name": "d", "stop": 1 }, { "name": "e", "stop": 0.5, "from": "d" } ]"#);
+        let r = run(&st, Path::new("."), None).unwrap();
+        assert!(r[0].results.as_ref().err().unwrap().contains("'kk'"));
+        assert!(r[1].results.as_ref().err().unwrap().contains("Nope"));
+        assert!(r[2].results.as_ref().err().unwrap().contains("no operating point 'Trim'"));
+        assert!(r[3].results.is_ok());
+        assert!(r[4].results.as_ref().err().unwrap().contains("must be after the start"));
+        assert_eq!(slug(" Load step #2 "), "load-step-2");
+    }
+}

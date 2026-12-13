@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 — 2026-12-13
+
+The first release of phase 1, drive studies: a study file of cases that runs the same from the command line and Python.
+
+- **Study files** (`.dstudy`, JSON next to the model). A study names its model and the inputs it sets, then lists cases. Each case can have its own stop time, run settings, variable values, block parameters and input files.
+- **A case can start where another ended**, or at a saved operating point. Time and the continuous states carry over; discrete blocks start again from their initial values, and the case's notes say so.
+- **`datum-sim-cli study FILE`** runs every case, or one with `--case NAME` together with the cases it starts from. `--out DIR` writes one CSV per case and `study.json` with what each case used. Exit code 2 means a case could not run.
+- **Python:** `ds.Study("motor.dstudy").run()` gives each case's results by name, with its notes and errors. The numbers are exactly the command line's.
+- Help › Automation shows both.
+
 ## 0.8.0 — 2026-12-13
 
 The flight stage is complete, with its verification record and its limits.
