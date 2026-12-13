@@ -880,7 +880,7 @@
 - **Decision:** class names on new pages get a page prefix (`srow`, `sgrid`, `sinputs`); `.row`, `.grid` and `.inputs` are taken by older views.
 
 ### 2026-12-13: Session 9 continued (0.8.7, close of phase 1)
-- 0.8.6's release: see below (checked before 0.8.7 was dispatched).
+- 0.8.6's release: CI, the release build and the installed smoke test green (10 ok). 0.8.7's: the same, with 11 ok on the installed Windows app, including the new study step (14 checks pass; a bundle of 8 files reruns to the recorded verdict).
 - **Smoke test:** a step "an example study, bundled and rerun": `study_open("example:pmsm-shaft")`, `study_run` with `then: "bundle"` and `out` (next to the smoke report, so no dialog), `study_open` of the bundle, `study_run` from it (rerun same), `study_report` (verdict and plots). Ran here on Linux through the real bridge: 14 checks pass, a bundle of 8 files, the rerun gives the recorded verdict.
 - **Verification record** `docs/verification/2026-12-13-studies.md`: what each test checks, the example studies' numbers against closed forms, where the results hold, and what was not verified (Print and Save in the real app, the band in the real app's scopes, the Open dialog for a bundle; this session on Linux only).
 - **Phase 1 is done (0.8.1–0.8.7).** Per the user (2026-12-13): stop at 0.8.7; the user checks the app and the version; fixes ship as 0.8.x before 0.9.0.
