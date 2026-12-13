@@ -165,6 +165,16 @@ class Studies(unittest.TestCase):
             fail = st.failures[0]
             self.assertEqual((fail["case"], fail["kind"], fail["limit"]), ("step", "peak", "≤ 1.5 m"))
             self.assertAlmostEqual(fail["value"], st["step"]["Position"].max(), places=12)
+            # Baselines (0.8.3): saved, then a run compared with itself passes.
+            study["baseline"] = "base"
+            study["cases"][0]["checks"] = []
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(study, f)
+            saved = ds.Study(path).run(save_baseline=True)
+            self.assertTrue(saved.baseline_saved.endswith("base"))
+            st = ds.Study(path).run()
+            self.assertTrue(st.passed, st.failures)
+            self.assertEqual({k["kind"] for k in st.checks["step"]}, {"baseline"})
             study["cases"].append({"name": "broken", "set": {"nope": 1}})
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(study, f)

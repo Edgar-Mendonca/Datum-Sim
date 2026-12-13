@@ -302,6 +302,7 @@ class StudyRun:
         self.failures = [dict(k, case=n) for n, ks in self.checks.items() for k in ks if not k.get("pass")]
         self.verdict = d.get("verdict", {})
         self.passed = bool(d.get("pass", False))
+        self.baseline_saved = d.get("baseline_saved")
 
     def __getitem__(self, case):
         if case in self.errors:
@@ -333,9 +334,11 @@ class Study:
             raise DatumSimError(f"No study file {self.path}")
         self._cli = cli
 
-    def run(self, case=None, signals=None, points=0):
-        """Run every case (or one, with the cases it starts from). Returns a StudyRun."""
-        q = {"path": str(self.path), "points": int(points)}
+    def run(self, case=None, signals=None, points=0, save_baseline=False):
+        """Run every case (or one, with the cases it starts from). Returns a StudyRun. When the study
+        names a baseline, each case is also compared with it (kind "baseline" in `checks`).
+        save_baseline=True saves these runs as the baseline instead (0.8.3)."""
+        q = {"path": str(self.path), "points": int(points), "save_baseline": bool(save_baseline)}
         if case is not None:
             q["case"] = case
         if signals:

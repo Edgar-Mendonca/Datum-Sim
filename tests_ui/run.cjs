@@ -650,7 +650,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(300);
   const au = await p.textContent(".dlg");
   check("Help › Automation gives the command line for the open model", au.includes('"C:\\Users\\me\\AppData\\Local\\Datum Sim\\datum-sim-cli.exe" run C:\\models\\motor.dsim --out results.csv') && au.includes("sweep") && au.includes("import datum_sim"), au.slice(0, 300));
-  check("Help › Automation shows a study file run from the command line and Python (0.8.1)", au.includes("study study.dstudy --out results") && au.includes("ds.Study(") && au.includes("--case") && au.includes("1 when one fails"), au.slice(0, 300));
+  check("Help › Automation shows a study file run from the command line and Python (0.8.1)", au.includes("study study.dstudy --out results") && au.includes("ds.Study(") && au.includes("--case") && au.includes("1 when one fails") && au.includes("--save-baseline"), au.slice(0, 300));
   await p.keyboard.press("Escape");
   await p.click('.tabs > button:text-is("Model")');
 

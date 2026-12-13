@@ -31,9 +31,16 @@ pub struct Study {
     pub model: String,
     /// Model variables this study sets, each with where its value comes from.
     pub inputs: BTreeMap<String, Input>,
-    /// Signals to keep (empty: every logged one).
+    /// Signals to keep (empty: every logged one); also the signals a baseline saves.
     pub signals: Vec<String>,
     pub cases: Vec<Case>,
+    /// The baseline folder, relative to the study (0.8.3): when set, every case is compared with
+    /// its saved run. `datum-sim-cli study --save-baseline` writes it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub baseline: String,
+    /// The comparison's tolerances, saved with the baseline when it is made.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compare: Option<crate::baseline::Policy>,
 }
 
 /// One input: its value (a number or an expression; none keeps the model's), unit, source
@@ -157,6 +164,9 @@ impl Study {
             }
             seen.push(n);
         }
+        if let Some(p) = &st.compare {
+            p.validate()?;
+        }
         for (k, i) in &st.inputs {
             if !i.source.is_empty() && !SOURCES.contains(&i.source.as_str()) {
                 return Err(format!("Input '{k}': the source '{}' is not one of {}.", i.source, SOURCES.join(", ")));
@@ -217,13 +227,37 @@ pub fn run(st: &Study, dir: &Path, only: Option<&str>) -> Result<Vec<CaseRun>, S
         }
         base.set_var(name, &api::num_or_text(&i.value).map_err(|e| format!("Input '{name}': {e}"))?)?;
     }
+    let saved = if st.baseline.trim().is_empty() { None } else { Some(crate::baseline::load(&dir.join(st.baseline.trim()))) };
     let mut out: Vec<CaseRun> = vec![];
     for i in st.plan(only)? {
         let c = &st.cases[i];
-        let done = run_case(&base, c, dir, &out);
+        let mut done = run_case(&base, c, dir, &out);
+        if let (Some(saved), Ok(r)) = (&saved, &done.results) {
+            match saved {
+                Ok(s) => {
+                    if st.compare.as_ref().is_some_and(|p| *p != s.policy) {
+                        done.notes.push("The study's tolerances differ from those saved with the baseline; the baseline's are used (save the baseline again to change them).".into());
+                    }
+                    done.checks.extend(crate::baseline::compare(&dir.join(st.baseline.trim()), s, &done.name, r));
+                }
+                Err(e) => done.checks.push(CheckResult { kind: "baseline".into(), text: format!("baseline: {e}"), error: Some(e.clone()), ..Default::default() }),
+            }
+        }
         out.push(done);
     }
     Ok(out)
+}
+
+/// Save the runs that worked as the study's baseline (in its "baseline" folder, else "baseline"),
+/// with the study's tolerances. Returns the folder.
+pub fn save_baseline(st: &Study, dir: &Path, runs: &[CaseRun]) -> Result<PathBuf, String> {
+    let folder = dir.join(if st.baseline.trim().is_empty() { "baseline" } else { st.baseline.trim() });
+    let ok: Vec<(&str, &Results)> = runs.iter().filter_map(|r| r.results.as_ref().ok().map(|x| (r.name.as_str(), x))).collect();
+    if ok.is_empty() {
+        return Err("No case ran, so there is nothing to save as the baseline.".into());
+    }
+    crate::baseline::save(&folder, &st.study, &st.compare.clone().unwrap_or_default(), &ok, &st.signals)?;
+    Ok(folder)
 }
 
 fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun {

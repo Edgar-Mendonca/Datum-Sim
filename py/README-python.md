@@ -25,6 +25,7 @@ st.cases                                    # names in file order
 st["load step"]["Speed"]                    # a case's Results
 st.notes["load step"], st.errors            # where it started; cases that could not run
 st.passed, st.failures                      # every check passed? the ones that did not (0.8.2)
+ds.Study("motor.dstudy").run(save_baseline=True)   # save these runs as the baseline (0.8.3)
 ```
 
 Build a model from code (0.6.4), then save it and open it in the app:

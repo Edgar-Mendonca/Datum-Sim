@@ -20,11 +20,13 @@ USAGE
   datum-sim-cli info MODEL                blocks, parameters, variables, signals (JSON)
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
-  datum-sim-cli study STUDY [--case NAME] [--out DIR]
+  datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline]
                                           run a study's cases (a .dstudy file) and their
                                           checks; with --out, one CSV per case and
                                           summary.json. Exit 0 all checks pass, 1 a check
-                                          fails, 2 something could not be done
+                                          fails, 2 something could not be done.
+                                          --save-baseline saves the runs as the study's
+                                          baseline; later runs are compared with it
   datum-sim-cli serve                     JSON requests on standard input, one per line
   datum-sim-cli --version
 
@@ -64,10 +66,11 @@ struct Args {
     var: Option<String>,
     values: Vec<f64>,
     case: Option<String>,
+    save_baseline: bool,
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None };
+    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false };
     let mut i = 0;
     let val = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -105,6 +108,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--save" => a.save = Some(val(&mut i, f)?),
             "--var" => a.var = Some(val(&mut i, f)?),
             "--case" => a.case = Some(val(&mut i, f)?),
+            "--save-baseline" => a.save_baseline = true,
             "--values" => {
                 a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
@@ -298,7 +302,12 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
         return Err((2, "A study takes its values and settings from the study file; edit its cases instead of using --set, --param or run settings.".into()));
     }
     let path = Path::new(file);
-    let st = study::Study::load(path).map_err(|e| (2, e))?;
+    let mut st = study::Study::load(path).map_err(|e| (2, e))?;
+    // Saving a baseline runs without comparing with the old one.
+    let keep = st.clone();
+    if a.save_baseline {
+        st.baseline.clear();
+    }
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut b = a.clone();
     if b.signals.is_empty() {
@@ -347,6 +356,13 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
             o.insert("file".into(), json!(file));
         }
         cases.push(v);
+    }
+    if a.save_baseline {
+        let f = study::save_baseline(&keep, &dir, &runs).map_err(|e| (2, e))?;
+        println!("Saved the baseline of {} case(s) in {}", runs.iter().filter(|r| r.results.is_ok()).count(), f.display());
+        if keep.baseline.trim().is_empty() {
+            println!("  Add \"baseline\": \"baseline\" to the study file to compare later runs with it.");
+        }
     }
     let v = study::Verdict::of(&runs);
     if let Some(o) = &out {

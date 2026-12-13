@@ -163,3 +163,26 @@ fn study_checks_set_the_exit_code() {
     let (c, _, e) = cli(&["study", wrong.to_str().unwrap()]);
     assert!(c == 2 && e.contains("Unknown check kind"), "{e}");
 }
+
+/// Baselines (0.8.3): save, compare with the same run (exit 0), then a changed gain fails at its
+/// first point out of tolerance (exit 1).
+#[test]
+fn study_baseline_save_and_compare() {
+    let dir = tmp("baseline");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("b.dstudy");
+    let write = |gain: &str| std::fs::write(&f, format!(r#"{{ "model": "example:msd", "signals": ["Position"], "baseline": "base", "compare": {{ "rel": 0.001, "range": 0.001 }},
+        "cases": [ {{ "name": "step", "stop": 5, "params": {{ "1/m": {{ "k": "{gain}" }} }} }} ] }}"#)).unwrap();
+    write("1/m");
+    let (c, so, e) = cli(&["study", f.to_str().unwrap(), "--save-baseline"]);
+    assert_eq!(c, 0, "{so}{e}");
+    assert!(so.contains("Saved the baseline of 1 case(s)") && dir.join("base").join("baseline.json").exists() && dir.join("base").join("step.csv").exists(), "{so}");
+    let (c, so, e) = cli(&["study", f.to_str().unwrap()]);
+    assert_eq!(c, 0, "{so}{e}");
+    assert!(so.contains("Position baseline: largest difference 0") && so.contains(": pass"), "{so}");
+    write("1.02/m");
+    let (c, so, e) = cli(&["study", f.to_str().unwrap()]);
+    assert_eq!(c, 1, "{so}{e}");
+    assert!(so.contains("Position baseline: first out of tolerance at 0.") && so.contains("FAIL"), "{so}");
+}

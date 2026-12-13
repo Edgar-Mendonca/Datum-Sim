@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.3 — 2026-12-13
+
+Baselines: keep a study's runs as the reference and compare later runs with them, within tolerances you state.
+
+- **`datum-sim-cli study FILE --save-baseline`** keeps each case's run, at full precision, in the study's baseline folder. In Python: `Study.run(save_baseline=True)`.
+- **Comparison.** When the study names a `"baseline"` folder, every run is compared with it, point by point on the baseline's times. Each signal is allowed a band of an absolute amount, plus a fraction of its value, plus a fraction of its range. You can also allow event times to move by up to a stated shift, and any of these can be set per signal.
+- **The policy is saved with the baseline**, so a comparison always means what it meant when the baseline was made. If the study's tolerances change later, the run says so, and you save the baseline again to use the new ones.
+- **A failure gives the first point out of tolerance**: its time, the run's value, the baseline's value and the allowed difference, and the largest difference anywhere. Comparisons count in the verdict and the exit code like any other check.
+
 ## 0.8.2 — 2026-12-13
 
 Checks on a study's signals, each with a pass or fail and an exit code for build servers.

@@ -450,16 +450,22 @@ impl Session {
             // A study file's cases (0.8.1); the study names its own model.
             "study" => {
                 let path = Path::new(s("path")?);
-                let st = crate::study::Study::load(path)?;
+                let mut st = crate::study::Study::load(path)?;
                 let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+                let save = q.get("save_baseline").and_then(Value::as_bool).unwrap_or(false);
+                let keep = st.clone();
+                if save {
+                    st.baseline.clear();
+                }
                 let runs = crate::study::run(&st, &dir, q.get("case").and_then(Value::as_str))?;
+                let saved = if save { Some(crate::study::save_baseline(&keep, &dir, &runs)?) } else { None };
                 let mut names: Vec<String> = q.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                 if names.is_empty() {
                     names = st.signals.clone();
                 }
                 let points = q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize;
                 let v = crate::study::Verdict::of(&runs);
-                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
+                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "baseline_saved": saved, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
             }
             "save" => {
                 self.save(Path::new(s("path")?))?;

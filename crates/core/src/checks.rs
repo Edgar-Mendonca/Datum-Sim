@@ -60,6 +60,14 @@ pub struct CheckResult {
     pub times: Vec<Option<f64>>,
     pub unit: String,
     pub pass: bool,
+    /// A baseline comparison's first point out of tolerance: the run's value, the baseline's and
+    /// the allowed difference there (0.8.3).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub run: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub baseline: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<f64>,
     /// The check could not be made (a missing signal): an error, not a failure.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
