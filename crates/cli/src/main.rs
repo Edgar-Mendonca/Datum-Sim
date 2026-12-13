@@ -1,7 +1,7 @@
 //! datum-sim-cli: Datum Sim without the window. Run, check and sweep models from scripts, batch
 //! files and CI; `serve` speaks JSON lines for the Python API (py/datum_sim/api.py).
 //! Exit codes: 0 done, 1 the model has errors, 2 the command line is wrong. For `study`: 0 every
-//! case ran, 2 a case could not run or the study file is wrong.
+//! check passed, 1 a check failed, 2 a case or check could not be done or the file is wrong.
 
 use datum_core::api::{self, Session};
 use datum_core::compile;
@@ -21,8 +21,10 @@ USAGE
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
   datum-sim-cli study STUDY [--case NAME] [--out DIR]
-                                          run a study's cases (a .dstudy file); with --out,
-                                          one CSV per case and study.json
+                                          run a study's cases (a .dstudy file) and their
+                                          checks; with --out, one CSV per case and
+                                          summary.json. Exit 0 all checks pass, 1 a check
+                                          fails, 2 something could not be done
   datum-sim-cli serve                     JSON requests on standard input, one per line
   datum-sim-cli --version
 
@@ -287,7 +289,8 @@ fn real_main() -> Result<(), (u8, String)> {
     }
 }
 
-/// Run a study file's cases (0.8.1): a line per case; with --out, a CSV per case and study.json.
+/// Run a study file's cases (0.8.1) and their checks (0.8.2): a line per case and check; with
+/// --out, a CSV per case and summary.json. The exit code is the verdict's.
 fn study(a: &Args) -> Result<(), (u8, String)> {
     use datum_core::study;
     let file = a.pos.get(1).ok_or((2, "Give a study file (.dstudy)".to_string()))?;
@@ -327,6 +330,9 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
         for n in &c.notes {
             println!("  {n}");
         }
+        for k in &c.checks {
+            println!("  {}", k.text);
+        }
         let mut v = study::case_json(c, &b.signals, 1);
         if let Some(o) = v.as_object_mut() {
             // The summary keeps what the run used, not its data (that is in the CSV).
@@ -342,16 +348,24 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
         }
         cases.push(v);
     }
+    let v = study::Verdict::of(&runs);
     if let Some(o) = &out {
-        let s = json!({ "study": st.study, "model": st.model, "engine": env!("CARGO_PKG_VERSION"), "inputs": st.inputs, "cases": cases });
-        let f = o.join("study.json");
+        let s = json!({ "study": st.study, "model": st.model, "engine": env!("CARGO_PKG_VERSION"), "verdict": v, "pass": v.code() == 0, "inputs": st.inputs, "cases": cases });
+        let f = o.join("summary.json");
         std::fs::write(&f, serde_json::to_string_pretty(&s).unwrap_or_default()).map_err(|e| (2, format!("Could not write {}: {e}", f.display())))?;
         eprintln!("Wrote {} case file(s) and {}", runs.len() - failed, f.display());
     }
+    let mut words = v.words();
     if failed > 0 {
-        return Err((2, format!("{failed} of {} case(s) could not run.", runs.len())));
+        words += &format!("; {failed} of {} case(s) could not run", runs.len());
     }
-    Ok(())
+    match v.code() {
+        0 => {
+            println!("{words}");
+            Ok(())
+        }
+        c => Err((c, words)),
+    }
 }
 
 /// Where the installed app keeps its Python (Windows): the runtime it unpacks into the user's data

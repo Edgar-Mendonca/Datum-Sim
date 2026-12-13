@@ -284,7 +284,10 @@ class Model:
 
 class StudyRun:
     """A study's cases after a run: `run["step"]` is that case's Results (it raises if the case
-    could not run); `cases` in file order, `errors` and `notes` by case, `ok` when every case ran."""
+    could not run); `cases` in file order, `errors` and `notes` by case, `ok` when every case ran.
+    Checks (0.8.2): `checks` by case (each a dict with signal, kind, value, unit, at, limit, pass,
+    text), `failures` (the checks that failed or could not be made), `passed` when every check
+    passed and every case ran, `verdict` {passed, failed, errors}."""
 
     def __init__(self, d):
         self.study = d.get("study", "")
@@ -295,6 +298,10 @@ class StudyRun:
         self.errors = {c["name"]: c["error"] for c in d["cases"] if not c.get("ok")}
         self._r = {c["name"]: Results(c["results"]) for c in d["cases"] if c.get("ok")}
         self.ok = not self.errors
+        self.checks = {c["name"]: c.get("checks", []) for c in d["cases"]}
+        self.failures = [dict(k, case=n) for n, ks in self.checks.items() for k in ks if not k.get("pass")]
+        self.verdict = d.get("verdict", {})
+        self.passed = bool(d.get("pass", False))
 
     def __getitem__(self, case):
         if case in self.errors:
@@ -311,7 +318,9 @@ class StudyRun:
         return len(self.cases)
 
     def __repr__(self):
-        return f"<StudyRun {self.study!r}: {len(self.cases)} cases, {len(self.errors)} could not run>"
+        v = self.verdict
+        return (f"<StudyRun {self.study!r}: {len(self.cases)} cases, {len(self.errors)} could not run; "
+                f"checks {v.get('passed', 0)} passed, {v.get('failed', 0)} failed>")
 
 
 class Study:

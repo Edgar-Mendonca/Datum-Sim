@@ -106,10 +106,11 @@ fn study_runs_its_cases() {
     let (c, so, e) = cli(&["study", file.to_str().unwrap(), "--out", out.to_str().unwrap()]);
     assert_eq!(c, 0, "{so}{e}");
     assert!(so.contains("case 'release': ran from 10 to 14 s") && so.contains("Started where case 'step' ended"), "{so}");
-    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out.join("study.json")).unwrap()).unwrap();
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out.join("summary.json")).unwrap()).unwrap();
     assert_eq!(v["cases"].as_array().unwrap().len(), 3);
     assert_eq!(v["cases"][1]["file"], "stiff-spring.csv");
     assert_eq!(v["inputs"]["zeta"]["source"], "specified");
+    assert_eq!(v["pass"], true);
     // The same numbers as the engine's study run.
     let st = datum_core::study::Study::load(&file).unwrap();
     let runs = datum_core::study::run(&st, &dir, None).unwrap();
@@ -128,4 +129,37 @@ fn study_runs_its_cases() {
     std::fs::write(dir.join("bad.dstudy"), r#"{ "model": "msd.dsim", "cases": [ { "name": "a", "set": { "nope": 1 } } ] }"#).unwrap();
     let (c, so, _) = cli(&["study", dir.join("bad.dstudy").to_str().unwrap()]);
     assert!(c == 2 && so.contains("'nope' is not a variable"), "{so}");
+}
+
+/// Checks (0.8.2): each printed with its value and limit; exit 0 when all pass, 1 when one fails,
+/// 2 when one cannot be measured; summary.json holds every result.
+#[test]
+fn study_checks_set_the_exit_code() {
+    let dir = tmp("checks");
+    std::fs::create_dir_all(&dir).unwrap();
+    let write = |name: &str, checks: &str| {
+        let f = dir.join(name);
+        std::fs::write(&f, format!(r#"{{ "model": "example:msd", "cases": [ {{ "name": "step", "stop": 10, "sim": {{ "max_step": 0.002 }}, "checks": {checks} }} ] }}"#)).unwrap();
+        f
+    };
+    let good = write("good.dstudy", r#"[ { "signal": "Position", "kind": "final", "min": 0.99, "max": 1.01, "unit": "m" }, { "signal": "Position", "kind": "overshoot", "max": 55, "target": 1, "interval": [0.5, 10] } ]"#);
+    let (c, so, e) = cli(&["study", good.to_str().unwrap()]);
+    assert_eq!(c, 0, "{so}{e}");
+    assert!(so.contains("Position final: 1") && so.contains(": pass") && so.contains("2 check(s) passed, 0 failed"), "{so}");
+    let bad = write("bad.dstudy", r#"[ { "signal": "Position", "kind": "peak", "max": 1.5, "unit": "m" } ]"#);
+    let out = dir.join("out");
+    let (c, so, e) = cli(&["study", bad.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    assert_eq!(c, 1, "{so}{e}");
+    assert!(so.contains("Position peak: 1.52") && so.contains("limit ≤ 1.5 m: FAIL") && e.contains("0 check(s) passed, 1 failed"), "{so}{e}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out.join("summary.json")).unwrap()).unwrap();
+    assert_eq!(v["pass"], false);
+    assert_eq!(v["verdict"]["failed"], 1);
+    let k = &v["cases"][0]["checks"][0];
+    assert!(k["pass"] == false && k["limit"] == "≤ 1.5 m" && k["unit"] == "m" && (k["value"].as_f64().unwrap() - 1.5266).abs() < 2e-3 && k["at"].as_f64().is_some(), "{k}");
+    let missing = write("missing.dstudy", r#"[ { "signal": "Speed", "kind": "peak", "max": 1 } ]"#);
+    let (c, _, e) = cli(&["study", missing.to_str().unwrap()]);
+    assert!(c == 2 && e.contains("could not be done"), "{e}");
+    let wrong = write("wrong.dstudy", r#"[ { "signal": "Position", "kind": "wobble", "max": 1 } ]"#);
+    let (c, _, e) = cli(&["study", wrong.to_str().unwrap()]);
+    assert!(c == 2 && e.contains("Unknown check kind"), "{e}");
 }

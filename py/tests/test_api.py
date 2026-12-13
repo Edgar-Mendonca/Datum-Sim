@@ -141,6 +141,7 @@ class Studies(unittest.TestCase):
             self.assertEqual(st.start["release"], 10.0)
             self.assertIn("'step'", st.notes["release"][0])
             self.assertAlmostEqual(st["stiff spring"].final("Position"), 0.25, delta=1e-3)
+            self.assertTrue(st.passed)  # no checks, every case ran
             out = os.path.join(d, "out")
             subprocess.run([CLI, "study", path, "--out", out], check=True, capture_output=True)
             for case, f in (("step", "step.csv"), ("stiff spring", "stiff-spring.csv"), ("release", "release.csv")):
@@ -150,6 +151,20 @@ class Studies(unittest.TestCase):
             # One case runs with the case it starts from; a case that could not run says why.
             one = ds.Study(path).run(case="release")
             self.assertEqual(one.cases, ["step", "release"])
+            # Checks (0.8.2): a deliberate failure is named with its value and limit.
+            study["cases"][0]["checks"] = [
+                {"signal": "Position", "kind": "final", "min": 0.99, "max": 1.01, "unit": "m"},
+                {"signal": "Position", "kind": "peak", "max": 1.5, "unit": "m"},
+            ]
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(study, f)
+            st = ds.Study(path).run()
+            self.assertFalse(st.passed)
+            self.assertEqual(st.verdict, {"passed": 1, "failed": 1, "errors": 0})
+            self.assertEqual(len(st.failures), 1)
+            fail = st.failures[0]
+            self.assertEqual((fail["case"], fail["kind"], fail["limit"]), ("step", "peak", "≤ 1.5 m"))
+            self.assertAlmostEqual(fail["value"], st["step"]["Position"].max(), places=12)
             study["cases"].append({"name": "broken", "set": {"nope": 1}})
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(study, f)

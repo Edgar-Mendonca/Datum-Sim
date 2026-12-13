@@ -458,7 +458,8 @@ impl Session {
                     names = st.signals.clone();
                 }
                 let points = q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize;
-                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
+                let v = crate::study::Verdict::of(&runs);
+                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
             }
             "save" => {
                 self.save(Path::new(s("path")?))?;

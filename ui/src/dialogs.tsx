@@ -226,7 +226,7 @@ export const automation = () => openDialog(() => {
       <Cmd t={`${cli()} sweep ${model()} --var Kp --values 50,100,150 --out runs`} />
       <Cmd t={`${cli()} check ${model()}`} />
       <Cmd t={`${cli()} study study.dstudy --out results`} />
-      <p class="muted">Also: <span class="mono">info</span> (blocks, parameters, variables, signals), <span class="mono">examples</span>, <span class="mono">help</span>. Exit code 1 means the model has errors, 2 a wrong command line. A study file (.dstudy) lists cases to run on one model, each with its own values, stop time and start; <span class="mono">study</span> runs them all, or one with <span class="mono">--case</span>.</p>
+      <p class="muted">Also: <span class="mono">info</span> (blocks, parameters, variables, signals), <span class="mono">examples</span>, <span class="mono">help</span>. Exit code 1 means the model has errors, 2 a wrong command line. A study file (.dstudy) lists cases to run on one model, each with its own values, stop time and start; <span class="mono">study</span> runs them all, or one with <span class="mono">--case</span>, and measures each case's checks (peak, RMS, settling time, overshoot…): exit code 0 when every check passes, 1 when one fails, 2 when something could not be done.</p>
       <h4>Python</h4>
       <Cmd t={`pip install "git+https://github.com/Edgar-Mendonca/Datum-Sim#subdirectory=py"`} />
       <pre class="pysnip">{`import datum_sim as ds

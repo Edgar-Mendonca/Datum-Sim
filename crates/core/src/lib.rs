@@ -6,6 +6,7 @@
 
 pub mod api;
 pub mod blocks;
+pub mod checks;
 pub mod compile;
 pub mod discrete;
 pub mod doc;

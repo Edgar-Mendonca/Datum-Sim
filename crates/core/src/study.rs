@@ -13,6 +13,7 @@
 //! ```
 
 use crate::api::{self, Session};
+use crate::checks::{self, Check, CheckResult};
 use crate::compile::{self, Results};
 use crate::model::{self, Model};
 use serde::{Deserialize, Serialize};
@@ -66,7 +67,7 @@ pub struct Case {
     /// Start where this case ended ("start"), or at a saved operating point ("op:Cruise").
     pub from: String,
     /// Checks on the results (0.8.2).
-    pub checks: Vec<Value>,
+    pub checks: Vec<Check>,
 }
 
 /// What running one case gave.
@@ -77,7 +78,50 @@ pub struct CaseRun {
     pub results: Result<Results, String>,
     /// What the run should be read with (where it started, what carried over).
     pub notes: Vec<String>,
+    /// Its checks, measured on its results (none when it could not run).
+    pub checks: Vec<CheckResult>,
     end: Option<(f64, Vec<f64>)>,
+}
+
+/// A study's verdict: how many checks passed and failed, and how many things could not be done
+/// (a case that did not run, a check that could not be measured).
+#[derive(Clone, Copy, Debug, Default, Serialize, PartialEq)]
+pub struct Verdict {
+    pub passed: usize,
+    pub failed: usize,
+    pub errors: usize,
+}
+
+impl Verdict {
+    pub fn of(runs: &[CaseRun]) -> Verdict {
+        let mut v = Verdict::default();
+        for r in runs {
+            if r.results.is_err() {
+                v.errors += 1;
+            }
+            for c in &r.checks {
+                match (c.error.is_some(), c.pass) {
+                    (true, _) => v.errors += 1,
+                    (false, true) => v.passed += 1,
+                    (false, false) => v.failed += 1,
+                }
+            }
+        }
+        v
+    }
+
+    /// The command line's exit code: 0 every check passed, 1 a check failed, 2 an error.
+    pub fn code(&self) -> u8 {
+        if self.errors > 0 { 2 } else if self.failed > 0 { 1 } else { 0 }
+    }
+
+    pub fn words(&self) -> String {
+        let mut s = format!("{} check(s) passed, {} failed", self.passed, self.failed);
+        if self.errors > 0 {
+            s += &format!(", {} could not be done", self.errors);
+        }
+        s
+    }
 }
 
 impl Study {
@@ -107,6 +151,9 @@ impl Study {
             let f = c.from.trim();
             if !f.is_empty() && !f.starts_with("op:") && !seen.contains(&f) {
                 return Err(format!("Case '{n}' starts from '{f}', which is not a case before it. Name an earlier case, or a saved operating point as \"op:NAME\"."));
+            }
+            for k in &c.checks {
+                k.validate().map_err(|e| format!("Case '{n}': {e}"))?;
             }
             seen.push(n);
         }
@@ -255,9 +302,10 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun
     match r {
         Ok((t0, res, x)) => {
             let end = res.t.last().map(|t| (*t, x));
-            CaseRun { name, start: t0, results: Ok(res), notes, end }
+            let checks = checks::run_checks(&c.checks, &res);
+            CaseRun { name, start: t0, results: Ok(res), notes, checks, end }
         }
-        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, end: None },
+        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, checks: vec![], end: None },
     }
 }
 
@@ -265,7 +313,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun
 pub fn case_json(c: &CaseRun, signals: &[String], points: usize) -> Value {
     match &c.results {
         Ok(r) => match api::results_json(r, signals, points) {
-            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "results": v }),
+            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "checks": c.checks, "results": v }),
             Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
         },
         Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
@@ -328,6 +376,8 @@ mod tests {
             let want = (-z * wn * tau).exp() * (x0 * (wd * tau).cos() + (v0 + z * wn * x0) / wd * (wd * tau).sin());
             assert!((get(r, "Position")[j] - want).abs() < 1e-4, "release at {t}: {} against {want}", get(r, "Position")[j]);
         }
+        // The study's checks were measured on each case.
+        assert!(runs.iter().all(|r| r.checks.is_empty()));
         // The effective inputs say where each value came from.
         assert!(runs[1].results.as_ref().unwrap().inputs.vars.iter().any(|v| v.name == "k" && v.value == "40" && v.from == "run"));
     }
@@ -368,5 +418,28 @@ mod tests {
         assert!(r[3].results.is_ok());
         assert!(r[4].results.as_ref().err().unwrap().contains("must be after the start"));
         assert_eq!(slug(" Load step #2 "), "load-step-2");
+    }
+
+    /// Checks in a study: measured on each case, a deliberate failure named, the verdict and the
+    /// exit code.
+    #[test]
+    fn checks_give_the_verdict() {
+        let st = study(r#"[
+            { "name": "step", "stop": 10, "sim": { "max_step": 0.002 }, "checks": [
+                { "signal": "Position", "kind": "overshoot", "max": 55, "target": 1, "interval": [0.5, 10] },
+                { "signal": "Position", "kind": "final", "min": 0.99, "max": 1.01, "unit": "m" },
+                { "signal": "Position", "kind": "peak", "max": 1.5, "unit": "m" } ] },
+            { "name": "missing", "stop": 1, "checks": [ { "signal": "Speed", "kind": "peak", "max": 1 } ] } ]"#);
+        let runs = run(&st, Path::new("."), None).unwrap();
+        let c = &runs[0].checks;
+        // Overshoot from the step at 0.5 s: 100·e^(−πζ/√(1−ζ²)) = 52.66 %.
+        assert!(c[0].pass && (c[0].value.unwrap() - 52.662).abs() < 0.2, "{}", c[0].text);
+        assert!(c[1].pass, "{}", c[1].text);
+        assert!(!c[2].pass && c[2].text.starts_with("Position peak: 1.52") && c[2].text.ends_with("limit ≤ 1.5 m: FAIL"), "{}", c[2].text);
+        assert!(runs[1].checks[0].error.as_deref().unwrap().contains("no logged signal 'Speed'"));
+        let v = Verdict::of(&runs);
+        assert_eq!((v.passed, v.failed, v.errors, v.code()), (2, 1, 1, 2));
+        assert_eq!(Verdict::of(&runs[..1]).code(), 1);
+        assert!(Study::parse(r#"{ "model": "example:msd", "cases": [ { "name": "a", "checks": [ { "signal": "x", "kind": "peak" } ] } ] }"#).unwrap_err().starts_with("Case 'a': "));
     }
 }

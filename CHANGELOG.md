@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.2 — 2026-12-13
+
+Checks on a study's signals, each with a pass or fail and an exit code for build servers.
+
+- **Ten kinds of check**, measured the same way every time: peak, minimum, final value, mean and RMS over an interval, settling time to a band, overshoot, 10–90 % rise time, the time a level is crossed, and crossings that must happen in order.
+- **Each result says what it found.** You get the signal, the time or interval, the limit, the value and the unit, for example "Iq peak: 45.2 A at 0.31 s, limit ≤ 40 A: FAIL".
+- **A check that cannot be measured is an error, not a failure.** A missing signal is an example; the message says what is logged and how to log every signal.
+- **Exit codes:** `datum-sim-cli study` gives 0 when every check passes, 1 when one fails and 2 when something could not be done. `--out` now writes `summary.json` (it replaces 0.8.1's `study.json`), with every check's result and the verdict.
+- **Python:** `StudyRun.passed`, `failures`, `checks` and `verdict`.
+
 ## 0.8.1 — 2026-12-13
 
 The first release of phase 1, drive studies: a study file of cases that runs the same from the command line and Python.
