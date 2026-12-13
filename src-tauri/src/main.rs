@@ -6,6 +6,7 @@ mod control;
 mod py;
 mod runtime;
 mod smoke;
+mod study;
 mod update;
 
 use datum_core::compile::{self, Control, Issue, Results};
@@ -74,6 +75,8 @@ struct App {
     opts: Options,
     clip: String,
     run: RunState,
+    /// The last study run (0.8.5).
+    study: study::Last,
 }
 
 struct St(Mutex<App>);
@@ -1027,7 +1030,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let opts = options_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-            let a = App { doc: Doc::new(Model::new()), opts, clip: String::new(), run: RunState::default() };
+            let a = App { doc: Doc::new(Model::new()), opts, clip: String::new(), run: RunState::default(), study: Default::default() };
             let m = fresh(&a, Model::new());
             app.manage(St(Mutex::new(App { doc: Doc::new(m), ..a })));
             app.manage(py::Engine(Mutex::new(py::Py::default())));
@@ -1050,6 +1053,14 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            study::study_new,
+            study::study_signals,
+            study::study_open,
+            study::study_save,
+            study::study_check,
+            study::study_run,
+            study::study_show,
+            study::study_envelope,
             control::lin_analysis,
             control::trim_info,
             control::pid_plant,

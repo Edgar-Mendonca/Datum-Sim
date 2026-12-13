@@ -366,7 +366,6 @@ From the register of planned features (`ui/src/features.ts`) and the library's d
 
 | Release | Feature | What |
 | --- | --- | --- |
-| 0.8.5 | Studies | A table of cases with checks: run them all, see pass or fail, compare with a baseline, and save a bundle another engineer can rerun. |
 | 0.8.6 | Report | A study's cases, checks and plots in one printable report. |
 | 0.9.2 | Model Check | Find unconnected ports, unit clashes, rate problems and loops before a run, with a click to each. |
 | 0.10.1 | FMU Import | Run another tool's FMU as a block. |

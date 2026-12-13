@@ -5,7 +5,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import { invoke, num, Series } from "./api";
-import { chans, results, live, liveTick, running, themeTick, dview, scopes, setScopes, call, toast, defOf, act, openMenu, openDialog, Item, setProbeT } from "./store";
+import { chans, results, live, liveTick, running, themeTick, dview, scopes, setScopes, call, toast, defOf, act, openMenu, openDialog, Item, setProbeT, studyEnv, scopeFocus } from "./store";
 import { C } from "./cmds";
 import { Icon, Dialog } from "./ui";
 import { ArmPlot } from "./robot";
@@ -97,6 +97,15 @@ export const Scope = (p: { id: number; close?: boolean; height?: number }) => {
       ctx.strokeStyle = cssv("--line", "#D3D7D6"); ctx.lineWidth = pr; ctx.strokeRect(bx, by, lw, lh * lines.length + 8 * pr);
       ctx.fillStyle = cssv("--text2", "#3B4859");
       lines.forEach((l, k) => ctx.fillText(l, bx + 6 * pr, by + 4 * pr + lh * (k + 0.8)));
+    }
+    // A study's baseline envelope (0.8.5): the band a run may lie in, on the plot showing that signal.
+    const env = studyEnv(), gi = plots.indexOf(u);
+    if (env && table && gi >= 0 && (table.groups[gi] ?? []).some(k => table!.labels[k] === env.signal) && env.t.length > 1) {
+      const ys = (v: number) => u.valToPos(v, "y", true);
+      ctx.beginPath();
+      env.t.forEach((t, k) => k ? ctx.lineTo(xs(t), ys(env.hi[k])) : ctx.moveTo(xs(t), ys(env.hi[k])));
+      for (let k = env.t.length - 1; k >= 0; k--) ctx.lineTo(xs(env.t[k]), ys(env.lo[k]));
+      ctx.closePath(); ctx.globalAlpha = 0.16; ctx.fillStyle = cssv("--blue", "#2563EB"); ctx.fill(); ctx.globalAlpha = 1;
     }
     const c = curs();
     if (c) {
@@ -234,6 +243,14 @@ export const Scope = (p: { id: number; close?: boolean; height?: number }) => {
     redraw();
   }));
   createEffect(on(marks, redraw, { defer: true }));
+  createEffect(on(studyEnv, redraw, { defer: true }));
+  // A study check's first failure: cursor A there, B a little later (0.8.5).
+  // Not deferred: the scope may mount after the focus is set; a stale focus (older than 3 s) is ignored.
+  createEffect(on(scopeFocus, f => {
+    if (!f || Date.now() - f.n > 3000 || isXY() || !results()) return;
+    const r = results()!, span = Math.max(1e-9, r.t1 - r.t0);
+    setCurs([f.t, Math.min(r.t1, f.t + 0.05 * span)]);
+  }));
   // A new theme needs new axis and grid colours: build the plot again.
   createEffect(on(themeTick, () => { if (!isXY()) make(); }, { defer: true }));
   onMount(() => {

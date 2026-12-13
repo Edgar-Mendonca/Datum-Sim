@@ -43,6 +43,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
             if (window.__masked) return { ...f.diagram, blocks: f.diagram.blocks.map(b => b.id === f.sub ? { ...b, label: "DC motor", params: { R: "1", L: "0.5" }, mask: { params: [{ key: "R", label: "Resistance R", def: "1", unit: "Ω", hint: "", choices: [] }, { key: "L", label: "Inductance L", def: "0.5", unit: "H", hint: "", choices: [] }], icon: "DC motor", help: "A DC motor.", presets: [{ name: "Small", values: [["R", "2"], ["L", "0.1"]] }] } } : b) };
             return f.diagram;
           }
+          // Studies (0.8.5): the engine's own summary of a study on this model (dump.rs).
+          if (c === "study_new") return { text: JSON.stringify({ study: "DC motor", model: "motor.dsim", inputs: {}, signals: [], baseline: "baseline", cases: [{ name: "base", stop: 5, checks: [] }] }), path: null };
+          if (c === "study_run") { window.__studyText = a.text; return { ...f.study, model_open: true, then: {} }; }
+          if (c === "study_show") return null;
+          if (c === "study_envelope") return f.envelope;
+          if (c === "study_check") return null;
+          if (c === "study_signals") return ["DC motor/ω", "DC motor/i"];
           if (c === "automation") return { cli: "C:\\Users\\me\\AppData\\Local\\Datum Sim\\datum-sim-cli.exe", py: null, model: "C:\\models\\motor.dsim" };
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
           if (c === "save_myblock" || c === "add_myblock") return c === "save_myblock" ? "/blocks/x.dsimblock" : { ...f.state, created: [998] };
@@ -975,6 +982,59 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("every inputs row lays out as a table row, setup-script rows too", inDisp.every(d => d === "table-row"), JSON.stringify(inDisp));
   await p.evaluate(() => { window.__inSetup = false; });
   await p.click('.side button[title="Diagram"]');
+
+  // 13f. Simulate › Studies (0.8.5): build a study, run it, open a failing case at its failure.
+  await p.click('.tabs > button:text-is("Simulate")');
+  await p.waitForTimeout(100);
+  check("Studies is a working button, no longer a planned one", (await p.$$('.ribbon .rb.planned:has-text("Studies")')).length === 0 && (await p.$$('.ribbon button.rb.big:has-text("Studies")')).length === 1);
+  await p.click('.ribbon button.rb.big:has-text("Studies")');
+  await p.waitForTimeout(200);
+  await p.click(".dlg .newstudy");
+  await p.waitForTimeout(200);
+  check("New makes a study of the open model with one case", (await p.$$(".dlg .tbl.cases tbody tr")).length === 1 && (await p.textContent(".dlg .studybar")).includes("model motor.dsim"));
+  const inside = await p.evaluate(() => { const d = document.querySelector(".dlg").getBoundingClientRect(); return [".addcase", ".addcheck"].every(q => { const b = document.querySelector(".dlg " + q).getBoundingClientRect(); return b.left >= d.left && b.right <= d.right && b.top >= d.top && b.bottom <= d.bottom; }); });
+  check("the case and check buttons sit inside the Studies page", inside);
+  await p.click(".dlg .addcase");
+  await p.waitForTimeout(100);
+  await p.fill(".dlg .tbl.cases tbody tr:nth-child(2) input.cset", "J = 0.03, Kp = Ki/2");
+  await p.press(".dlg .tbl.cases tbody tr:nth-child(2) input.cset", "Tab");
+  await p.selectOption(".dlg .tbl.cases tbody tr:nth-child(2) select", "base");
+  await p.click(".dlg .tbl.cases tbody tr:nth-child(1)");
+  await p.click(".dlg .addcheck");
+  await p.waitForTimeout(100);
+  await p.fill(".dlg .tbl.checks tbody tr:nth-child(1) input.kmax", "5");
+  await p.press(".dlg .tbl.checks tbody tr:nth-child(1) input.kmax", "Tab");
+  await p.click('.dlg .dtabs button:text-is("Inputs")');
+  await p.waitForTimeout(100);
+  await p.selectOption(".dlg .tbl.sinputs tbody tr:nth-child(1) select.isrc", "measured");
+  await p.fill(".dlg .tbl.sinputs tbody tr:nth-child(1) td:last-child input", "bench test");
+  await p.press(".dlg .tbl.sinputs tbody tr:nth-child(1) td:last-child input", "Tab");
+  await p.click('.dlg .dtabs button:text-is("Study file")');
+  await p.waitForTimeout(100);
+  const stx = JSON.parse(await p.inputValue(".dlg textarea.studytext"));
+  const c2 = stx.cases[1];
+  check("the tables edit the study file: values, start, checks, sources", c2.set.J === 0.03 && c2.set.Kp === "Ki/2" && c2.from === "base" && stx.cases[0].checks[0].max === 5 && stx.cases[0].checks[0].kind === "peak" && !!stx.cases[0].checks[0].signal && stx.inputs.R.source === "measured" && stx.inputs.R.ref === "bench test", JSON.stringify(stx));
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await p.click(".dlg .runall");
+  await p.waitForTimeout(300);
+  const sent = await p.evaluate(() => JSON.parse(window.__studyText));
+  check("Run all sends the edited study to the engine", sent.cases.length === 2 && sent.inputs.R.source === "measured");
+  const grid = await p.$$eval(".dlg .tbl.grid tbody tr", rs => rs.map(r => r.textContent));
+  const vtext = await p.textContent(".dlg .verdict");
+  check("the results show the verdict and every check with its value and limit", vtext.includes("Fail") && vtext.includes("1 passed, 2 failed") && grid.length === 3 && grid[1].includes("DC motor/i · peak") && grid[1].includes("≤ 5 A") && grid[1].includes("Fail") && grid[0].includes("Pass"), JSON.stringify(grid));
+  check("the results say the open model ran", vtext.includes("unsaved changes"));
+  await p.click(".dlg .tbl.grid tbody tr:nth-child(2)");
+  await p.waitForTimeout(500);
+  const sshow = await p.evaluate(() => window.__calls.filter(c => ["study_show", "study_envelope"].includes(c[0])).map(c => c[0] + ":" + c[1].case + ":" + (c[1].signal ?? "")));
+  check("a failing check opens its case in the scopes with the baseline band", sshow.includes("study_show:base:") && sshow.includes("study_envelope:base:DC motor/i"), JSON.stringify(sshow));
+  check("opening a case closes the Studies page and shows the scopes", (await p.$$(".dlg .studybar")).length === 0 && !!(await p.$(".scope")));
+  check("the scope puts cursor A at the first failure", (await p.$$(".scope .cursbtn.on")).length >= 1, String((await p.$$(".scope .cursbtn")).length));
+  await p.keyboard.press("Control+k");
+  await p.keyboard.type("cases with checks");
+  await p.waitForTimeout(100);
+  check("Tell Me finds the Studies page", (await p.textContent(".pal")).includes("Run cases with checks"));
+  await p.keyboard.press("Escape");
+  await p.click('.tabs > button:text-is("Model")');
 
   // 14. Every view and File page opens without errors.
   for (const v of ["Variables", "Scopes", "Results", "Issues", "Diagram"]) { await p.click(`.side button[title="${v}"]`); await p.waitForTimeout(150); }

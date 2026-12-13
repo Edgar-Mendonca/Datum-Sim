@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.5 — 2026-12-13
+
+The Studies page: build, run and read a study in the window.
+
+- **Simulate › Studies.** Start a study of the open model (save the model first, so the study can name it) or open a `.dstudy` file. Cases have a name, a start (the model's own, or the end of an earlier case), a stop time and their own values, typed as `J = 0.03, Kp = Ki/2`. Each case has a table of checks.
+- **Inputs:** mark each variable as measured, specified, fitted, assumed or default, with a reference.
+- **Run all**, or one case, gives the verdict and a pass/fail grid: each check with its value, its limit and where it was found. The open model runs, with any unsaved changes, and the page says so.
+- **Click a row** to open that case's run in the scopes, with cursor A at the first failure and, when the study has a baseline, the baseline's allowed band drawn around the signal.
+- **Save Baseline** and **Make Bundle** from the same page. A bundle opens read-only: its files are checked against their hashes and its cases rerun with the recorded verdict compared.
+- The study file itself is one tab away, as text, for anything the tables do not show.
+
 ## 0.8.4 — 2026-12-13
 
 Provenance and the bundle: every value a run used says where it came from, and one file holds everything another engineer needs to rerun a study.

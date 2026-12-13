@@ -267,6 +267,51 @@ pub fn compare(dir: &Path, saved: &Saved, case: &str, r: &Results) -> Vec<CheckR
     out
 }
 
+/// A signal's tolerance envelope from one case's baseline, for drawing on a scope: the baseline's
+/// times, its values, and the lowest and highest a run may be there (0.8.5).
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct Envelope {
+    pub t: Vec<f64>,
+    pub base: Vec<f64>,
+    pub lo: Vec<f64>,
+    pub hi: Vec<f64>,
+}
+
+pub fn envelope(dir: &Path, saved: &Saved, case: &str, signal: &str) -> Result<Envelope, String> {
+    let c = saved.cases.get(case).ok_or_else(|| format!("No baseline for case '{case}'."))?;
+    let k = c.signals.iter().position(|s| s == signal).ok_or_else(|| format!("The baseline of '{case}' has no signal '{signal}'."))?;
+    let (tb, ys) = read_case(dir, c)?;
+    let yb = &ys[k];
+    let (a, rel, g, shift) = saved.policy.for_signal(signal);
+    let (lo, hi) = yb.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(*v), h.max(*v)));
+    let rng = if hi > lo { hi - lo } else { 0.0 };
+    let mut e = Envelope { t: tb.clone(), base: yb.clone(), ..Default::default() };
+    let (mut j0, mut j1) = (0usize, 0usize);
+    for (i, t) in tb.iter().enumerate() {
+        while tb[j0] < t - shift {
+            j0 += 1;
+        }
+        while j1 + 1 < tb.len() && tb[j1 + 1] <= t + shift {
+            j1 += 1;
+        }
+        let (mut l, mut h) = (yb[i], yb[i]);
+        if shift > 0.0 {
+            for y in &yb[j0..=j1.max(j0)] {
+                l = l.min(*y);
+                h = h.max(*y);
+            }
+            for x in [interp(&tb, yb, t - shift), interp(&tb, yb, t + shift)] {
+                l = l.min(x);
+                h = h.max(x);
+            }
+        }
+        let tol = a + rel * yb[i].abs() + g * rng;
+        e.lo.push(l - tol);
+        e.hi.push(h + tol);
+    }
+    Ok(e)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -315,6 +360,12 @@ mod tests {
             assert!((v - ys[0][i]).abs() <= 1e-3 * ys[0][i].abs() + 1e-3 * rng, "inside before the first failure, at {tt}");
         }
         assert!(p.text.contains("first out of tolerance at") && p.text.ends_with("FAIL"), "{}", p.text);
+        // The envelope drawn on the scope is the same band: the failing run value is outside it there.
+        let env = envelope(&d.join("base"), &back, "step", "Position").unwrap();
+        let i = env.t.iter().position(|x| *x == t).unwrap();
+        assert!(run_v < env.lo[i] || run_v > env.hi[i]);
+        assert!(env.base.iter().zip(env.lo.iter().zip(&env.hi)).all(|(b, (l, h))| l <= b && b <= h));
+        assert!(envelope(&d.join("base"), &back, "step", "Nope").is_err());
         // A loose enough tolerance passes it.
         let mut loose = back.clone();
         loose.policy.abs = 0.1;

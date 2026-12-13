@@ -15,6 +15,7 @@ import { loopAnalysis, setPoint, trimDialog, opsDialog, pidTuner, driveTuner, li
 import { TASKS, goTo } from "./where";
 import { flightTrimDialog } from "./flight";
 import { consoleOpen, setConsoleOpen, openScripts } from "./console";
+import { studies } from "./study";
 
 const GH = "https://github.com/Edgar-Mendonca/Datum-Sim";
 
@@ -144,7 +145,7 @@ export const Ribbon = () => (
       <G l="Solver" h="solver"><div class="rfields"><SolverPick />
         <Show when={["rk4", "heun", "euler"].includes(out()?.sim.solver ?? "")} fallback={<label>Tolerance <input class="mono" value={out()?.sim.rtol ?? 1e-6} onChange={e => +e.currentTarget.value > 0 && C.setSim("rtol", +e.currentTarget.value)} /></label>}>
           <label>Step <input class="mono" value={out()?.sim.step ?? 0.01} onChange={e => +e.currentTarget.value > 0 && C.setSim("step", +e.currentTarget.value)} /> s</label></Show></div></G>
-      <G l="Studies" h="sweep"><B big i="sweep" l="Parameter Sweep" run={C.sweep} /></G>
+      <G l="Studies" h="studies"><B big i="specs" l="Studies" run={studies} title="Cases with checks: run them all, see what passes, compare with a baseline, make a bundle to rerun anywhere" /><B big i="sweep" l="Parameter Sweep" run={C.sweep} /></G>
       <G l="Pacing" h="live"><div class="rfields"><label>Speed <select class="pacesel" value={String(out()?.sim.pace ?? 0)} onChange={e => { const v = +e.currentTarget.value; C.setSim("pace", v); if (running()) invoke("run_pace", { pace: v }).catch(() => {}); }}>
         <option value="0">As fast as possible</option><option value="0.1">×0.1 real time</option><option value="0.5">×0.5 real time</option><option value="1">Real time</option><option value="2">×2 real time</option><option value="10">×10 real time</option></select></label></div></G>
       <G l="Live" h="live"><B big i="var" l="Live Tuning" on={liveOpen()} run={() => setLiveOpen(!liveOpen())} title="Sliders for tunable variables: move one while the model runs" /></G>

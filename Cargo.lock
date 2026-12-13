@@ -512,7 +512,7 @@ dependencies = [
 
 [[package]]
 name = "datum-core"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "roxmltree",
  "serde",
@@ -523,7 +523,7 @@ dependencies = [
 
 [[package]]
 name = "datum-sim"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "chrono",
  "datum-core",
@@ -539,7 +539,7 @@ dependencies = [
 
 [[package]]
 name = "datum-sim-cli"
-version = "0.8.4"
+version = "0.8.5"
 dependencies = [
  "datum-core",
  "serde_json",

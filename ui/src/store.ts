@@ -103,6 +103,10 @@ export const [browserTab, setBrowserTab] = createSignal<"model" | "library" | "r
 /** The Inspector shows the model's settings (nothing selected) after the model is chosen in the browser. */
 export const [inspModel, setInspModel] = createSignal(false);
 export const [lastStatus, setLastStatus] = createSignal("Ready");
+/** A study's baseline envelope for one signal, drawn as a band on its scope (0.8.5). */
+export const [studyEnv, setStudyEnv] = createSignal<{ signal: string; t: number[]; lo: number[]; hi: number[] } | null>(null);
+/** Put the scopes' cursor A at a time (a study check's first failure). */
+export const [scopeFocus, setScopeFocus] = createSignal<{ t: number; n: number } | null>(null);
 
 // ---------- editing ----------
 export const act = async (op: object, quiet = false): Promise<Out | null> => {

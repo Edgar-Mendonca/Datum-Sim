@@ -30,7 +30,25 @@ fn main() {
     let ra = compile::simulate(&ma, None, &BTreeMap::new()).unwrap();
     let va = ma.root.blocks.iter().find(|b| b.kind == "AircraftView").unwrap().id;
     let aircraftframes = serde_json::to_value(datum_core::flight::frames(va, &ra, 60).unwrap()).unwrap();
+    // A study on this model (0.8.5): two cases, a check that passes and one that fails on purpose,
+    // a baseline and its envelope.
+    let study = datum_core::study::Study::parse(r#"{ "study": "DC motor speed", "model": "example:dcmotor", "signals": ["DC motor/ω", "DC motor/i"],
+        "inputs": { "R": { "value": 1, "unit": "Ω", "source": "measured", "ref": "bench test" }, "J": { "source": "assumed", "ref": "estimate" } },
+        "cases": [ { "name": "base", "checks": [ { "signal": "DC motor/ω", "kind": "final", "min": 0.99, "max": 1.01, "unit": "rad/s" }, { "signal": "DC motor/i", "kind": "peak", "max": 5, "unit": "A" } ] },
+                   { "name": "heavy load", "set": { "J": 0.03 }, "checks": [ { "signal": "DC motor/ω", "kind": "settling", "max": 1 } ] } ] }"#).unwrap();
+    let bdir = std::env::temp_dir().join(format!("datum-dump-{}", std::process::id()));
+    let runs = datum_core::study::run(&study, &bdir, None).unwrap();
+    let summary = datum_core::study::summary_json(&study, &runs, &Default::default());
+    let rb = runs[0].results.as_ref().unwrap();
+    let saved = datum_core::baseline::save(&bdir, "s", &datum_core::baseline::Policy { abs: 0.02, ..Default::default() }, &[("base", rb)], &study.signals).unwrap();
+    let env = datum_core::baseline::envelope(&bdir, &saved, "base", "DC motor/ω").unwrap();
+    let _ = std::fs::remove_dir_all(&bdir);
+    let k = (env.t.len() / 200).max(1);
+    let pick = |v: &[f64]| v.iter().step_by(k).cloned().collect::<Vec<_>>();
+    let envelope = serde_json::json!({ "t": pick(&env.t), "lo": pick(&env.lo), "hi": pick(&env.hi) });
     println!("{}", serde_json::json!({
+        "study": summary,
+        "envelope": envelope,
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
         "examples_list": examples::list(),

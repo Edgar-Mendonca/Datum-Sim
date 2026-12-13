@@ -40,6 +40,7 @@ export const TASKS: Task[] = [
   t("Run the model", "simulate start play go", "simulate", "Run", "Run"),
   t("Set the stop time or the solver", "time stop solver step tolerance stiff", "simulate", "Solver", "Solver"),
   t("Run once for each value of a variable", "sweep parameter study batch", "simulate", "Studies", "Parameter Sweep"),
+  t("Run cases with checks and see what passes", "study cases checks pass fail verify test baseline bundle regression", "simulate", "Studies", "Studies"),
   t("Run in real time, or slower", "pace real time speed slow", "simulate", "Pacing", "Speed"),
   t("Change gains while the model runs", "live tuning sliders tune online", "simulate", "Live", "Live Tuning"),
   // Analyse

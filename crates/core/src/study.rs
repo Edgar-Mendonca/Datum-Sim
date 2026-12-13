@@ -260,7 +260,16 @@ pub const SOURCES: [&str; 5] = ["measured", "specified", "fitted", "assumed", "d
 /// Run a study's cases (all, or one and those it starts from). `dir` is the study file's folder.
 /// An error in one case is that case's result; the others still run.
 pub fn run(st: &Study, dir: &Path, only: Option<&str>) -> Result<Vec<CaseRun>, String> {
-    let (base_model, path) = st.model(dir)?;
+    run_on(st, dir, only, None)
+}
+
+/// As `run`, on a model given here (the window's open model, with its unsaved edits) instead of
+/// the one the study names.
+pub fn run_on(st: &Study, dir: &Path, only: Option<&str>, model: Option<(Model, Option<PathBuf>)>) -> Result<Vec<CaseRun>, String> {
+    let (base_model, path) = match model {
+        Some(m) => m,
+        None => st.model(dir)?,
+    };
     let mut base = Session::with(base_model, path);
     for (name, i) in &st.inputs {
         if i.value.is_null() {

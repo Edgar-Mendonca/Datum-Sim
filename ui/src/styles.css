@@ -1151,3 +1151,20 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .ftrim { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0; }
 .ftrim label { display: flex; align-items: center; gap: 6px; }
 .ftrim input { width: 72px; }
+
+/* Simulate › Studies (0.8.5) */
+.studyp { min-height: 420px; }
+.studyp .empty { max-width: 640px; }
+.studybar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.studybar .sname { font-size: 14px; }
+.studyp .tbl tr.sel td { background: var(--line2); }
+.studyp .tbl.cases input, .studyp .tbl.cases select { width: 100%; }
+.studyp .srow { position: static; height: auto; border: 0; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.studyp .verdict { display: flex; gap: 8px; align-items: center; }
+.studyp .rerun { padding: 6px 8px; border-left: 3px solid var(--ok-fg); background: var(--ok-bg); }
+.studyp .rerun.bad { border-color: var(--err-fg); background: var(--err-bg); }
+.studyp td.err { color: var(--err-fg); }
+.studytext { width: 100%; min-height: 340px; font-size: 12px; }
+.studyp details.prov { margin-top: 10px; }
+.studyp .tbl.grid { width: 100%; }
+.studyp .tbl.grid tbody tr { cursor: pointer; }

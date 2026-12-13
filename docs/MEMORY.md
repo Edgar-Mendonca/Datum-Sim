@@ -67,6 +67,7 @@
 | `crates/core/src/verify.rs` | Verification tests: blocks and models against closed-form answers |
 | `crates/core/src/hardening.rs` | FAMILY §11: failed edits, random models, damaged files, speed gate |
 | `crates/core/examples/dump.rs` | Writes `tests_ui/fixture.json` (the engine's real output) for the UI tests |
+| `src-tauri/src/study.rs` | Studies page commands (0.8.5): `study_new`, `study_signals`, `study_open` (a bundle is checked and kept open), `study_save`, `study_check`, `study_run` (the open model when the study names its file; then baseline or bundle), `study_show` (a case into the scopes and history), `study_envelope`; `Last` keeps the last run's cases |
 | `src-tauri/src/main.rs` | Commands: state, library, diagram, apply, history, copy/paste, examples, check, open/save, run/control, results/series, sweep, CSV, analysis, options, recovery, recent, updates |
 | `src-tauri/src/py.rs` | The Python engine: one worker on demand, JSON lines with ids, progress lines, per-request time limits |
 | `src-tauri/src/runtime.rs` | Unpacks the Python runtime pack from the installer (Plot's) |
@@ -79,6 +80,7 @@
 | `ui/src/panels.tsx` | Library panel and Inspector (block parameters; the run settings and variables when the model is chosen). Since 0.6.6 the Inspector shows only while something is selected (or the model's name / SOLVER chip is clicked) |
 | `ui/src/frame.tsx` | The frame around the diagram (0.6.6): the browser (Model tree, Library, Results), the bar above the diagram (crumbs, MODEL/RUN/SOLVER chips, view tools), the panel under it with five tabs (Scopes, Console, Scripts, Messages, Results); `kindIcon` gives every block kind its icon |
 | `tools/icons.py` | The coloured icon set (family palette, ink in currentColor): writes the `<symbol id="i-…">` sprite into `ui/index.html`; `--sheet` writes a contact sheet. Edit icons there, never in index.html |
+| `ui/src/study.tsx` | Simulate › Studies (0.8.5): cases, checks and inputs tables, the results grid (a row opens the case at its first failure), provenance, the study file as text; `openCase` |
 | `ui/src/scope.tsx` | uPlot scopes (live, zoom x and y, sweep overlays, cursors A/B, step marks, compare runs, stacked plots, fixed y range, PNG, 3× PNG, SVG, CSV), XY graph, the dock, Scopes and Results pages |
 | `ui/src/ribbon.tsx` | Title bar, quick access, Tell Me, the ribbon (Model, Simulate, Analyze, View, Help, contextual Format) |
 | `ui/src/backstage.tsx` | File page: examples, recent, export, options, updates |
@@ -261,7 +263,8 @@
 | 0.8.2 | Checks (`checks.rs`): peak, min, final, mean, RMS, settling, overshoot, rise, cross, order; each result with signal, time, interval, limit, value, unit, pass and a line of text; `study::Verdict` and the exit code (0 pass, 1 a failure, 2 an error); `summary.json` | ✅ |
 | 0.8.3 | Baselines (`baseline.rs`): `--save-baseline`, `baseline.json` with the policy and one full-precision CSV per case; comparison on the baseline's points (linear), envelope = the baseline's min and max over ± shift widened by abs + rel·|y| + range·span, per-signal tolerances; the first point out with run, baseline and allowed values | ✅ |
 | 0.8.4 | Provenance (`study::Prov` per value: source, ref, unit, set by; `UsedFile` with SHA-256; `FileRef::Hashed` checked) and bundles (`bundle.rs`, `.dbundle` zip: manifest with hashes, study, model with its files under inputs/, baseline, results, summary); `--bundle`, rerun `study X.dbundle` with the verdict compared; `summary_json` in core | ✅ |
-| 0.8.5–0.8.7 | Phase 1, drive studies (`docs/PLAN-study.md`): provenance and the bundle, the Studies page, the report and example studies, the phase's verification record. 0.9.0 waits for the user's check | ⬜ |
+| 0.8.5 | The Studies page (`ui/src/study.tsx`, `src-tauri/src/study.rs`): cases, checks, inputs with sources, Run all, the results grid; a row opens that case in the scopes with cursor A at the first failure and the baseline's band (`baseline::envelope`); Save Baseline, Make Bundle; a bundle opens read-only | ✅ |
+| 0.8.6–0.8.7 | Phase 1 continued: the report and example studies, the phase's verification record. 0.9.0 waits for the user's check | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -855,4 +858,12 @@
 - **Provenance:** each case's `provenance` lists every model variable the run used: value, unit, source and reference from the study's `inputs` ("default" when not listed), and `set_by` (model, setup, run). Input files are hashed (`files`); a case file given as `{"file", "sha256"}` must still match.
 - **Bundle:** `bundle::write` gathers the model (files its blocks read, other than To file, copied to `inputs/` and the parameters rewritten), the study rewritten to `model.dsim` and hashed inputs, the baseline, `results/CASE.csv` and `summary.json`; `manifest.json` lists every file's SHA-256 and size, the verdict and each check's pass. `bundle::open` checks every hash before anything runs. The CLI's `--bundle FILE` and `study FILE.dbundle` (exit 1 when the rerun's verdict differs); the request's `bundle` and `rerun`; Python `run(bundle=…)`, `StudyRun.provenance`, `files`, `rerun`. Not gathered: meshes a URDF file names, and files a setup or Python script opens itself.
 - Tests: `bundle::tests` (made in one folder, rerun from the bundle alone elsewhere to the same verdict with a deliberate failure; a changed input caught inside a bundle and through a study's hash; the verdict comparison names the case; SHA-256 known answers), `cli::study_bundle_reruns_elsewhere` (provenance in the summary, rerun after the folder is deleted), the Python test (rerun equals the original exactly).
+
+### 2026-12-13: Session 9 continued (0.8.5, the Studies page)
+- 0.8.4's release: CI, the release build and the installed smoke test green (10 ok).
+- **Studies page** (Simulate › Studies): New (needs a saved model; the study names its file), Open (`.dstudy` or `.dbundle`; a bundle is read-only), Save, Save As; tabs Cases (name, start from, stop, values as `J = 0.03, Kp = Ki/2`; checks per case), Inputs (source and reference per model variable), Results (verdict, one row per check, provenance), Study file (the JSON, Check and Apply). Run all and Run This Case; Save Baseline; Make Bundle.
+- **The open model runs** when the study names its file (`run_on`), so unsaved changes count; the results say so.
+- **A results row** closes the page and opens the case's run in the scopes (`study_show` puts it in the history as "Study · case"), with cursor A at the first failure (`scopeFocus`, ignored after 3 s so a later scope does not jump) and the baseline's min–max band on the signal's plot (`study_envelope` → `studyEnv`).
+- **Real-app check found two bugs, both with UI checks now:** the page's button rows used the class `row`, which the grid view makes absolute (renamed `srow`); and a new check had no signal before the model had run (`study_signals` lists the compiled model's signals).
+- Not checked in the real app: Save Baseline, the band in the scopes, Make Bundle and opening a bundle (covered by UI checks with mocks and by the core and CLI tests).
 
