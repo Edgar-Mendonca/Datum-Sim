@@ -139,19 +139,40 @@
       ]
     },
     {
-      "v": "0.8.x → 0.9",
+      "v": "Phase 1: 0.8.x → 0.9",
       "title": "Drive studies",
       "when": "Next",
       "items": [
-        "A table of cases (commands, disturbances, overrides) that runs the same in the window, the command line and Python",
-        "Pass/fail checks on signals, with the time and the value of every failure",
-        "Inputs marked as measured, assumed, fitted or default, with their source",
-        "Comparing runs against a baseline, and a report another engineer can rerun",
-        "First studies: a PMSM drive, an induction motor start and an inverter heating up"
+        "A study file of cases (overrides, initial conditions, input files) that runs the same from the command line, Python and the window",
+        "Checks on signals (peak, RMS, settling time, overshoot, event order), each failure with its signal, time, limit and value",
+        "Comparison with a saved baseline within tolerances",
+        "Inputs marked measured, specified, fitted or assumed, and a bundle another engineer can rerun",
+        "A Studies page, a printable report, and first studies: a PMSM drive with a flexible shaft, an induction motor start, an inverter heating up"
       ]
     },
     {
-      "v": "0.9.x → 0.10",
+      "v": "Phase 2: 0.9.x → 0.10",
+      "title": "Diagnostics",
+      "when": "Then",
+      "items": [
+        "A timeline of solver events with the blocks involved",
+        "Sample rates drawn on the diagram, signal sizes on wires, and Issues that take you to the block",
+        "Physical networks that say which constraint failed, and by how much",
+        "Discrete linearisation next to the continuous one",
+        "Published reference cases with their data and scripts"
+      ]
+    },
+    {
+      "v": "Phase 3: 0.10.x → 0.11",
+      "title": "The bridge",
+      "when": "Then",
+      "items": [
+        "FMU import (FMI 2.0 co-simulation), checked against the reference FMUs",
+        "Physical parts connected across subsystem borders"
+      ]
+    },
+    {
+      "v": "Phase 4: 0.11.x → 0.12",
       "title": "Easy to find your way",
       "when": "Then",
       "items": [
@@ -161,8 +182,8 @@
       ]
     },
     {
-      "v": "0.10.x → 0.11",
-      "title": "Core blocks complete",
+      "v": "Phase 5: 0.12.x → 0.13",
+      "title": "Core blocks",
       "when": "Then",
       "items": [
         "Logic, comparison and bit blocks, edge detection and counters",
@@ -172,9 +193,9 @@
       ]
     },
     {
-      "v": "0.11.x → 0.12",
+      "v": "Phase 6: 0.13.x → 0.14",
       "title": "Logic",
-      "when": "Then",
+      "when": "Later",
       "items": [
         "State machines with hierarchy, parallel states and history",
         "Truth tables and flow charts",
@@ -182,18 +203,7 @@
       ]
     },
     {
-      "v": "0.12.x → 0.13",
-      "title": "Diagnostics and reference cases",
-      "when": "Then",
-      "items": [
-        "A timeline of solver events and rejected steps, with the blocks involved",
-        "A model check before a run, with a click to each problem",
-        "Published reference cases with their data and scripts, checked against closed forms and independent open-source solvers",
-        "Units on the ports of drive templates (rpm and rad/s, RMS and peak, °C and K)"
-      ]
-    },
-    {
-      "v": "0.13.x → 0.14",
+      "v": "Phase 7: 0.14.x → 0.15",
       "title": "Signal processing module",
       "when": "Later",
       "items": [
@@ -204,7 +214,7 @@
       ]
     },
     {
-      "v": "0.14.x → 0.15",
+      "v": "Phase 8: 0.15.x → 0.16",
       "title": "Control and estimation module",
       "when": "Later",
       "items": [
@@ -215,18 +225,17 @@
       ]
     },
     {
-      "v": "0.15.x → 0.16",
+      "v": "Phase 9: 0.16.x → 0.17",
       "title": "Exchange",
       "when": "Later",
       "items": [
-        "FMU import, then export",
-        "Physical parts inside subsystems",
-        "Results as MAT and HDF5",
+        "FMU export",
+        "Results as MAT and HDF5, and .mat files read into model variables",
         "SSP, and Modelica through an external compiler"
       ]
     },
     {
-      "v": "0.16.x → 0.17",
+      "v": "Phase 10: 0.17.x → 0.18",
       "title": "Power and energy module",
       "when": "Later",
       "items": [
@@ -237,7 +246,7 @@
       ]
     },
     {
-      "v": "0.17.x → 0.18",
+      "v": "Phase 11: 0.18.x → 0.19",
       "title": "Vehicle module",
       "when": "Later",
       "items": [
@@ -247,7 +256,7 @@
       ]
     },
     {
-      "v": "0.18.x → 0.19",
+      "v": "Phase 12: 0.19.x → 0.20",
       "title": "Multibody, mobile robots and drones",
       "when": "Later",
       "items": [
@@ -257,7 +266,7 @@
       ]
     },
     {
-      "v": "0.19.x → 0.20",
+      "v": "Phase 13: 0.20.x → 0.21",
       "title": "Fluids and thermal module",
       "when": "Later",
       "items": [
@@ -267,7 +276,7 @@
       ]
     },
     {
-      "v": "0.20.x → 0.21",
+      "v": "Phase 14: 0.21.x → 0.22",
       "title": "Studies",
       "when": "Later",
       "items": [
@@ -277,17 +286,17 @@
       ]
     },
     {
-      "v": "0.21.x → 0.22",
+      "v": "Phase 15: 0.22.x → 0.23",
       "title": "Speed and scale",
       "when": "Later",
       "items": [
-        "A fast run mode for big models",
+        "A fast run mode for big models, with results streamed",
         "Model references and linked libraries",
         "Variants, model comparison and shared parameter sets"
       ]
     },
     {
-      "v": "0.22.x → 0.23",
+      "v": "Phase 16: 0.23.x → 0.24",
       "title": "Open up",
       "when": "Later",
       "items": [

@@ -34,6 +34,8 @@ Both defects were reproduced in this session through `datum-sim-cli serve`.
 
 The depth study says **trust before breadth**; the breadth study says **which modules**. Both agree on drive studies next. The combined order:
 
+Since 2026-12-13 these steps are **phases** (ROADMAP §3): steps 3 to 6 are phases 1 to 4, step 7 phases 5 to 16.
+
 | Step | Versions | What | From |
 | --- | --- | --- | --- |
 | 1 | **0.7.9** ✅ | **Correctness patch**: F1 (matrix `^` and `/` done right or refused with the line and the reason), F2 (an event-resolution setting, a warning when an event indicator may have been skipped, a step-refinement check), F3 labels, F6 | depth |
