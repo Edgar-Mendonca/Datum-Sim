@@ -807,3 +807,11 @@
 - **F2 (`solve.rs`):** `Opts::event_res`: with switching functions, each accepted step is also checked at evenly spaced points on the dense output no further apart than the resolution (at most 255 inner points; the largest step is capped at 256 × resolution), and the first crossing is bisected from there. `SimSettings::event_res` (0 = automatic: span / 2000), `RunStats::zc_checks`, the session setting `event_res`, the Inspector row "Event resolution". Test `verify::narrow_pulse_events`: the 6 ms pulse at a 0.2 s step is found with both edges exact (the relay is high for 6 ms within 1e-9), as at 1 ms; under 40 steps and about 2000 checks.
 - **F3 (`linearise.rs`):** `Linear::basis` ("continuous" or "continuous, discrete held"), in the report JSON and the Loop analysis dialog. Test `linear_basis_is_stated`; UI check.
 - **F6:** the setup-runner test and `Session.close` closed their pipes.
+
+### 2026-12-13: Session 9 continued (0.8.0, the flight milestone)
+- 0.7.9 released (CI and the release build green, first time).
+- **Verification record** `docs/verification/2026-12-13-flight.md`: every flight check with its method; **verification, not validation**: the Trainer is invented and no independent tool was run; a table of where the model holds (flat earth that does not turn, standard atmosphere to 32 km, subsonic with Mach reported but unused, linear coefficients into a smoothed flat-plate stall at ±16°, fixed-pitch propeller, Gagg–Ferrar engine lapse, no spins, ground effect, slipstream or flexible structure).
+- **Smoke test** (`ui/src/smoke.ts`): a new step flies the Mission (its setup script on the app's Python), checks the results reach the stop time and draws the 3D frames. Locally under Xvfb: 9 of 9 steps, 66 063 points, 1470 frames, ending at 1651 m.
+- **Help**: the Flight card ends with the limits. UI check.
+- site.json: Flight done, Drive studies next; highlights for the event resolution, the records' meaning and `.m` import.
+- **Next:** stage DS, drive studies. It opens with `docs/PLAN-study.md` and questions (PLAN-0.8 §3 step 3 holds the agreed shape: case file and command line first, checks, tolerant comparison, a bundle, first study a PMSM with a flexible shaft and load).

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — 2026-12-13
+
+The flight stage is complete, with its verification record and its limits.
+
+- **The flight verification record**: every flight block and example checked against a known answer (the standard atmosphere's table, closed forms for the rigid body, trim and glide by hand, flight modes against textbook approximations, turbulence and sensor statistics), with what each check shows.
+- **Where the model holds, said plainly.** The Datum Trainer is invented, so results show how such an aircraft behaves, not how a real one does. The model is for a flat earth that does not turn, subsonic speeds and the standard atmosphere to 32 km, with coefficients linear up to a smoothed stall at about 16°. Spins, ground effect, propeller slipstream and flexible structure are not modelled. The Flight help says so too.
+- **The release test flies.** Before each release is published, the installed app now also opens the Mission, runs it with its setup script on the bundled Python, and draws its 3D view.
+- Next: drive studies, which start with a plan and questions.
+
 ## 0.7.9 — 2026-12-13
 
 Correctness first: three fixes from a review of 0.7.7, and parameter files from Octave.

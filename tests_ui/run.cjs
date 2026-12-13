@@ -862,6 +862,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(300);
   const nmg = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "new_model").pop();
   check("Modules › Flight › Mission Example opens the Mission", JSON.stringify(nmg?.[1] ?? {}).includes("mission"), JSON.stringify(nmg));
+  // 0.8.0: the Flight help states the model's limits (the flight verification record).
+  await p.click('.ribbon .grp .cap:has-text("Flight") .help');
+  await p.waitForTimeout(200);
+  const fh = (await p.textContent(".dlg").catch(() => "")) ?? "";
+  check("Flight help says the Trainer is invented and where the model holds (0.8.0)", fh.includes("Limits: the Trainer is invented") && fh.includes("32 km") && fh.includes("verification record"), fh.slice(0, 120));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(100);
   // 0.7.6: the File page's Showcase tile opens the Mission example. First, release notes with
   // items under an item show them as sub-items (0.7.5's showed "- " as text).
   await p.evaluate(() => { window.__upd = { current: "0.7.5", latest: "0.7.6", beta: false, available: false, notes: "Intro.\n\n- **One** item\n  - first sub-item\n  - second sub-item\n- Two", published: "", url: null, sums: null, size: 0, page: "" }; });

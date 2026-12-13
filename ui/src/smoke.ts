@@ -3,7 +3,7 @@
 // report to the shell, which writes it and quits (src-tauri/src/smoke.rs). The UI tests mock the
 // bridge; this checks the real one in the packaged app.
 import { invoke, listen } from "./api";
-import type { Done, Out, ResultsInfo, Started, Issue } from "./api";
+import type { Done, Out, ResultsInfo, Started, Issue, DView } from "./api";
 
 interface Step { name: string; ok: boolean; ms: number; detail?: string; error?: string }
 
@@ -73,6 +73,26 @@ export const runSmoke = async () => {
     const text = printed.join("");
     must(text.includes("4.0 4"), `printed ${JSON.stringify(text)}`);
     return text.trim();
+  });
+  // The flight milestone (0.8.0): the showcase flies on the installed app, with its route from
+  // the setup script (bundled Python) and its 3D view.
+  await step("fly the Mission example", async () => {
+    const o = await invoke<Out>("new_model", { example: "mission" });
+    must((o.scripts ?? []).some(s => s.setup), "the Mission has no setup script");
+    const s = await invoke<Started>("run", {});
+    must(s.setup?.name, "the setup script did not run");
+    const d = await doneOf(seen, s.gen);
+    must(d.ok, d.error ?? "the run failed");
+    const r = await invoke<ResultsInfo>("results");
+    must(r.n > 100 && r.last.every(Number.isFinite) && Math.abs(r.t1 - o.sim.stop) < 1e-6, `${r.n} points to ${r.t1} s`);
+    const v = await invoke<DView>("diagram", { parent: 0 });
+    const view = v.blocks.find(b => b.kind === "AircraftView");
+    must(view, "no Aircraft 3D view in the Mission");
+    const f = await invoke<{ t: number[]; pos: number[][]; rot: number[][] }>("aircraft_frames", { id: view!.id });
+    must(f.t.length > 100 && f.pos.every(p => p.every(Number.isFinite)), `${f.t.length} frames`);
+    const h = -f.pos[f.pos.length - 1][2];
+    must(h > 100, `ends at ${h} m`);
+    return `${r.n} points, ${f.t.length} frames, ends at ${Math.round(h)} m`;
   });
   await step("Python engine (analysis)", async () => {
     const r = await invoke<Record<string, string>>("engine", { restart: false });

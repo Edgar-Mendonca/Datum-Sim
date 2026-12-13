@@ -42,8 +42,8 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | U1 | 0.6.1 | **Easy to find your way, first step**: tabs in working order, one home per tool, Modules by area, the library in families, examples by topic, Where Is…? | ✅ |
 | S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
-| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | **now** (0.7.9 done) |
-| **DS** | 0.8.1 → 0.9.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | then |
+| **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | ✅ |
+| **DS** | 0.8.1 → 0.9.0 | **Drive studies**: cases, checks, provenance, comparison, a report another engineer can rerun | **next** |
 | U | 0.9.1 → 0.10.0 | **Easy to find your way** | then |
 | K | 0.10.1 → 0.11.0 | **Core blocks complete**: logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls | then |
 | L | 0.11.1 → 0.12.0 | **Logic**: state machines, truth tables, flow charts | then |
@@ -121,7 +121,7 @@ The user, 2026-12-11: a complicated airplane example module to show what the app
 | 0.7.7 ✅ | The **aircraft 3D view** |
 | 0.7.8 ✅ | **The road to 1.0**: a study of what block-diagram simulators offer, and this roadmap grown to fifteen more stages (`docs/PLAN-roadmap.md`) |
 | 0.7.9 ✅ | **Correctness patch** (the depth study of 0.7.7, `docs/PLAN-0.8.md`): parameter files read `^` `/` `'` and ranges as the file means them, and Octave files; an **event resolution** so a narrow pulse is never missed; linear results state their basis |
-| **0.8.0** | **Milestone**: the flight verification record with its limits (invented data, the validity range), help, docs; the release smoke test also runs a flight example |
+| **0.8.0** ✅ | **Milestone**: the flight verification record (`docs/verification/2026-12-13-flight.md`) with its limits (invented data, the validity range), help, docs; the release smoke test also runs a flight example |
 
 ### Drive studies (0.8.1 → 0.9.0)
 The user's technical study of 0.6.9 (2026-12-10): the opportunity is reproducible drive and equipment studies with evidence attached to every run. A plan with questions comes first (`docs/PLAN-study.md`). Pieces, to be decided there:
