@@ -9,7 +9,7 @@ export const listen = (e: string, f: (p: any) => void) => window.__TAURI__?.even
 
 export type Pt = [number, number];
 export interface Var { name: string; expr: string; unit: string; note: string }
-export interface SimSettings { start: number; stop: number; solver: string; step: number; max_step: number; rtol: number; atol: number; log_all?: boolean; pace?: number }
+export interface SimSettings { start: number; stop: number; solver: string; step: number; max_step: number; event_res?: number; rtol: number; atol: number; log_all?: boolean; pace?: number }
 export interface Script { name: string; code: string; setup: boolean }
 export interface Out {
   name: string; notes: string; vars: Var[]; sim: SimSettings; path: string | null; dirty: boolean; undo: boolean; redo: boolean;
@@ -33,7 +33,7 @@ export interface Def { kind: string; name: string; cat: string; what: string; ho
 export interface Library { cats: string[]; blocks: Def[]; colours?: [string, string][] }
 export interface Issue { id: number; msg: string; warn: boolean }
 export interface Chan { sink: number; port: number; elem: number; name: string; probe?: boolean }
-export interface RunStats { steps: number; rejected: number; fevals: number; events: number; stopped: boolean; ms: number }
+export interface RunStats { steps: number; rejected: number; fevals: number; zc_checks?: number; events: number; stopped: boolean; ms: number }
 export interface InputVar { name: string; value: string; from: "model" | "setup" | "run" }
 export interface RunInputs { version: string; vars: InputVar[]; setup: SetupOutcome | null; settings: { solver: string; start: number; stop: number } & Record<string, unknown> }
 export interface ResultsInfo { chans: Chan[]; stats: RunStats; n: number; t0: number; t1: number; last: number[]; sweep: [string, number[]] | null; inputs?: RunInputs }

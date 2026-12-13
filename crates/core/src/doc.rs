@@ -494,7 +494,7 @@ fn exec(m: &mut Model, op: Op, created: &mut Vec<u32>) -> Result<(), String> {
             if !(sim.start.is_finite() && sim.stop.is_finite() && sim.stop > sim.start) {
                 return Err("The stop time must be after the start time.".into());
             }
-            if !(sim.step > 0.0 && sim.rtol > 0.0 && sim.atol > 0.0 && sim.max_step >= 0.0) || !sim.step.is_finite() {
+            if !(sim.step > 0.0 && sim.rtol > 0.0 && sim.atol > 0.0 && sim.max_step >= 0.0 && sim.event_res >= 0.0) || !sim.step.is_finite() {
                 return Err("Step and tolerances must be positive numbers.".into());
             }
             if !crate::model::SOLVERS.iter().any(|x| x.0 == sim.solver) {

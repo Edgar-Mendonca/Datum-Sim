@@ -112,6 +112,7 @@ export const loopAnalysis = (first = "bode", op?: number) => openDialog(() => {
         <Tabs tabs={LOOP_TABS.filter(([k]) => r().loop || !["nyquist", "rlocus", "sens"].includes(k))} on={tab()} set={k => { setTab(k); queueMicrotask(draw); }} />
         <div class="anplot" ref={el => { host = el; queueMicrotask(draw); }} />
         <table class="tbl facts"><tbody><For each={facts()}>{f => <tr><td>{f[0]}</td><td class="r mono">{f[1]}</td></tr>}</For></tbody></table>
+        <p class="small labasis" title="Linear models are continuous-time (A, B, C, D in s). Discrete blocks, if any, are held at their values: a frozen approximation, not a sampled model."><b>Basis:</b> {r().basis === "continuous" ? "continuous time" : "continuous time, discrete blocks held at their values (a frozen approximation, not a sampled model)"}</p>
         <For each={r().notes}>{(n: string) => <p class="muted small">{n}</p>}</For>
         <Show when={!r().loop}><p class="muted small">Margins, Nyquist, sensitivity and the root locus are for a loop: choose a loop opening as both From and To.</p></Show>
       </Show>

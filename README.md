@@ -40,7 +40,7 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 ### In numbers
 
 <!-- facts:start (generated: cargo run -p datum-core --example support) -->
-**180 blocks** in 18 groups, **5 solvers** and **36 worked examples**. 135 blocks have their own known-answer test, 14 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
+**180 blocks** in 18 groups, **5 solvers** and **36 worked examples**. 136 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
 
 | Group | Blocks |
 | --- | --- |

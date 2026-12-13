@@ -12,14 +12,14 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-180 blocks in 18 groups: 135 verified, 14 in a verified example, 0 unit-tested, 31 shipped. 5 solvers, 36 worked examples, 98 verification tests.
+180 blocks in 18 groups: 136 verified, 13 in a verified example, 0 unit-tested, 31 shipped. 5 solvers, 36 worked examples, 99 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Sources | 14 | 11 | 0 | 0 | 3 |
 | Math | 12 | 8 | 0 | 0 | 4 |
 | Continuous | 7 | 4 | 1 | 0 | 2 |
-| Discontinuities | 5 | 2 | 1 | 0 | 2 |
+| Discontinuities | 5 | 3 | 0 | 0 | 2 |
 | Discrete | 7 | 7 | 0 | 0 | 0 |
 | Routing | 8 | 7 | 0 | 0 | 1 |
 | Sinks | 6 | 1 | 1 | 0 | 4 |
@@ -46,7 +46,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Ramp | `Ramp` | Verified | `verify::encoder_quantises`, `verify::sensors_sample_delay_bias_noise`, `verify::waypoint_guidance` |
 | Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::python_block`, `verify::signal_backlash` and 1 more |
 | Pulse | `Pulse` | Verified | `verify::electrical_parts`, `verify::fast_pulse_edges`, `verify::integrator_reset` |
-| Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 1 more |
+| Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 2 more |
 | From table | `Table` | Shipped |  |
 | From file (CSV) | `FromFile` | Shipped |  |
 | Square wave | `Square` | Verified | `verify::fast_pulse_edges`, `verify::periodic_sources` |
@@ -70,14 +70,14 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Python block | `PyBlock` | Verified | `verify::python_block` |
 | Cross product | `Cross` | Verified | `verify::cross_product` |
 | Matrix product | `MatMul` | Verified | `verify::matrix_product` |
-| Function | `Fcn` | Verified | `verify::algebraic_loops_solved`, `verify::payload_grasp_and_release`, `verify::srm_torque_and_energy` and 1 more |
+| Function | `Fcn` | Verified | `verify::algebraic_loops_solved`, `verify::narrow_pulse_events`, `verify::payload_grasp_and_release` and 2 more |
 | Saturation | `Saturation` | Verified | `verify::static_blocks` |
 
 ### Continuous
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Integrator | `Integrator` | Verified | `verify::algebraic_loops_solved`, `verify::fast_pulse_edges`, `verify::integrator_reset` and 7 more |
+| Integrator | `Integrator` | Verified | `verify::algebraic_loops_solved`, `verify::fast_pulse_edges`, `verify::integrator_reset` and 8 more |
 | Derivative | `Derivative` | In a verified example | `verify::examples_run` |
 | Transfer function | `TransferFcn` | Verified | `verify::first_order_step_all_solvers`, `verify::pi_loop_closed_form` |
 | Zero-pole-gain | `ZPK` | Shipped |  |
@@ -91,7 +91,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | --- | --- | --- | --- |
 | Dead zone | `DeadZone` | Verified | `verify::static_blocks` |
 | Rate limiter | `RateLimiter` | Shipped |  |
-| Relay | `Relay` | In a verified example | `verify::examples_run` |
+| Relay | `Relay` | Verified | `verify::narrow_pulse_events` |
 | Backlash | `Backlash` | Verified | `verify::block_kinds_unique`, `verify::old_rotational_backlash_opens`, `verify::signal_backlash` |
 | Quantiser | `Quantizer` | Shipped |  |
 
@@ -125,7 +125,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 65 more |
+| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 66 more |
 | XY graph | `XY` | In a verified example | `verify::mission_example` |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -311,7 +311,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Solver | Setting | Status | Checked by |
 | --- | --- | --- | --- |
-| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::aircraft_view_frames`, `verify::algebraic_loop_is_reported` and 57 more |
+| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::aircraft_view_frames`, `verify::algebraic_loop_is_reported` and 58 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
 | Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::band_limited_noise` and 16 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |

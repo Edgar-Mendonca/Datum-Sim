@@ -2,8 +2,10 @@
 //! never run: only plain assignments become variables (`J = 0.01;`, `wn = 2*pi*50;`,
 //! `A = [0 1; -k/m -c/m];`, `motor.R = 1.2;` as `motor_R`). Each is evaluated in file order, as the
 //! file would run, and the model keeps the **value** (`wn = 314.159…`), so reordering or later
-//! assignments cannot change what a variable means. `.*` `./` `.^` work element by element.
-//! A `%` comment on the line becomes the variable's note, and a unit in square brackets at the start
+//! assignments cannot change what a variable means. Operators mean what they mean in the file
+//! (0.7.9): `.*` `./` `.^` element by element, `*` `/` `^` as matrix operations, `'` a transpose,
+//! `a:b` and `a:s:b` ranges. Octave's `#` comments and `endif`-style closers are understood.
+//! A `%` or `#` comment on the line becomes the variable's note, and a unit in square brackets at the start
 //! of that comment (`% [kg·m²] rotor inertia`) its unit. Anything else (control flow and every line
 //! inside it, function calls the engine does not have, text, commands) is listed with its line
 //! number and why, and nothing from it is imported.
@@ -39,9 +41,11 @@ struct Stmt {
 }
 
 /// Words that open a block closed by `end`: nothing inside such a block is read.
-const OPENERS: &[&str] = &["if", "for", "parfor", "while", "switch", "function", "try", "spmd"];
+const OPENERS: &[&str] = &["if", "for", "parfor", "while", "switch", "function", "try", "spmd", "do", "unwind_protect"];
+/// Words that close such a block: `end`, and Octave's own closers (0.7.9).
+const CLOSERS: &[&str] = &["end", "endif", "endfor", "endparfor", "endwhile", "endswitch", "endfunction", "end_try_catch", "endspmd", "until", "end_unwind_protect"];
 /// Other control words, skipped where they stand.
-const KEYWORDS: &[&str] = &["elseif", "else", "end", "case", "otherwise", "return", "break", "continue", "catch", "global", "persistent"];
+const KEYWORDS: &[&str] = &["elseif", "else", "end", "endif", "endfor", "endwhile", "endswitch", "endfunction", "until", "unwind_protect_cleanup", "case", "otherwise", "return", "break", "continue", "catch", "global", "persistent"];
 
 /// Split the text into statements: `%` comments removed (outside text in quotes), `...` joins
 /// lines, `;` and `,` end a statement only outside brackets.
@@ -111,7 +115,7 @@ fn statements(text: &str) -> Vec<Stmt> {
                     start = n;
                     // A comment after `x = 1; % note` belongs to x: keep it for the statement just pushed.
                     let rest: String = chars[k + 1..].iter().collect();
-                    if let Some(p) = rest.find('%') {
+                    if let Some(p) = rest.find(['%', '#']) {
                         if rest[..p].trim().is_empty() {
                             if let Some(last) = out.last_mut() {
                                 if last.comment.is_empty() {
@@ -142,11 +146,13 @@ fn statements(text: &str) -> Vec<Stmt> {
     out
 }
 
-/// The engine's spelling of an expression: element-wise operators become the plain ones (the
-/// engine's operators are element-wise already). Text in quotes and transposes are refused.
+/// The expression ready for `expr::eval_m` (which reads `^`, `/`, `'` and `:` as the file means
+/// them): struct fields become names. Text in quotes is refused; a quote after a value is a transpose.
 fn translate(e: &str) -> Result<String, String> {
-    if e.contains('"') || e.contains('\'') {
-        return Err("text or a transpose, not a number".into());
+    let cs: Vec<char> = e.chars().collect();
+    let text = cs.iter().enumerate().any(|(i, &c)| c == '"' || (c == '\'' && !(i > 0 && (cs[i - 1].is_alphanumeric() || matches!(cs[i - 1], ')' | ']' | '.' | '_' | '\'')))));
+    if text {
+        return Err("text, not a number".into());
     }
     if e.contains('{') || e.contains('@') {
         return Err("a cell array or a function handle".into());
@@ -214,7 +220,7 @@ pub fn read(text: &str, known: &BTreeMap<String, Mat>) -> Read {
             open.push((first.to_string(), s.line));
             continue;
         }
-        if first == "end" && !open.is_empty() {
+        if CLOSERS.contains(&first) && !open.is_empty() {
             let (w, l) = open.pop().unwrap();
             skip(&mut r, &format!("end of the {w} block from line {l}"));
             continue;
@@ -249,7 +255,7 @@ pub fn read(text: &str, known: &BTreeMap<String, Mat>) -> Read {
                 continue;
             }
         };
-        match expr::eval(&e, &|n| env.get(n).cloned()) {
+        match expr::eval_m(&e, &|n| env.get(n).cloned()) {
             Ok(v) if v.d.iter().any(|x| !x.is_finite()) => skip(&mut r, "the value is not a finite number"),
             Ok(v) => {
                 let (unit, note) = unit_of(&s.comment);
@@ -368,6 +374,44 @@ mod tests {
         assert!(why(&r, 17).contains("unknown function"), "{}", why(&r, 17));
         assert!(why(&r, 22).contains("Kmissing"), "{}", why(&r, 22));
         assert_eq!(r.skipped.iter().filter(|s| s.0 == 2).count(), 2, "clear and clc are two statements");
+    }
+
+    /// The depth study of 0.7.7: bare `^` and `/` on matrices mean the matrix power and right
+    /// division; Octave's closers end a block; `#` comments keep their unit; transposes and ranges.
+    #[test]
+    fn matrix_meanings_and_octave() {
+        let r = read("A = [1 2; 3 4]; B = [5 6; 7 8];\nC = A.*B;\nP = A^2;\nE = A/B;\nM = A*B;\nQ = A.^2;\nD = A./B;\nI = A^-1;\nH = 2^3^2;\nN = -2^2;\n", &BTreeMap::new());
+        assert!(r.skipped.is_empty(), "{:?}", r.skipped);
+        let v = |n: &str| num(&r, n).d;
+        assert_eq!(v("C"), [5.0, 12.0, 21.0, 32.0]);
+        assert_eq!(v("P"), [7.0, 10.0, 15.0, 22.0]);
+        assert_eq!(v("M"), [19.0, 22.0, 43.0, 50.0]);
+        assert_eq!(v("Q"), [1.0, 4.0, 9.0, 16.0]);
+        assert_eq!(v("D"), [0.2, 2.0 / 6.0, 3.0 / 7.0, 0.5]);
+        for (x, y) in v("E").iter().zip([3.0, -2.0, 2.0, -1.0]) {
+            assert!((x - y).abs() < 1e-12, "A/B: {:?}", v("E"));
+        }
+        for (x, y) in v("I").iter().zip([-2.0, 1.0, 1.5, -0.5]) {
+            assert!((x - y).abs() < 1e-12, "A^-1: {:?}", v("I"));
+        }
+        assert_eq!((v("H"), v("N")), (vec![64.0], vec![-4.0]), "powers go left to right and bind tighter than a sign");
+        // Refused with the line and why, never a wrong value.
+        let r = read("A = [1 2; 3 4];\nS = [1 2; 2 4];\nX = A^0.5;\nY = A/S;\nZ = [1 2 3]^2;\nW = A/[1 2 3];\n", &BTreeMap::new());
+        assert_eq!(r.items.len(), 2);
+        assert_eq!(why(&r, 3), "cannot be read: a matrix to a power that is not a whole number is not supported");
+        assert_eq!(why(&r, 4), "cannot be read: the matrix divided by is singular or badly conditioned");
+        assert!(why(&r, 5).contains("only square") && why(&r, 6).contains("only square"));
+        // Octave: closers, # comments with units, ** and !=; transposes and ranges.
+        let r = read("# Octave style\nif true\n  x = 1;\nendif\nk = 40; # [N/m] spring\ny = 2**3;\nz = 1:0.5:3;\nv = [1, 2, 3]';\nu = [1 2; 3 4].';\nd = 5:-2:0;\ns = 'text';\ndo\n  q = 1;\nuntil q > 0\nlast = k;\n", &BTreeMap::new());
+        let names: Vec<&str> = r.items.iter().map(|i| i.var.name.as_str()).collect();
+        assert_eq!(names, ["k", "y", "z", "v", "u", "d", "last"]);
+        assert_eq!((get(&r, "k").var.unit.as_str(), get(&r, "k").var.note.as_str()), ("N/m", "spring"));
+        assert_eq!(num(&r, "z").d, [1.0, 1.5, 2.0, 2.5, 3.0]);
+        assert_eq!((num(&r, "v").r, num(&r, "v").c), (3, 1));
+        assert_eq!(num(&r, "u").d, [1.0, 3.0, 2.0, 4.0]);
+        assert_eq!(num(&r, "d").d, [5.0, 3.0, 1.0]);
+        assert_eq!(why(&r, 11), "text, not a number");
+        assert!(why(&r, 13).starts_with("inside the do block"));
     }
 
     /// The four cases of the 0.6.9 technical study: each gives what the file means, or a skip.

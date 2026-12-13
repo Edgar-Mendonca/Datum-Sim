@@ -250,6 +250,7 @@ const ModelPanel = () => {
           </>}>
             <div class="iprow"><label>Step<small class="unit">s</small></label><input class="mono" value={s()!.step} onChange={e => set("step", e.currentTarget.value)} /></div>
           </Show>
+          <div class="iprow" title="Switching (relays, saturations, hits) is also checked inside each step at least this often, so a pulse at least this wide is never missed. Automatic: the run's length / 2000."><label>Event resolution<small class="unit">s</small></label><input class="mono evres" value={s()!.event_res || ""} placeholder="automatic" onChange={e => set("event_res", e.currentTarget.value || "0")} /></div>
           <h4>Variables <Help k="vars" /></h4>
           <Show when={out()!.vars.length} fallback={<p class="muted">No model variables yet.</p>}>
             <table class="vmini"><tbody><For each={out()!.vars}>{v => <tr><td class="mono">{v.name}</td><td class="mono">{v.expr}</td><td class="muted">{v.unit}</td></tr>}</For></tbody></table>

@@ -86,8 +86,12 @@ class _Engine:
                 self.p.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.p.kill()
-        if self.p.stdout and not self.p.stdout.closed:
-            self.p.stdout.close()
+        for f in (self.p.stdin, self.p.stdout):
+            if f and not f.closed:
+                try:
+                    f.close()
+                except OSError:
+                    pass
 
 
 class Results:
@@ -184,7 +188,7 @@ class Model:
 
     def settings(self, **sim):
         """Run settings: start, stop, solver ("rk45", "stiff", "rk4", "heun", "euler"), step,
-        max_step, rtol, atol, log_all."""
+        max_step, event_res, rtol, atol, log_all."""
         self._e.ask("set_sim", sim=sim)
         return self
 

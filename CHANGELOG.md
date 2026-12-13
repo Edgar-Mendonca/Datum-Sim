@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.9 — 2026-12-13
+
+Correctness first: three fixes from a review of 0.7.7, and parameter files from Octave.
+
+- **Parameter files mean what they say.** `A^2` is now the matrix power and `A/B` is A times the inverse of B, as the file means them (they were worked out element by element before). `.^`, `./` and `.*` stay element by element. A matrix to a fractional power, or divided by a singular matrix, is refused with its line, never imported wrong.
+- **More of the file is read**: transposes (`A'`), ranges (`1:0.5:3`), and Octave files: `#` comments with their units, `**`, `!=`, and `endif`, `endfor`, `endwhile` and the other end words (a file with `endif` used to stop being read there).
+- **A narrow pulse is never missed.** Switching (relays, saturations, limits) is now also checked inside each solver step, at least every **Event resolution** (Inspector › Run; automatic: the run's length / 2000). A 6 ms pulse with a 0.2 s step is found, with both edges at their exact times. On the examples it costs nothing you can measure.
+- **Linear results say what they assume.** Loop analysis shows the basis: continuous time, or continuous with discrete blocks held at their values (a frozen approximation, not a sampled model).
+- The Python tests close every pipe they open.
+- Checked against known answers: the matrix results, the Octave file, the pulse's width (6 ms within 1e-9 s at both step sizes) and the basis of a continuous and a digital drive.
+
 ## 0.7.8 — 2026-12-11
 
 The road to 1.0: a bigger roadmap.

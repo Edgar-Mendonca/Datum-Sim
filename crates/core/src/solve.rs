@@ -71,6 +71,10 @@ pub struct Opts {
     pub hmax: f64,
     pub rtol: f64,
     pub atol: f64,
+    /// Event resolution (0.7.9): zero-crossing functions are also checked inside each step at
+    /// least this often, so a pulse wider than this is found even when the step is longer. 0 = only
+    /// at the step's ends.
+    pub event_res: f64,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -80,6 +84,8 @@ pub struct Stats {
     pub fevals: u64,
     pub events: u64,
     pub stopped: bool,
+    /// Zero-crossing checks inside steps (the event resolution's cost).
+    pub zc_checks: u64,
 }
 
 /// One-step methods with their stage storage and dense output.
@@ -323,6 +329,8 @@ pub fn drive<S: Ode + Hooks>(sys: &mut S, x: &mut [f64], o: &Opts) -> Result<Sta
     let mut z1 = vec![0.0; nz];
     sys.zc(t, x, &mut z0);
     let hmax = if o.method.adaptive() { o.hmax.min(span) } else { o.h };
+    // With an event resolution, no step holds more inner checks than the cap below.
+    let hmax = if nz > 0 && o.event_res > 0.0 && o.method.adaptive() { hmax.min(256.0 * o.event_res) } else { hmax };
     let mut h = if o.method.adaptive() { (span * 1e-3).min(hmax) } else { o.h };
     let mut xn = vec![0.0; n];
     let mut xe = vec![0.0; n];
@@ -353,12 +361,32 @@ pub fn drive<S: Ode + Hooks>(sys: &mut S, x: &mut [f64], o: &Opts) -> Result<Sta
         } else if !err.is_finite() {
             return Err(format!("The solution became infinite or undefined at t = {:.6}. Try a smaller step or a variable-step solver.", t + hh));
         }
-        // Zero-crossings: locate the first one on the dense output and stop the step there.
+        // Zero-crossings: locate the first one on the dense output and stop the step there. The
+        // functions are checked at the step's end and, with an event resolution, at points inside
+        // it no further apart than the resolution, so a crossing and its return inside one step
+        // (a narrow pulse) are not missed (the depth study of 0.7.7).
         let mut tn = t + hh;
         if nz > 0 {
-            sys.zc(tn, &xn, &mut z1);
-            if (0..nz).any(|i| sign_change(z0[i], z1[i])) {
-                let (mut lo, mut hi) = (0.0f64, 1.0f64);
+            let inner = if o.event_res > 0.0 { ((hh / o.event_res).ceil() as usize).clamp(1, 256) - 1 } else { 0 };
+            let mut found = None;
+            for k in 1..=inner {
+                let th = k as f64 / (inner + 1) as f64;
+                st.dense(th, &mut xe);
+                sys.zc(t + th * hh, &xe, &mut z1);
+                stats.zc_checks += 1;
+                if (0..nz).any(|i| sign_change(z0[i], z1[i])) {
+                    found = Some(th);
+                    break;
+                }
+            }
+            if found.is_none() {
+                sys.zc(tn, &xn, &mut z1);
+                if (0..nz).any(|i| sign_change(z0[i], z1[i])) {
+                    found = Some(1.0);
+                }
+            }
+            if let Some(top) = found {
+                let (mut lo, mut hi) = (0.0f64, top);
                 for _ in 0..60 {
                     if (hi - lo) * hh <= 4.0 * tiny(t) {
                         break;
@@ -431,7 +459,7 @@ mod tests {
     fn run(m: Method, n: usize, x0: Vec<f64>, t1: f64, h: f64, tol: f64, f: impl FnMut(f64, &[f64], &mut [f64])) -> (Vec<f64>, Stats) {
         let mut p = Plain { n, f, log: vec![] };
         let mut x = x0;
-        let o = Opts { method: m, t0: 0.0, t1, h, hmax: t1, rtol: tol, atol: tol * 1e-2 };
+        let o = Opts { method: m, t0: 0.0, t1, h, hmax: t1, rtol: tol, atol: tol * 1e-2, event_res: 0.0 };
         let s = drive(&mut p, &mut x, &o).unwrap();
         (x, s)
     }
@@ -538,7 +566,7 @@ mod tests {
         }
         let mut b = Ball { log: vec![] };
         let mut x = vec![10.0, 0.0];
-        let o = Opts { method: Method::Dopri5, t0: 0.0, t1: 5.0, h: 0.0, hmax: 0.1, rtol: 1e-8, atol: 1e-10 };
+        let o = Opts { method: Method::Dopri5, t0: 0.0, t1: 5.0, h: 0.0, hmax: 0.1, rtol: 1e-8, atol: 1e-10, event_res: 0.0 };
         drive(&mut b, &mut x, &o).unwrap();
         let t1 = (2.0 * 10.0 / 9.81f64).sqrt();
         assert!((b.log[0] - t1).abs() < 1e-7, "first impact {} vs {}", b.log[0], t1);

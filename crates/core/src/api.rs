@@ -336,11 +336,12 @@ impl Session {
                 "stop" => s.stop = f()?,
                 "step" => s.step = f()?,
                 "max_step" => s.max_step = f()?,
+                "event_res" => s.event_res = f()?,
                 "rtol" => s.rtol = f()?,
                 "atol" => s.atol = f()?,
                 "solver" => s.solver = x.as_str().ok_or("solver must be text")?.to_string(),
                 "log_all" => s.log_all = x.as_bool().ok_or("log_all must be true or false")?,
-                _ => return Err(format!("Unknown run setting '{k}'. Settings: start, stop, step, max_step, rtol, atol, solver, log_all")),
+                _ => return Err(format!("Unknown run setting '{k}'. Settings: start, stop, step, max_step, event_res, rtol, atol, solver, log_all")),
             }
         }
         if !crate::model::SOLVERS.iter().any(|x| x.0 == s.solver) {

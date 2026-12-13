@@ -36,7 +36,7 @@ The depth study says **trust before breadth**; the breadth study says **which mo
 
 | Step | Versions | What | From |
 | --- | --- | --- | --- |
-| 1 | **0.7.9** | **Correctness patch**: F1 (matrix `^` and `/` done right or refused with the line and the reason), F2 (an event-resolution setting, a warning when an event indicator may have been skipped, a step-refinement check), F3 labels, F6 | depth |
+| 1 | **0.7.9** ✅ | **Correctness patch**: F1 (matrix `^` and `/` done right or refused with the line and the reason), F2 (an event-resolution setting, a warning when an event indicator may have been skipped, a step-refinement check), F3 labels, F6 | depth |
 | 2 | **0.8.0** | **Flight milestone**: the verification record with its limits (invented data, the declared validity range); the release smoke test also runs an installed flight example | both |
 | 3 | 0.8.x → 0.9.0 | **Drive studies**: a versioned case file and the command line first, then the window; signal checks (peak, RMS, settling time, event order); a tolerant comparison with its alignment and interpolation saved with the baseline; an exported bundle with hashes and versions; first study: a PMSM or induction drive with a flexible shaft and load, average and switched variants from the same parameters | both |
 | 4 | 0.9.x → 0.10.0 | **Diagnostics** (stage V moves up): event and rate timeline with block paths, a rate overlay on the diagram, signal sizes shown, Issues that select the block; physical residuals and initial constraints; **discrete linearisation** at one sample rate; reference cases | depth |
@@ -57,7 +57,10 @@ Pinned versions, the same units, initial conditions and conventions, tolerances 
 
 Independent references are closed forms and open-source tools whose licences allow it. Comparisons with commercial tools are done outside the repository, if at all.
 
-## 4. Questions for the user (defaults apply until answered)
+## 4. Questions for the user
+
+**Answered 2026-12-13: the defaults, all five.** The user also asked about `.m` files in general: Octave closers (`endif` …), `#` comment units, transposes and ranges were added to 0.7.9 (found while answering); `.mat` files and running whole scripts are not done (`.mat` belongs with exchange; running a file would need an installed Octave as a separate program, a later option).
+
 
 1. **0.7.9 first?** A correctness patch for F1, F2, F3 and F6 before the flight milestone. *Default: yes.*
 2. **F1:** implement matrix `^` (whole powers) and `/` (solve), or refuse them with the line and reason? *Default: implement both for square, well-conditioned matrices, refuse the rest.*

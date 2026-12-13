@@ -126,6 +126,8 @@ pub struct RunStats {
     pub steps: u64,
     pub rejected: u64,
     pub fevals: u64,
+    /// Switching-function checks inside steps (the event resolution, 0.7.9).
+    pub zc_checks: u64,
     pub events: u64,
     pub stopped: bool,
     pub ms: f64,
@@ -992,6 +994,7 @@ impl Sim {
             hmax: if s.max_step > 0.0 { s.max_step } else { span / 500.0 },
             rtol: s.rtol,
             atol: s.atol,
+            event_res: if s.event_res > 0.0 { s.event_res } else { span / 2000.0 },
         }
     }
 }
@@ -1205,7 +1208,7 @@ pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn 
         return Err(format!("The algebraic loop through {} has no solution near t = {t:.6} s (Newton's method did not converge).", names.join(", ")));
     }
     let mut res = r.res;
-    res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3 };
+    res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, zc_checks: st.zc_checks, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3 };
     Ok(res)
 }
 

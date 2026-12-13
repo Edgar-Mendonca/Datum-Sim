@@ -878,6 +878,42 @@ mod tests {
         }
     }
 
+    /// The depth study of 0.7.7: a relay on (t − 0.333)(0.339 − t) goes high for 6 ms. With a
+    /// 0.2 s largest step its ends never differ in sign, so before 0.7.9 the pulse was missed
+    /// (9 steps, 0 events). The event resolution (automatic: span / 2000 = 0.5 ms) finds both edges at
+    /// their exact times, the same as with a 1 ms step (step refinement); a resolution wider than
+    /// the pulse is allowed to miss it, which is what the setting says.
+    #[test]
+    fn narrow_pulse_events() {
+        let run = |max_step: f64, res: f64| {
+            let mut m = Mk::new(1.0, "rk45");
+            let mut s = m.d.m.sim.clone();
+            s.max_step = max_step;
+            s.event_res = res;
+            m.d.apply(Op::SetSim { sim: s }).unwrap();
+            let c = m.add("Clock", &[]);
+            let f = m.add("Fcn", &[("expr", "(u-0.333)*(0.339-u)")]);
+            let rl = m.add("Relay", &[("on", "0"), ("off", "0"), ("onv", "1"), ("offv", "0")]);
+            let i = m.add("Integrator", &[]);
+            let sc = m.add("Scope", &[]);
+            m.wire(c, 0, f, 0);
+            m.wire(f, 0, rl, 0);
+            m.wire(rl, 0, i, 0);
+            m.wire(i, 0, sc, 0);
+            m.run()
+        };
+        for (max_step, res) in [(0.2, 0.0), (0.001, 0.0), (0.2, 1e-3)] {
+            let r = run(max_step, res);
+            assert_eq!(r.stats.events, 2, "max step {max_step}, resolution {res}: {:?}", r.stats);
+            let width = last(&r, 0);
+            assert!((width - 0.006).abs() < 1e-9, "max step {max_step}, resolution {res}: the relay was high for {width} s, not 6 ms");
+        }
+        let r = run(0.2, 0.0);
+        assert!(r.stats.steps < 40 && r.stats.zc_checks <= 2100, "the resolution costs checks, not steps: {:?}", r.stats);
+        let coarse = run(0.2, 0.05);
+        assert!(coarse.stats.events <= 2, "a 50 ms resolution may miss a 6 ms pulse: {:?}", coarse.stats);
+    }
+
     /// A network with no reference for a node, or fighting sources, is a clear model error.
     #[test]
     fn physical_errors() {

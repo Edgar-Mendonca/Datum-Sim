@@ -122,7 +122,7 @@
     {
       "v": "0.7.x → 0.8",
       "title": "Flight",
-      "when": "Now (0.7.8)",
+      "when": "Now (0.7.9)",
       "items": [
         "Vector maths (cross and matrix products) and band-limited noise for turbulence (0.7.1)",
         "A six-degree-of-freedom rigid body, a standard atmosphere and gravity, as blocks, checked against known answers (0.7.2)",
@@ -133,7 +133,8 @@
         "A mission: a setup script builds a waypoint circuit, waypoint guidance and the autopilot fly it, and a study script compares masses and centres of gravity; a showcase tile on the File page (0.7.6)",
         "A 3D view of the aircraft flying its path, over its ground track and a grid, with a play bar (0.7.7)",
         "The road to 1.0: a study of what block-diagram simulators and their modules offer, and a roadmap that fills the gaps before 1.0 (0.7.8)",
-        "The flight verification record (0.8.0)"
+        "Correctness: parameter files read matrix powers, divisions, transposes and ranges as the file means them, Octave files too; switching inside a solver step is never missed; every linear result says what it assumes (0.7.9)",
+        "The flight verification record, with its limits (0.8.0)"
       ]
     },
     {

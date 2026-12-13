@@ -660,6 +660,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(500);
   const la = await p.textContent(".dlg");
   check("Loop analysis shows the loop's margins and closed-loop step", la.includes("Gain margin") && la.includes("Phase margin") && la.includes("Closed loop") && (await p.$$(".dlg .uplot")).length === 2, la.slice(0, 300));
+  check("Loop analysis says what the linear model assumes (0.7.9)", la.includes("Basis: continuous time"), la.slice(0, 200));
   check("Loop analysis names the loop opening", (await p.$$eval(".dlg .lain option", o => o.map(x => x.textContent))).some(t => t.startsWith("Loop at")));
   await p.click('.dlg .dtabs button:has-text("Poles")');
   await p.waitForTimeout(200);

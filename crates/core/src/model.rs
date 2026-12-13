@@ -96,6 +96,10 @@ pub struct SimSettings {
     pub max_step: f64,
     pub rtol: f64,
     pub atol: f64,
+    /// Event resolution (0.7.9): switching functions are also checked inside each step at least
+    /// this often, so a pulse at least this wide is found (0 = automatic: span / 2000).
+    #[serde(skip_serializing_if = "is_zero")]
+    pub event_res: f64,
     /// Log every signal, so any wire can be read after a run (the signal probe).
     pub log_all: bool,
     /// Pace the run against the clock (0.2.8): 1 = real time, 0.5 = half speed; 0 = as fast as
@@ -106,7 +110,7 @@ pub struct SimSettings {
 
 impl Default for SimSettings {
     fn default() -> Self {
-        SimSettings { start: 0.0, stop: 10.0, solver: "rk45".into(), step: 0.01, max_step: 0.0, rtol: 1e-6, atol: 1e-8, log_all: false, pace: 0.0 }
+        SimSettings { start: 0.0, stop: 10.0, solver: "rk45".into(), step: 0.01, max_step: 0.0, event_res: 0.0, rtol: 1e-6, atol: 1e-8, log_all: false, pace: 0.0 }
     }
 }
 

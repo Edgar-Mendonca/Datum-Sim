@@ -34,6 +34,11 @@ pub struct Linear {
     pub loops: usize,
     pub t: f64,
     pub x: Vec<f64>,
+    /// What the result assumes (0.7.9): always continuous time (A, B, C, D in s); "continuous"
+    /// when the model is, "continuous, discrete held" when discrete blocks were frozen at their
+    /// values. Shown with every result, so a frozen approximation is never mistaken for a sampled
+    /// model.
+    pub basis: String,
     pub notes: Vec<String>,
 }
 
@@ -258,6 +263,7 @@ pub fn linearise(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>, a
     }
     let loops = ins.iter().filter(|i| i.2).count();
     let mut notes = vec![];
+    let basis = if sim.has_discrete() { "continuous, discrete held" } else { "continuous" }.to_string();
     if sim.has_discrete() {
         notes.push("The model has discrete blocks: they are held at their values, so their dynamics are not in the linear model.".into());
     }
@@ -271,6 +277,7 @@ pub fn linearise(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>, a
         loops,
         t,
         x,
+        basis,
         notes,
     })
 }
@@ -515,7 +522,7 @@ pub fn report(l: &Linear, inp: usize, outp: usize) -> Result<serde_json::Value, 
         notes.push("The gain is zero at this operating point: a block on the path is probably at a limit (a saturation, or a PID's output limits), so small changes do not pass. Try another operating point.".into());
     }
     let mut v = json!({
-        "inputs": l.inputs, "outputs": l.outputs, "loops": l.loops, "t": l.t, "nx": l.x.len(), "notes": notes,
+        "inputs": l.inputs, "outputs": l.outputs, "loops": l.loops, "t": l.t, "nx": l.x.len(), "basis": l.basis, "notes": notes,
         "loop": is_loop, "w": fin(&bode.w), "mag_db": fin(&bode.mag_db), "phase": fin(&bode.phase), "poles": poles,
         "a": l.ss.a, "b": l.ss.b, "c": l.ss.c, "d": l.ss.d,
         "dc": g.at(lti::Cx::new(0.0, 0.0)).re,
@@ -576,6 +583,20 @@ mod tests {
         assert!((mg.wgc - 20.0).abs() < 1e-3 && (mg.pm - 60.0).abs() < 1e-2, "{mg:?} {d:?}");
         let r = pid_report(&plant, &cur, &d.pid);
         assert!(r["after"]["pm"].as_f64().unwrap() > 59.9);
+    }
+
+    /// Every linear result says what it assumes (0.7.9, the depth study of 0.7.7): continuous, or
+    /// continuous with discrete blocks held (a frozen approximation, not a sampled model).
+    #[test]
+    fn linear_basis_is_stated() {
+        let l = linearise(&examples::get("dcmotor").unwrap(), None, &BTreeMap::new(), &At::Initial).unwrap();
+        assert_eq!(l.basis, "continuous");
+        let mut m = examples::get("pmsmdigital").unwrap();
+        mark(&mut m, "Speed PI 1 kHz", "open");
+        let l = linearise(&m, None, &BTreeMap::new(), &At::Initial).unwrap();
+        assert_eq!(l.basis, "continuous, discrete held");
+        assert!(l.notes.iter().any(|n| n.contains("held at their values")));
+        assert_eq!(report(&l, 0, 0).unwrap()["basis"], "continuous, discrete held");
     }
 
     /// The PMSM example's speed loop, opened at the speed PI: stable, crossing near the speed

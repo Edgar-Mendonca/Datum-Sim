@@ -81,7 +81,10 @@ enum Tok {
     Op(&'static str),
 }
 
-fn lex(s: &str) -> Result<Vec<(Tok, bool)>, String> {
+/// Split into tokens. `m` is the parameter-file reading (0.7.9): bare `^` and `/` are the matrix
+/// power and right division, `.^` and `./` element-wise, `'` a transpose and `:` a range, as the
+/// file means them. Without `m` the engine's own spelling holds: `^` and `/` are element-wise.
+fn lex(s: &str, m: bool) -> Result<Vec<(Tok, bool)>, String> {
     let b = s.as_bytes();
     let mut out = Vec::new();
     let mut i = 0;
@@ -125,16 +128,24 @@ fn lex(s: &str) -> Result<Vec<(Tok, bool)>, String> {
                 ">=" => ">=",
                 "==" => "==",
                 "!=" => "!=",
+                "**" if m => "m^",
                 "**" => "^",
                 // Element-wise operators (parameter files): `.*` keeps its meaning on matrices;
                 // `./` and `.^` are the engine's `/` and `^`, which work element by element already.
                 ".*" => ".*",
+                "./" if m => "./",
+                ".^" if m => ".^",
+                ".'" if m => "'",
                 "./" => "/",
                 ".^" => "^",
                 _ => match ch {
                     '+' => "+",
                     '-' => "-",
                     '*' => "*",
+                    '/' if m => "m/",
+                    '^' if m => "m^",
+                    '\'' if m => "'",
+                    ':' if m => ":",
                     '/' => "/",
                     '^' => "^",
                     '(' => "(",
@@ -148,7 +159,7 @@ fn lex(s: &str) -> Result<Vec<(Tok, bool)>, String> {
                     _ => return Err(format!("unexpected '{}'", ch)),
                 },
             };
-            i += if op.len() == 2 || matches!(two, "**" | "./" | ".^") { 2 } else { 1 };
+            i += if matches!(two, "<=" | ">=" | "==" | "!=" | ".*" | "**" | "./" | ".^") || (m && two == ".'") { 2 } else { 1 };
             out.push((Tok::Op(op), space));
         }
         space = false;
@@ -161,6 +172,8 @@ struct P {
     i: usize,
     depth: usize,
     in_matrix: bool,
+    /// The parameter-file reading (see `lex`).
+    m: bool,
 }
 
 impl P {
@@ -190,16 +203,29 @@ impl P {
         if self.depth > 200 {
             return Err("expression is nested too deeply".into());
         }
-        let a = self.add()?;
+        let a = self.range()?;
         for op in ["<=", ">=", "==", "!=", "<", ">"] {
             if self.eat(op) {
-                let b = self.add()?;
+                let b = self.range()?;
                 self.depth -= 1;
                 return Ok(Node::Cmp(op, Box::new(a), Box::new(b)));
             }
         }
         self.depth -= 1;
         Ok(a)
+    }
+    /// `a:b` or `a:step:b` (parameter files only): below + and −, above comparisons.
+    fn range(&mut self) -> Result<Node, String> {
+        let a = self.add()?;
+        if !self.m || !self.eat(":") {
+            return Ok(a);
+        }
+        let b = self.add()?;
+        if self.eat(":") {
+            let c = self.add()?;
+            return Ok(Node::Call("_range".into(), vec![a, b, c]));
+        }
+        Ok(Node::Call("_range".into(), vec![a, Node::Num(1.0), b]))
     }
     /// In a matrix, `[1 -2]` is two elements: a sign with a space before and none after.
     fn sep_in_matrix(&self) -> bool {
@@ -228,8 +254,10 @@ impl P {
                 a = Node::Bin('*', Box::new(a), Box::new(self.unary()?));
             } else if self.eat(".*") {
                 a = Node::Bin('.', Box::new(a), Box::new(self.unary()?));
-            } else if self.eat("/") {
+            } else if self.eat("/") || self.eat("./") {
                 a = Node::Bin('/', Box::new(a), Box::new(self.unary()?));
+            } else if self.eat("m/") {
+                a = Node::Bin('r', Box::new(a), Box::new(self.unary()?));
             } else {
                 return Ok(a);
             }
@@ -242,10 +270,31 @@ impl P {
         if self.eat("+") {
             return self.unary();
         }
+        if self.m {
+            // Powers bind tighter than a sign and go left to right (2^3^2 = 64), as in the file.
+            let mut a = self.postfix()?;
+            loop {
+                let op = if self.eat("m^") { 'p' } else if self.eat(".^") { '^' } else { return Ok(a) };
+                let neg = self.eat("-");
+                if !neg {
+                    self.eat("+");
+                }
+                let b = self.postfix()?;
+                a = Node::Bin(op, Box::new(a), Box::new(if neg { Node::Neg(Box::new(b)) } else { b }));
+            }
+        }
         let a = self.atom()?;
         if self.eat("^") {
             // Right-associative; -2^2 = -4 as usual.
             return Ok(Node::Bin('^', Box::new(a), Box::new(self.unary()?)));
+        }
+        Ok(a)
+    }
+    /// An atom and its transposes (`A'`, parameter files only).
+    fn postfix(&mut self) -> Result<Node, String> {
+        let mut a = self.atom()?;
+        while self.eat("'") {
+            a = Node::Call("transpose".into(), vec![a]);
         }
         Ok(a)
     }
@@ -321,16 +370,26 @@ impl P {
 
 impl P {
     fn new(t: Vec<(Tok, bool)>) -> P {
-        P { t, i: 0, depth: 0, in_matrix: false }
+        P { t, i: 0, depth: 0, in_matrix: false, m: false }
     }
 }
 
 pub fn parse(s: &str) -> Result<Node, String> {
-    let t = lex(s)?;
+    parse_with(s, false)
+}
+
+/// Parse as a parameter file means it (see `lex`): matrix `^` and `/`, transposes and ranges.
+pub fn parse_m(s: &str) -> Result<Node, String> {
+    parse_with(s, true)
+}
+
+fn parse_with(s: &str, m: bool) -> Result<Node, String> {
+    let t = lex(s, m)?;
     if t.is_empty() {
         return Err("empty expression".into());
     }
     let mut p = P::new(t);
+    p.m = m;
     let e = p.expr()?;
     if p.i < p.t.len() {
         return Err(format!("unexpected text after position {}", p.i + 1));
@@ -439,6 +498,8 @@ impl Node {
                     '/' => zip('/', a, b, |x, y| x / y)?,
                     '^' => zip('^', a, b, f64::powf)?,
                     '.' => zip('*', a, b, |x, y| x * y)?,
+                    'p' => mpower(a, b)?,
+                    'r' => mrdivide(a, b)?,
                     _ => {
                         if a.is_scalar() || b.is_scalar() {
                             zip('*', a, b, |x, y| x * y)?
@@ -532,7 +593,7 @@ impl Node {
                     '+' => x + y,
                     '-' => x - y,
                     '*' | '.' => x * y,
-                    '/' => x / y,
+                    '/' | 'r' => x / y,
                     _ => x.powf(y),
                 }
             }
@@ -604,6 +665,24 @@ fn call(name: &str, v: Vec<Mat>) -> Result<Mat, String> {
             }
             return Ok(Mat { r: k, c: k, d });
         }
+        ("transpose", 1) => {
+            let a = &v[0];
+            return Ok(Mat { r: a.c, c: a.r, d: (0..a.c).flat_map(|j| (0..a.r).map(move |i| a.at(i, j))).collect() });
+        }
+        ("_range", 3) => {
+            let (a, st, b) = (sc(0)?, sc(1)?, sc(2)?);
+            if st == 0.0 || !(a.is_finite() && st.is_finite() && b.is_finite()) {
+                return Err("a range needs a finite, non-zero step".into());
+            }
+            let k = ((b - a) / st * (1.0 + 1e-12) + 1e-10).floor() + 1.0;
+            if k < 1.0 {
+                return Err("the range is empty".into());
+            }
+            if k > 1e6 {
+                return Err("the range is too long".into());
+            }
+            return Ok(Mat::row((0..k as usize).map(|i| a + st * i as f64).collect()));
+        }
         ("linspace", 3) => {
             let (a, b, k) = (sc(0)?, sc(1)?, sc(2)? as usize);
             if !(2..=1_000_000).contains(&k) {
@@ -641,6 +720,97 @@ fn call(name: &str, v: Vec<Mat>) -> Result<Mat, String> {
     }
 }
 
+/// Matrix product (shapes checked).
+fn matmul(a: &Mat, b: &Mat) -> Result<Mat, String> {
+    if a.c != b.r {
+        return Err(format!("cannot multiply {}×{} by {}×{}", a.r, a.c, b.r, b.c));
+    }
+    let mut d = vec![0.0; a.r * b.c];
+    for i in 0..a.r {
+        for j in 0..b.c {
+            d[i * b.c + j] = (0..a.c).map(|k| a.at(i, k) * b.at(k, j)).sum();
+        }
+    }
+    Ok(Mat { r: a.r, c: b.c, d })
+}
+
+/// `x·B = A` for square B by elimination with partial pivoting; refused when B is singular or badly
+/// conditioned (a pivot below 1e-12 of the largest entry).
+fn solve_right(a: &Mat, b: &Mat) -> Result<Mat, String> {
+    let n = b.r;
+    // x·B = A  ⇔  Bᵀ·xᵀ = Aᵀ.
+    let mut m: Vec<Vec<f64>> = (0..n).map(|i| (0..n).map(|j| b.at(j, i)).chain((0..a.r).map(|k| a.at(k, i))).collect()).collect();
+    let big = b.d.iter().fold(0.0f64, |x, y| x.max(y.abs()));
+    for col in 0..n {
+        let p = (col..n).max_by(|&i, &j| m[i][col].abs().total_cmp(&m[j][col].abs())).unwrap();
+        if m[p][col].abs() <= 1e-12 * big.max(f64::MIN_POSITIVE) {
+            return Err("the matrix divided by is singular or badly conditioned".into());
+        }
+        m.swap(col, p);
+        for i in 0..n {
+            if i != col {
+                let f = m[i][col] / m[col][col];
+                for j in col..m[i].len() {
+                    m[i][j] -= f * m[col][j];
+                }
+            }
+        }
+    }
+    // Row i of xᵀ is column i of x.
+    Ok(Mat { r: a.r, c: n, d: (0..a.r).flat_map(|k| (0..n).map(move |i| (k, i))).map(|(k, i)| m[i][n + k] / m[i][i]).collect() })
+}
+
+/// `A/B` as a parameter file means it: by a scalar, element by element; by a square matrix, `A·B⁻¹`.
+fn mrdivide(a: Mat, b: Mat) -> Result<Mat, String> {
+    if b.is_scalar() {
+        return zip('/', a, b, |x, y| x / y);
+    }
+    if b.r != b.c {
+        return Err(format!("right division by a {}×{} matrix is not supported (only square)", b.r, b.c));
+    }
+    if a.c != b.r {
+        return Err(format!("cannot divide {}×{} by {}×{}", a.r, a.c, b.r, b.c));
+    }
+    solve_right(&a, &b)
+}
+
+/// `A^k` as a parameter file means it: scalars as usual; a square matrix to a whole power by repeated
+/// products (a negative power through the inverse).
+fn mpower(a: Mat, b: Mat) -> Result<Mat, String> {
+    if a.is_scalar() && b.is_scalar() {
+        return Ok(Mat::scalar(a.d[0].powf(b.d[0])));
+    }
+    if !b.is_scalar() {
+        return Err("a power that is a matrix is not supported".into());
+    }
+    if a.r != a.c {
+        return Err(format!("a {}×{} matrix has no power (only square ones)", a.r, a.c));
+    }
+    let k = b.d[0];
+    if k.fract() != 0.0 || k.abs() > 1e6 {
+        return Err("a matrix to a power that is not a whole number is not supported".into());
+    }
+    let n = a.r;
+    let eye = Mat { r: n, c: n, d: (0..n * n).map(|i| if i % (n + 1) == 0 { 1.0 } else { 0.0 }).collect() };
+    let base = if k < 0.0 { solve_right(&eye, &a)? } else { a };
+    let (mut e, mut out, mut sq) = (k.abs() as u64, eye, base);
+    while e > 0 {
+        if e & 1 == 1 {
+            out = matmul(&out, &sq)?;
+        }
+        e >>= 1;
+        if e > 0 {
+            sq = matmul(&sq, &sq)?;
+        }
+    }
+    Ok(out)
+}
+
+/// Evaluate a text as a parameter file means it (`parse_m`).
+pub fn eval_m(s: &str, env: &dyn Fn(&str) -> Option<Mat>) -> Result<Mat, String> {
+    parse_m(s)?.eval(env)
+}
+
 /// Evaluate a text with a variable lookup.
 pub fn eval(s: &str, env: &dyn Fn(&str) -> Option<Mat>) -> Result<Mat, String> {
     parse(s)?.eval(env)
@@ -652,6 +822,21 @@ mod tests {
     fn ev(s: &str) -> Mat {
         eval(s, &|n| if n == "k" { Some(Mat::scalar(2.0)) } else { None }).unwrap()
     }
+    /// The engine's own spelling keeps `^` and `/` element-wise; only parameter files read them
+    /// as matrix operations (0.7.9).
+    #[test]
+    fn engine_and_file_meanings() {
+        let env = |n: &str| if n == "A" { Some(Mat { r: 2, c: 2, d: vec![1.0, 2.0, 3.0, 4.0] }) } else { None };
+        assert_eq!(eval("A^2", &env).unwrap().d, [1.0, 4.0, 9.0, 16.0]);
+        assert_eq!(eval_m("A^2", &env).unwrap().d, [7.0, 10.0, 15.0, 22.0]);
+        assert_eq!(eval("A/2", &env).unwrap().d, eval_m("A/2", &env).unwrap().d);
+        assert!(eval("A'", &env).is_err() && eval("1:3", &env).is_err());
+        assert_eq!(eval_m("[1:3, 5]", &env).unwrap().d, [1.0, 2.0, 3.0, 5.0]);
+        assert_eq!(eval_m("1 + 2:4", &env).unwrap().d, [3.0, 4.0]);
+        assert_eq!(eval_m("2*A'", &env).unwrap().d, [2.0, 6.0, 4.0, 8.0]);
+        assert_eq!(eval_m("0:0.1:0.3", &env).unwrap().len(), 4);
+    }
+
     #[test]
     fn arithmetic() {
         assert_eq!(ev("1+2*3").d, vec![7.0]);

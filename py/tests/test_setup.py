@@ -28,6 +28,8 @@ class Runner(unittest.TestCase):
     def tearDown(self):
         self.p.kill()
         self.p.wait()
+        self.p.stdin.close()
+        self.p.stdout.close()
 
     def ask(self, code, seeds):
         self.p.stdin.write(json.dumps({"setup": code, "vars": seeds}) + "\n")
