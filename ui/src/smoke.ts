@@ -94,6 +94,25 @@ export const runSmoke = async () => {
     must(h > 100, `ends at ${h} m`);
     return `${r.n} points, ${f.t.length} frames, ends at ${Math.round(h)} m`;
   });
+  // Studies (0.8.7): an example study runs, is bundled, and the bundle reruns to the same verdict,
+  // with its report.
+  await step("an example study, bundled and rerun", async () => {
+    type Sum = { pass: boolean; verdict: { passed: number; failed: number; errors: number }; then?: { bundle?: { path: string; files: number }; rerun?: { same: boolean; words: string } } };
+    const ex = await invoke<{ text: string }>("study_open", { path: "example:pmsm-shaft" });
+    const rep = await invoke<string | null>("smoke_target");
+    must(rep, "no report path");
+    const out = rep!.replace(/[^\\/]+$/, "smoke-study.dbundle");
+    const a = await invoke<Sum>("study_run", { text: ex.text, path: null, then: "bundle", out });
+    must(a.pass && a.verdict.failed === 0 && a.verdict.passed >= 14, JSON.stringify(a.verdict));
+    must(a.then?.bundle?.path, "no bundle written");
+    const b = await invoke<{ text: string; path: string; bundle: unknown }>("study_open", { path: a.then!.bundle!.path });
+    must(b.bundle, "the bundle did not open as a bundle");
+    const r = await invoke<Sum>("study_run", { text: b.text, path: b.path });
+    must(r.pass && r.then?.rerun?.same, r.then?.rerun?.words ?? JSON.stringify(r.verdict));
+    const html = await invoke<string>("study_report", {});
+    must(html.includes(">PASS</span>") && html.includes("<svg class=\"plot\""), "the report has no verdict or plots");
+    return `${a.verdict.passed} checks pass; bundle of ${a.then!.bundle!.files} files reruns: ${r.then!.rerun!.words}`;
+  });
   await step("Python engine (analysis)", async () => {
     const r = await invoke<Record<string, string>>("engine", { restart: false });
     must(r.numpy && r.control && r.scipy, JSON.stringify(r));

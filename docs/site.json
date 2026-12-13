@@ -142,7 +142,7 @@
     {
       "v": "Phase 1: 0.8.1 → 0.8.7",
       "title": "Drive studies",
-      "when": "In progress: study files, checks, baselines, bundles, the Studies page, the report and three example studies done (0.8.1–0.8.6)",
+      "when": "Done (0.8.1–0.8.7)",
       "items": [
         "A study file of cases (overrides, initial conditions, input files) that runs the same from the command line, Python and the window",
         "Checks on signals (peak, RMS, settling time, overshoot, event order), each failure with its signal, time, limit and value",

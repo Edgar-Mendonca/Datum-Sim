@@ -43,7 +43,7 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
 | **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | ✅ |
-| **1** | 0.8.1 → 0.8.7 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report | **in progress** |
+| **1** | 0.8.1 → 0.8.7 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report, three example studies | ✅ (0.9.0 after the user's check) |
 | 2 | 0.9.1 → 0.10.0 | **Diagnostics**: event timeline, rate overlay, network residuals, discrete linearisation, reference cases | then |
 | 3 | 0.10.1 → 0.11.0 | **The bridge**: FMU import, physical ports across subsystems | then |
 | 4 | 0.11.1 → 0.12.0 | **Easy to find your way** | then |

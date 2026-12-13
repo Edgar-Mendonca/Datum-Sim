@@ -100,7 +100,7 @@ pub fn study_check(text: String) -> R<()> {
 /// "bundle" writes a bundle (asking where). Returns the summary (verdict, cases, checks, notes,
 /// provenance) without the data; `study_show` opens a case's run.
 #[tauri::command]
-pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Option<String>, case: Option<String>, then: Option<String>) -> R<Value> {
+pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Option<String>, case: Option<String>, then: Option<String>, out: Option<String>) -> R<Value> {
     let mut s = Study::parse(&text)?;
     let (m, mpath, dir, opened) = {
         let a = st.lock();
@@ -136,7 +136,9 @@ pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Op
         }
         "bundle" => {
             let name = format!("{}.dbundle", if keep.study.trim().is_empty() { "study" } else { keep.study.trim() });
-            if let Some(f) = app.dialog().file().add_filter("Datum Sim bundle", &["dbundle"]).set_file_name(name).blocking_save_file().and_then(|f| f.into_path().ok()) {
+            // `out` (the smoke test) writes there without asking.
+            let to = out.map(PathBuf::from).or_else(|| app.dialog().file().add_filter("Datum Sim bundle", &["dbundle"]).set_file_name(name).blocking_save_file().and_then(|f| f.into_path().ok()));
+            if let Some(f) = to {
                 let man = bundle::write(&keep, &dir, &runs, &f)?;
                 extra["bundle"] = json!({ "path": f.display().to_string(), "files": man.files.len() + 1 });
             }

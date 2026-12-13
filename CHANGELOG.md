@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.7 — 2026-12-13
+
+The close of the first phase of drive studies (0.8.1–0.8.7).
+
+- **The installed app's self-test now runs a study.** Before each release is published, the installed app opens the PMSM example study, runs it, writes it as a bundle, opens the bundle and reruns it, and the rerun must give the recorded verdict. It also checks the report.
+- **Verification record** for the phase (`docs/verification/2026-12-13-studies.md`). It lists what each test checks, how the example studies' numbers compare with hand calculations, where the results hold, and what was not verified.
+- **0.9.0 follows a check of 0.8.1–0.8.7 in use.** Anything that check finds is fixed in 0.8.x first.
+
 ## 0.8.6 — 2026-12-13
 
 The report and the first example studies.

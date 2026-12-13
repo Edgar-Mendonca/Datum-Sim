@@ -267,7 +267,7 @@
 | 0.8.4 | Provenance (`study::Prov` per value: source, ref, unit, set by; `UsedFile` with SHA-256; `FileRef::Hashed` checked) and bundles (`bundle.rs`, `.dbundle` zip: manifest with hashes, study, model with its files under inputs/, baseline, results, summary); `--bundle`, rerun `study X.dbundle` with the verdict compared; `summary_json` in core | ✅ |
 | 0.8.5 | The Studies page (`ui/src/study.tsx`, `src-tauri/src/study.rs`): cases, checks, inputs with sources, Run all, the results grid; a row opens that case in the scopes with cursor A at the first failure and the baseline's band (`baseline::envelope`); Save Baseline, Make Bundle; a bundle opens read-only | ✅ |
 | 0.8.6 | The report (`report.rs`: `--report`, `run(report=)`, the request's `report`, Studies › Results › Report… with Print and Save as Web Page) and example studies (`studies/`, `example:ID` for the CLI, Python and Open; listed on the empty Studies page); new example `pmsmshaft` (PMSM drive, flexible shaft and load) | ✅ |
-| 0.8.7 | Phase 1 close: the verification record, a bundle rerun on the installed app. 0.9.0 waits for the user's check | ⬜ |
+| 0.8.7 | Phase 1 close: `docs/verification/2026-12-13-studies.md`; the smoke test's study step (the PMSM example study bundled with `study_run`'s `out` and rerun from the bundle to the recorded verdict, its report checked). 0.9.0 waits for the user's check | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -878,4 +878,10 @@
 - Removed the planned "report" entry.
 - **Real-app check:** the example list, the PMSM study run (14 passed) and the report dialog seen in the app. It found the results table laid out by the global `.grid` rule (header off its columns): renamed `sgrid`, and a UI check now asserts every Studies table lays out as a table with its header over its columns (seen failing with the old class). Not checked in the real app: Print (the WebView's print dialog) and Save as Web Page.
 - **Decision:** class names on new pages get a page prefix (`srow`, `sgrid`, `sinputs`); `.row`, `.grid` and `.inputs` are taken by older views.
+
+### 2026-12-13: Session 9 continued (0.8.7, close of phase 1)
+- 0.8.6's release: see below (checked before 0.8.7 was dispatched).
+- **Smoke test:** a step "an example study, bundled and rerun": `study_open("example:pmsm-shaft")`, `study_run` with `then: "bundle"` and `out` (next to the smoke report, so no dialog), `study_open` of the bundle, `study_run` from it (rerun same), `study_report` (verdict and plots). Ran here on Linux through the real bridge: 14 checks pass, a bundle of 8 files, the rerun gives the recorded verdict.
+- **Verification record** `docs/verification/2026-12-13-studies.md`: what each test checks, the example studies' numbers against closed forms, where the results hold, and what was not verified (Print and Save in the real app, the band in the real app's scopes, the Open dialog for a bundle; this session on Linux only).
+- **Phase 1 is done (0.8.1–0.8.7).** Per the user (2026-12-13): stop at 0.8.7; the user checks the app and the version; fixes ship as 0.8.x before 0.9.0.
 
