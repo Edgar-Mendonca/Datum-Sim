@@ -57,6 +57,19 @@ export const openCase = async (cs: string, r?: Result) => {
   } catch (e) { toast(String(e)); }
 };
 
+/** The last run's report (0.8.6): the engine's page, shown as it prints, with Print and Save. */
+export const showReport = async () => {
+  let html = "";
+  try { html = await invoke<string>("study_report", {}); } catch (e) { return toast(String(e)); }
+  let fr!: HTMLIFrameElement;
+  const save = async () => { try { const p = await invoke<string | null>("study_report", { save: true }); if (p) toast(`Saved the report: ${p}`, true); } catch (e) { toast(String(e)); } };
+  openDialog(() => <Dialog title="Study report" wide help="studies" cancel="Close" extra={<>
+    <button class="btn sm printrep" onClick={() => fr.contentWindow?.print()}>Print…</button>
+    <button class="btn sm saverep" onClick={save}>Save as Web Page…</button></>}>
+    <iframe class="report" ref={fr} srcdoc={html} title="Study report" sandbox="allow-modals allow-same-origin" />
+  </Dialog>);
+};
+
 export const studies = () => openDialog(() => {
   const [tb, setTb] = createSignal(doc() ? "cases" : "cases");
   const [selCase, setSelCase] = createSignal(0);
@@ -72,6 +85,10 @@ export const studies = () => openDialog(() => {
     try { setDoc(JSON.parse(t)); setPath(p); setBundle(b); setLast(null); setDirty(false); setRaw(t); setSelCase(0); } catch (e) { toast(String(e)); }
   };
   const newStudy = async () => { try { const r = await invoke<{ text: string; path: null }>("study_new"); load(r.text, null, null); setDirty(true); } catch (e) { toast(String(e)); } };
+  // The example studies (0.8.6), each on a built-in example model.
+  const [exs, setExs] = createSignal<{ id: string; name: string; notes: string }[]>([]);
+  invoke<{ id: string; name: string; notes: string }[]>("study_examples").then(setExs).catch(() => {});
+  const openEx = async (id: string) => { try { const r = await invoke<{ text: string; path: string | null; bundle: any } | null>("study_open", { path: `example:${id}` }); if (r) load(r.text, r.path, null); } catch (e) { toast(String(e)); } };
   const open = async () => { try { const r = await invoke<{ text: string; path: string; bundle: any } | null>("study_open", {}); if (r) load(r.text, r.path, r.bundle); } catch (e) { toast(String(e)); } };
   const save = async (asNew = false) => {
     if (!doc()) return;
@@ -110,6 +127,8 @@ export const studies = () => openDialog(() => {
       <Show when={doc()} fallback={<div class="empty">
         <p>A study is a list of cases to run on one model, each with its own values, stop time and start, and checks on the results: peak, RMS, settling time, overshoot… Run them all, see what passes, compare with a saved baseline, and make one file another engineer can rerun.</p>
         <p><button class="btn pri newstudy" onClick={newStudy}>New study of this model</button> <button class="btn" onClick={open}>Open a study or bundle…</button></p>
+        <Show when={exs().length}><h4>Example studies</h4>
+          <For each={exs()}>{e => <button class="exstudy" onClick={() => openEx(e.id)}><b>{e.name}</b><span class="muted small">{e.notes}</span></button>}</For></Show>
       </div>}>
         <div class="studybar">
           <b class="sname">{doc()!.study || "Study"}{dirty() ? " •" : ""}</b>
@@ -175,9 +194,10 @@ export const studies = () => openDialog(() => {
         <Show when={tb() === "results"}>
           <Show when={last()} fallback={<p class="muted">Run the study to see each check pass or fail.</p>}>
             <p class="verdict"><span class="pill" classList={{ ok: last()!.pass, err: !last()!.pass }}>{last()!.pass ? "Pass" : "Fail"}</span> <b>{verdict()}</b>
-              <Show when={last()!.model_open}> <span class="muted small">(on the open model, with its unsaved changes)</span></Show></p>
+              <Show when={last()!.model_open}> <span class="muted small">(on the open model, with its unsaved changes)</span></Show>
+              <span class="grow" /><button class="btn sm report" onClick={showReport}>Report…</button></p>
             <Show when={last()!.then?.rerun}><p class="rerun" classList={{ bad: !last()!.then!.rerun!.same }}>{last()!.then!.rerun!.words}</p></Show>
-            <table class="tbl grid"><thead><tr><th>Case</th><th>Check</th><th>Value</th><th>Limit</th><th>Result</th></tr></thead>
+            <table class="tbl sgrid"><thead><tr><th>Case</th><th>Check</th><th>Value</th><th>Limit</th><th>Result</th></tr></thead>
               <tbody><For each={last()!.cases}>{c => <>
                 <Show when={!c.ok}><tr class="link" onClick={() => toast(c.error ?? "")}><td>{c.name}</td><td colSpan={3} class="err">Could not run: {c.error}</td><td><span class="pill err">Error</span></td></tr></Show>
                 <Show when={c.ok && !(c.checks ?? []).length}><tr class="link" onClick={() => openCase(c.name)}><td>{c.name}</td><td colSpan={3} class="muted">No checks: {c.points} time points, {num(c.start)}–{num(c.stop ?? 0)} s</td><td><button class="btn sm">Open</button></td></tr></Show>

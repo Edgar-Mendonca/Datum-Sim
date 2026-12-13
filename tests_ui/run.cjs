@@ -49,6 +49,9 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "study_show") return null;
           if (c === "study_envelope") return f.envelope;
           if (c === "study_check") return null;
+          if (c === "study_examples") return [{ id: "pmsm-shaft", name: "PMSM drive: start, load step and stop", notes: "A 15 kW drive…" }, { id: "induction-start", name: "Induction motor: direct-on-line start", notes: "An 11 kW motor…" }];
+          if (c === "study_open" && a.path === "example:induction-start") return { text: JSON.stringify({ study: "Induction motor: direct-on-line start", model: "example:imdol", inputs: {}, signals: [], cases: [{ name: "rated fan", stop: 0.6, checks: [] }, { name: "heavier fan", stop: 0.6, set: { Tn: 90 }, checks: [] }] }), path: null, bundle: null };
+          if (c === "study_report") return a.save ? "C:/x/DC motor speed report.html" : f.report;
           if (c === "study_signals") return ["DC motor/ω", "DC motor/i"];
           if (c === "automation") return { cli: "C:\\Users\\me\\AppData\\Local\\Datum Sim\\datum-sim-cli.exe", py: null, model: "C:\\models\\motor.dsim" };
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
@@ -989,7 +992,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Studies is a working button, no longer a planned one", (await p.$$('.ribbon .rb.planned:has-text("Studies")')).length === 0 && (await p.$$('.ribbon button.rb.big:has-text("Studies")')).length === 1);
   await p.click('.ribbon button.rb.big:has-text("Studies")');
   await p.waitForTimeout(200);
-  await p.click(".dlg .newstudy");
+  check("the Studies page lists the example studies", (await p.$$(".dlg .exstudy")).length === 2);
+  await p.click('.dlg .exstudy:has-text("Induction")');
+  await p.waitForTimeout(200);
+  check("an example study opens with its cases, not saved yet", (await p.$$(".dlg .tbl.cases tbody tr")).length === 2 && (await p.textContent(".dlg .studybar")).includes("not saved yet") && (await p.textContent(".dlg .studybar")).includes("example:imdol"));
+  await p.click('.dlg footer .btn:text-is("New")');
   await p.waitForTimeout(200);
   check("New makes a study of the open model with one case", (await p.$$(".dlg .tbl.cases tbody tr")).length === 1 && (await p.textContent(".dlg .studybar")).includes("model motor.dsim"));
   const inside = await p.evaluate(() => { const d = document.querySelector(".dlg").getBoundingClientRect(); return [".addcase", ".addcheck"].every(q => { const b = document.querySelector(".dlg " + q).getBoundingClientRect(); return b.left >= d.left && b.right <= d.right && b.top >= d.top && b.bottom <= d.bottom; }); });
@@ -1019,11 +1026,28 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(300);
   const sent = await p.evaluate(() => JSON.parse(window.__studyText));
   check("Run all sends the edited study to the engine", sent.cases.length === 2 && sent.inputs.R.source === "measured");
-  const grid = await p.$$eval(".dlg .tbl.grid tbody tr", rs => rs.map(r => r.textContent));
+  const grid = await p.$$eval(".dlg .tbl.sgrid tbody tr", rs => rs.map(r => r.textContent));
   const vtext = await p.textContent(".dlg .verdict");
   check("the results show the verdict and every check with its value and limit", vtext.includes("Fail") && vtext.includes("1 passed, 2 failed") && grid.length === 3 && grid[1].includes("DC motor/i · peak") && grid[1].includes("≤ 5 A") && grid[1].includes("Fail") && grid[0].includes("Pass"), JSON.stringify(grid));
   check("the results say the open model ran", vtext.includes("unsaved changes"));
-  await p.click(".dlg .tbl.grid tbody tr:nth-child(2)");
+  // Global classes (.row, .grid) once broke this page's layout: every table here lays out as a table,
+  // its header over its columns.
+  const slay = await p.evaluate(() => [...document.querySelectorAll(".dlg .studyp table")].map(t => {
+    const th = t.querySelector("thead th:last-child"), td = t.querySelector("tbody tr td:last-child");
+    return getComputedStyle(t).display === "table" && (!th || !td || Math.abs(th.getBoundingClientRect().right - td.getBoundingClientRect().right) < 2);
+  }));
+  check("the Studies tables lay out as tables, headers over their columns", slay.length > 0 && slay.every(Boolean), JSON.stringify(slay));
+  // The report (0.8.6): the engine's page in a frame, with Print and Save.
+  await p.click(".dlg .verdict .report");
+  await p.waitForTimeout(400);
+  const srep = await p.frameLocator("iframe.report").locator("body").textContent();
+  check("Report shows the engine's page: verdict, checks and plots", srep.includes("1 check(s) passed, 2 failed") && srep.includes("Where the values came from") && (await p.frameLocator("iframe.report").locator("svg.plot").count()) >= 2, srep.slice(0, 200));
+  await p.click(".dlg .saverep");
+  await p.waitForTimeout(200);
+  check("Save as Web Page saves it and says where", (await p.evaluate(() => window.__calls.some(c => c[0] === "study_report" && c[1].save === true))) && (await p.textContent("#toast")).includes("report.html"));
+  await p.locator('.dlg footer .btn:text-is("Close")').last().click();
+  await p.waitForTimeout(150);
+  await p.click(".dlg .tbl.sgrid tbody tr:nth-child(2)");
   await p.waitForTimeout(500);
   const sshow = await p.evaluate(() => window.__calls.filter(c => ["study_show", "study_envelope"].includes(c[0])).map(c => c[0] + ":" + c[1].case + ":" + (c[1].signal ?? "")));
   check("a failing check opens its case in the scopes with the baseline band", sshow.includes("study_show:base:") && sshow.includes("study_envelope:base:DC motor/i"), JSON.stringify(sshow));

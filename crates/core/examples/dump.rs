@@ -39,6 +39,7 @@ fn main() {
     let bdir = std::env::temp_dir().join(format!("datum-dump-{}", std::process::id()));
     let runs = datum_core::study::run(&study, &bdir, None).unwrap();
     let summary = datum_core::study::summary_json(&study, &runs, &Default::default());
+    let report = datum_core::report::html(&study, &runs, &bdir, "2026-12-13 12:00 UTC");
     let rb = runs[0].results.as_ref().unwrap();
     let saved = datum_core::baseline::save(&bdir, "s", &datum_core::baseline::Policy { abs: 0.02, ..Default::default() }, &[("base", rb)], &study.signals).unwrap();
     let env = datum_core::baseline::envelope(&bdir, &saved, "base", "DC motor/ω").unwrap();
@@ -49,6 +50,7 @@ fn main() {
     println!("{}", serde_json::json!({
         "study": summary,
         "envelope": envelope,
+        "report": report,
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
         "examples_list": examples::list(),

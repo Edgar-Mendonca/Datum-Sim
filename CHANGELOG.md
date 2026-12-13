@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.6 — 2026-12-13
+
+The report and the first example studies.
+
+- **The report.** One page with the verdict, every check, each case's values and where it started, a plot of each checked signal with its limits drawn and the point where the value was read, the baseline's allowed band when there is one, and where every value came from. In the window: Studies › Results › Report…, then Print (or save as PDF from the print dialog) or Save as Web Page. From the command line: `datum-sim-cli study FILE --report report.html`. In Python: `Study.run(report="report.html")`.
+- **Three example studies**, built in and passing every check. Open them from the Studies page, or by name: `datum-sim-cli study example:pmsm-shaft`.
+  - **PMSM drive: start, load step and stop.** A 15 kW drive turns a load through a flexible shaft. Three cases run one after another, each starting where the last ended. A fourth case runs the start with the switched inverter, from the same parameters, and passes the same checks.
+  - **Induction motor: direct-on-line start.** The rated fan, a heavier fan and weak mains. Each case checks the inrush current, the peak torque, the run-up time and the running speed.
+  - **Inverter heating.** Rated load in a 40 °C and a 55 °C cabinet, and an overload. The junction settles at the ambient plus the thermal resistance times the loss.
+- **New example:** PMSM drive with a flexible shaft and load (37 examples).
+- **Fixed:** the Studies page's results table had its header out of line with its columns.
+
 ## 0.8.5 — 2026-12-13
 
 The Studies page: build, run and read a study in the window.

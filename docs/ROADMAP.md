@@ -9,7 +9,7 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 ## 1. Where we are (0.8.0)
 
 - **Done:** the basics; control design (0.3.0); drives in depth (0.4.0); robotics (0.5.0); physical parts (0.6.0); scripting (0.7.0); flight (0.8.0), with the correctness patch of the depth study (0.7.9).
-- **180 blocks** in 18 groups (135 checked against known answers), **5 solvers**, **36 examples**.
+- **180 blocks** in 18 groups (135 checked against known answers), **5 solvers**, **37 examples**.
 - **Strong:** a first result in minutes; motors and drives; control design; robot arms; a light aircraft with an autopilot; Python built in; public verification.
 - **Gaps** (`docs/PLAN-roadmap.md` §2): core blocks (logic, conditional subsystems, matrices), state machines, signal processing, estimation, exchange (FMI), power, vehicles, general multibody, fluids, studies, speed, openness, Linux and macOS, a signed installer.
 

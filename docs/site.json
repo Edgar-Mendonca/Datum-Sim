@@ -27,11 +27,11 @@
     "Draw a model as blocks and wires, press Run and watch live scopes",
     "Easy to find your way: tabs in working order (build, run, analyse, results), one home for every tool, the library and the examples grouped by topic, and Help › Where Is…? to find any everyday task",
     "A clear window: coloured icons, a browser beside the diagram listing the model's blocks, variables, scripts and runs, chips that show whether the model is checked and how the last run went, one panel under the diagram for scopes, the Python console, scripts, messages and results, and the Inspector only when you select something",
-    "A File page to start from: a blank model or a starter (control loop, motor drive, circuit, mechanism, robot arm, or a script), recent models with a picture of their last run, and 36 examples by topic, each shown with its result",
+    "A File page to start from: a blank model or a starter (control loop, motor drive, circuit, mechanism, robot arm, or a script), recent models with a picture of their last run, and 37 examples by topic, each shown with its result",
     "Control design on the whole model: analysis points on wires, loop Bode with gain and phase margins, Nyquist, root locus, sensitivity, closed-loop step and impulse",
     "Trim finds operating points; a PID tuner with two sliders (speed and robustness), Ziegler–Nichols and SIMC; one-click tuning of motor drives",
     "Live tuning: move variables on sliders while the model runs, in real time or faster",
-    "Studies: cases with their own values and checks (peak, settling, overshoot, RMS and more), Run all and a pass/fail grid that opens a failing run at its failure, baselines compared within stated tolerances, and one bundle file that reruns anywhere; from the window, the command line or Python",
+    "Studies: cases with their own values and checks (peak, settling, overshoot, RMS and more), Run all and a pass/fail grid that opens a failing run at its failure, baselines compared within stated tolerances, one bundle file that reruns anywhere, and a printable report; three example studies on motor drives; from the window, the command line or Python",
     "Drives in depth: spectrum and THD, space-vector PWM and dead time, inverter losses with junction temperature, induction-machine saturation and iron loss, and machine parameters from the nameplate",
     "A robot arm module: a two-link arm, smooth joint trajectories, computed-torque control, inverse kinematics and an animated view",
     "Flight: a rigid body with six degrees of freedom, the standard atmosphere, gravity, air data, aerodynamics, a propeller and engine and control-surface actuators, with the data of an invented light plane, the Datum Trainer; trim for level flight, climbs and turns with a table of the flight modes; wind, gusts and turbulence, an IMU, a GPS and an air-data sensor; the whole aircraft and an autopilot as masked blocks you can open; waypoint guidance; a 3D view of the aircraft flying its path; glide, cruise, autopilot and mission examples, the mission with its route built by a Python script and a study of mass and centre of gravity",
@@ -142,7 +142,7 @@
     {
       "v": "Phase 1: 0.8.1 → 0.8.7",
       "title": "Drive studies",
-      "when": "In progress: study files, checks, baselines, bundles and the Studies page done (0.8.1–0.8.5)",
+      "when": "In progress: study files, checks, baselines, bundles, the Studies page, the report and three example studies done (0.8.1–0.8.6)",
       "items": [
         "A study file of cases (overrides, initial conditions, input files) that runs the same from the command line, Python and the window",
         "Checks on signals (peak, RMS, settling time, overshoot, event order), each failure with its signal, time, limit and value",

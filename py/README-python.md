@@ -28,6 +28,8 @@ st.passed, st.failures                      # every check passed? the ones that 
 ds.Study("motor.dstudy").run(save_baseline=True)   # save these runs as the baseline (0.8.3)
 ds.Study("motor.dstudy").run(bundle="motor.dbundle") # one file another engineer can rerun (0.8.4)
 ds.Study("motor.dbundle").run().rerun["same"]        # the recorded verdict again?
+ds.Study("motor.dstudy").run(report="report.html")   # the report page (0.8.6)
+ds.Study("example:pmsm-shaft").run().passed          # a built-in example study
 ```
 
 Build a model from code (0.6.4), then save it and open it in the app:

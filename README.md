@@ -40,7 +40,7 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 ### In numbers
 
 <!-- facts:start (generated: cargo run -p datum-core --example support) -->
-**180 blocks** in 18 groups, **5 solvers** and **36 worked examples**. 136 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
+**180 blocks** in 18 groups, **5 solvers** and **37 worked examples**. 136 blocks have their own known-answer test, 13 more are checked inside a verified example and 0 more have unit tests only; see the [support matrix](docs/SUPPORT.md) for each block, solver and example, and what is planned.
 
 | Group | Blocks |
 | --- | --- |
@@ -77,6 +77,8 @@ datum-sim-cli check motor.dsim          # exit code 1 when the model has errors
 datum-sim-cli study motor.dstudy --out results   # a study's cases and checks; exit 1 when a check fails
 datum-sim-cli study motor.dstudy --save-baseline # keep these runs; later runs are compared with them
 datum-sim-cli study motor.dstudy --bundle motor.dbundle   # one file to rerun anywhere: study motor.dbundle
+datum-sim-cli study motor.dstudy --report report.html     # a printable page: verdict, checks, plots, provenance
+datum-sim-cli study example:pmsm-shaft                     # a built-in example study (also induction-start, inverter-heating)
 ```
 
 ```python

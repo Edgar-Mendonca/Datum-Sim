@@ -1,0 +1,41 @@
+{
+  "study": "PMSM drive: start, load step and stop",
+  "notes": "A 15 kW drive turns a load through a flexible shaft. The first three cases run one after another: the drive starts to 150 rad/s, takes a 50 N·m load and stops. The last case starts again with the switched inverter instead of its average model, from the same parameters, and must pass the same checks as the average start.",
+  "model": "example:pmsmshaft",
+  "inputs": {
+    "JL": { "unit": "kg·m²", "source": "specified", "ref": "load data sheet" },
+    "ks": { "unit": "N·m/rad", "source": "fitted", "ref": "shaft mode at 46 Hz, run-down test" },
+    "cs": { "unit": "N·m·s/rad", "source": "assumed", "ref": "about 5 % damping" },
+    "TL": { "unit": "N·m", "source": "specified", "ref": "duty point" }
+  },
+  "signals": ["Motor.ω", "Load speed", "Motor.T_e", "Shaft torque"],
+  "cases": [
+    { "name": "start", "notes": "No load: the speed loop brings motor and load to 150 rad/s.", "stop": 0.4,
+      "checks": [
+        { "signal": "Load speed", "kind": "settling", "target": 150, "band": 0.02, "max": 0.3, "unit": "s" },
+        { "signal": "Load speed", "kind": "overshoot", "target": 150, "max": 10 },
+        { "signal": "Motor.T_e", "kind": "peak", "max": 100, "unit": "N·m" },
+        { "signal": "Shaft torque", "kind": "peak", "max": 150, "unit": "N·m" }
+      ] },
+    { "name": "load step", "notes": "50 N·m comes on at 0.5 s; the load speed dips and recovers.", "from": "start", "stop": 0.7,
+      "checks": [
+        { "signal": "Load speed", "kind": "min", "interval": [0.5, 0.7], "min": 140, "unit": "rad/s" },
+        { "signal": "Load speed", "kind": "final", "min": 148.5, "max": 151.5, "unit": "rad/s" },
+        { "signal": "Shaft torque", "kind": "mean", "interval": [0.65, 0.7], "min": 48, "max": 52, "unit": "N·m" }
+      ] },
+    { "name": "stop", "notes": "The reference goes to zero with the load still on.", "from": "load step", "stop": 1, "set": { "wref": 0 },
+      "checks": [
+        { "signal": "Load speed", "kind": "final", "min": -1.5, "max": 1.5, "unit": "rad/s" },
+        { "signal": "Motor.T_e", "kind": "min", "min": -100, "unit": "N·m" }
+      ] },
+    { "name": "start, switched inverter", "notes": "The start again with the switched inverter at 10 kHz: the same checks as the average start.", "stop": 0.4,
+      "params": { "Inverter": { "model": "switched (PWM)" } },
+      "checks": [
+        { "signal": "Load speed", "kind": "settling", "target": 150, "band": 0.02, "max": 0.3, "unit": "s" },
+        { "signal": "Load speed", "kind": "overshoot", "target": 150, "max": 10 },
+        { "signal": "Motor.T_e", "kind": "peak", "max": 100, "unit": "N·m" },
+        { "signal": "Shaft torque", "kind": "peak", "max": 150, "unit": "N·m" },
+        { "signal": "Load speed", "kind": "final", "min": 148.5, "max": 151.5, "unit": "rad/s" }
+      ] }
+  ]
+}

@@ -43,6 +43,7 @@ fn all() -> Vec<Example> {
         Example { topic: "", id: "imdol", name: "Induction motor: direct-on-line start", what: "A 400 V, 11 kW squirrel-cage motor switched straight onto the mains, starting a fan: the inrush current, the torque and the run-up." },
         Example { topic: "", id: "imvf", name: "Induction motor: V/f speed control", what: "A variable-frequency supply built from blocks (angle integrator and inverse transforms) ramps the motor up with constant volts per hertz." },
         Example { topic: "", id: "pmsmfoc", name: "PMSM: field-oriented control with an inverter", what: "A 15 kW interior-magnet motor fed by a three-phase inverter: currents measured in abc, Clarke and Park transforms, current and speed loops." },
+        Example { topic: "", id: "pmsmshaft", name: "PMSM drive: flexible shaft and load", what: "The 15 kW field-oriented drive turns a load through a flexible shaft: start, a load step and a stop, with the shaft's mode ringing. Average or switched inverter from the same parameters; the drive study runs both." },
         Example { topic: "", id: "bldc", name: "BLDC motor speed control", what: "A 48 V brushless DC motor held at speed by a PI controller through a load step." },
         Example { topic: "", id: "syncmotor", name: "Synchronous motor on the grid (3.3 kV)", what: "A 1 MVA wound-field salient-pole motor on a 3.3 kV supply takes a load step: the rotor swings and the dampers settle it back to synchronous speed." },
         Example { topic: "", id: "dcseries", name: "DC series motor: traction start", what: "A 600 V series motor starts a heavy load as its voltage is ramped up: high torque at low speed." },
@@ -187,6 +188,7 @@ pub fn get(id: &str) -> Option<Model> {
         "imdol" => im_dol(),
         "imvf" => im_vf(),
         "pmsmfoc" => pmsm_foc(),
+        "pmsmshaft" => pmsm_shaft(),
         "bldc" => bldc(),
         "syncmotor" => sync_motor(),
         "dcseries" => dc_series(),
@@ -1785,6 +1787,110 @@ fn pmsm_foc() -> Model {
     b.w(m, 0, s1, 0);
     b.w(wr, 0, s1, 1);
     b.w(m, 1, s2, 0);
+    b.w(m, 2, s3, 0);
+    b.w(dm, 0, s4, 0);
+    b.w(dm, 1, s4, 1);
+    b.done()
+}
+
+/// The PMSM drive of `pmsm_foc` turning a load through a flexible shaft (0.8.6): the example
+/// the first drive study runs (start, load step, stop; average and switched inverter).
+fn pmsm_shaft() -> Model {
+    let mut b = B::new(
+        "PMSM drive: flexible shaft and load",
+        "The 15 kW field-oriented drive of the inverter example turns a load through a flexible shaft (a spring and a damper). The speed loop measures the motor and is tuned for the motor and load together; the shaft's own mode, near 46 Hz, rings when the load changes. The Inverter's model chooses average or switched PWM from the same parameters. Speed reference wref from 0.01 s; a load torque TL at tload.",
+        0.8,
+    );
+    b.var("pp", "4", "", "Pole pairs");
+    b.var("Jm", "0.03", "kg·m²", "Motor inertia");
+    b.var("JL", "0.1", "kg·m²", "Load inertia");
+    b.var("ks", "2000", "N·m/rad", "Shaft stiffness");
+    b.var("cs", "1", "N·m·s/rad", "Shaft damping");
+    b.var("Kt", "1.5*pp*0.4", "N·m/A", "Torque constant 1.5·p·ψ");
+    b.var("wc", "2000", "rad/s", "Current loop bandwidth");
+    b.var("ws", "60", "rad/s", "Speed loop bandwidth");
+    b.var("Vdc", "600", "V", "DC link voltage");
+    b.var("wref", "150", "rad/s", "Speed reference");
+    b.var("TL", "50", "N·m", "Load torque");
+    b.var("tload", "0.5", "s", "When the load torque comes on");
+    let wr = b.blk("Step", "Speed reference", 20.0, 40.0, &[("time", "0.01"), ("final", "wref")]);
+    let ew = b.blk("Sum", "", 120.0, 42.0, &[("signs", "+-")]);
+    let pw = b.blk("PID", "Speed PI", 180.0, 38.0, &[("P", "(Jm+JL)*ws/Kt"), ("I", "(Jm+JL)*ws/Kt*ws/4"), ("upper", "40"), ("lower", "-40")]);
+    let idr = b.blk("Constant", "i_d reference", 180.0, 130.0, &[("value", "0")]);
+    let eq = b.blk("Sum", "", 300.0, 42.0, &[("signs", "+-")]);
+    let ed = b.blk("Sum", "", 300.0, 132.0, &[("signs", "+-")]);
+    let pq = b.blk("PID", "i_q PI", 360.0, 38.0, &[("P", "0.004*wc"), ("I", "0.15*wc"), ("upper", "Vdc/2"), ("lower", "-Vdc/2")]);
+    let pd = b.blk("PID", "i_d PI", 360.0, 128.0, &[("P", "0.0025*wc"), ("I", "0.15*wc"), ("upper", "Vdc/2"), ("lower", "-Vdc/2")]);
+    let mx = b.blk("Mux", "", 480.0, 60.0, &[]);
+    let ip = b.blk("InvPark", "", 520.0, 60.0, &[]);
+    let ic = b.blk("InvClarke", "", 600.0, 60.0, &[]);
+    let gm = b.blk("Gain", "Modulation", 680.0, 60.0, &[("k", "2/Vdc")]);
+    let dc = b.blk("Constant", "DC link", 680.0, 140.0, &[("value", "Vdc")]);
+    let inv = b.blk("Inverter", "Inverter", 780.0, 70.0, &[("model", "average"), ("fc", "10000")]);
+    let m = b.motor("PMSM3", 1, "Motor", 900.0, 70.0, &[("J", "Jm")]);
+    let gp = b.blk("Gain", "p", 900.0, 220.0, &[("k", "pp")]);
+    b.flip(gp);
+    let cl = b.blk("Clarke", "", 700.0, 260.0, &[]);
+    b.flip(cl);
+    let pk = b.blk("Park", "", 600.0, 260.0, &[]);
+    b.flip(pk);
+    let dm = b.blk("Demux", "i_dq", 540.0, 250.0, &[]);
+    b.flip(dm);
+    // The shaft: twist rate ω_m − ω_L, twist angle, torque ks·twist + cs·rate.
+    let rate = b.blk("Sum", "Twist rate", 1060.0, 330.0, &[("signs", "+-")]);
+    let tw = b.blk("Integrator", "Twist", 1130.0, 300.0, &[]);
+    let gk = b.blk("Gain", "ks", 1210.0, 300.0, &[("k", "ks")]);
+    let gc = b.blk("Gain", "cs", 1210.0, 360.0, &[("k", "cs")]);
+    let ts = b.blk("Sum", "Shaft torque", 1290.0, 330.0, &[("signs", "++")]);
+    // The load: J_L·dω_L/dt = T_shaft − T_load.
+    let tl = b.blk("Step", "Load torque", 1290.0, 440.0, &[("time", "tload"), ("final", "TL")]);
+    let net = b.blk("Sum", "", 1370.0, 400.0, &[("signs", "+-")]);
+    let gj = b.blk("Gain", "1/JL", 1430.0, 400.0, &[("k", "1/JL")]);
+    let wl = b.blk("Integrator", "Load speed", 1500.0, 400.0, &[]);
+    let s1 = b.blk("Scope", "Speeds", 1620.0, 20.0, &[("n", "3")]);
+    let s2 = b.blk("Scope", "Torques", 1620.0, 120.0, &[("n", "2")]);
+    let s3 = b.blk("Scope", "Phase currents", 1620.0, 220.0, &[]);
+    let s4 = b.blk("Scope", "i_d, i_q", 420.0, 260.0, &[("n", "2")]);
+    b.w(wr, 0, ew, 0);
+    b.w(ew, 0, pw, 0);
+    b.w(pw, 0, eq, 0);
+    b.w(idr, 0, ed, 0);
+    b.w(eq, 0, pq, 0);
+    b.w(ed, 0, pd, 0);
+    b.w(pd, 0, mx, 0);
+    b.w(pq, 0, mx, 1);
+    b.w(mx, 0, ip, 0);
+    b.w(gp, 0, ip, 1);
+    b.w(ip, 0, ic, 0);
+    b.w(ic, 0, gm, 0);
+    b.w(gm, 0, inv, 0);
+    b.w(dc, 0, inv, 1);
+    b.w(inv, 0, m, 0);
+    b.w(ts, 0, m, 1);
+    b.w(m, 3, gp, 0);
+    b.w(m, 2, cl, 0);
+    b.w(cl, 0, pk, 0);
+    b.w(gp, 0, pk, 1);
+    b.w(pk, 0, dm, 0);
+    b.w(dm, 0, ed, 1);
+    b.w(dm, 1, eq, 1);
+    b.w(m, 0, ew, 1);
+    b.w(m, 0, rate, 0);
+    b.w(wl, 0, rate, 1);
+    b.w(rate, 0, tw, 0);
+    b.w(tw, 0, gk, 0);
+    b.w(rate, 0, gc, 0);
+    b.w(gk, 0, ts, 0);
+    b.w(gc, 0, ts, 1);
+    b.w(ts, 0, net, 0);
+    b.w(tl, 0, net, 1);
+    b.w(net, 0, gj, 0);
+    b.w(gj, 0, wl, 0);
+    b.w(m, 0, s1, 0);
+    b.w(wl, 0, s1, 1);
+    b.w(wr, 0, s1, 2);
+    b.w(m, 1, s2, 0);
+    b.w(ts, 0, s2, 1);
     b.w(m, 2, s3, 0);
     b.w(dm, 0, s4, 0);
     b.w(dm, 1, s4, 1);

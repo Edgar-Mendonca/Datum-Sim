@@ -73,7 +73,6 @@ export const FEATS: Feat[] = [
   f("mc", "simulate", "Studies", "0.21.1", "Monte Carlo", "sweep", "Run many times with parameters drawn from distributions; spread of the results."),
   f("sensi", "simulate", "Studies", "0.21.1", "Sensitivity", "specs", "Which parameters change a result most."),
   f("optim", "simulate", "Studies", "0.21.2", "Optimise and Fit", "plot", "Find parameters that meet goals, or that make the model match measured data."),
-  f("report", "results", "Export", "0.8.6", "Report", "report", "A study's cases, checks and plots in one printable report."),
 
   // ---- Phase 15: speed and scale (0.22.x → 0.23.0)
   f("fast", "simulate", "Solver", "0.22.1", "Fast Mode", "run", "A compiled run mode for big models."),

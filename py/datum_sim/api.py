@@ -335,19 +335,23 @@ class Study:
     same as `datum-sim-cli study` and the window run them."""
 
     def __init__(self, path, cli=None):
-        self.path = Path(path).resolve()
-        if not self.path.is_file():
+        # "example:ID": a built-in example study (0.8.6), e.g. "example:pmsm-shaft".
+        self.path = str(path) if str(path).startswith("example:") else Path(path).resolve()
+        if not isinstance(self.path, str) and not self.path.is_file():
             raise DatumSimError(f"No study file {self.path}")
         self._cli = cli
 
-    def run(self, case=None, signals=None, points=0, save_baseline=False, bundle=None):
+    def run(self, case=None, signals=None, points=0, save_baseline=False, bundle=None, report=None):
         """Run every case (or one, with the cases it starts from). Returns a StudyRun. When the study
         names a baseline, each case is also compared with it (kind "baseline" in `checks`).
         save_baseline=True saves these runs as the baseline instead (0.8.3). bundle="x.dbundle" also
-        writes a bundle; Study("x.dbundle").run() reruns one and compares its verdict (0.8.4)."""
+        writes a bundle; Study("x.dbundle").run() reruns one and compares its verdict (0.8.4).
+        report="x.html" saves the report page: verdict, checks, plots and provenance (0.8.6)."""
         q = {"path": str(self.path), "points": int(points), "save_baseline": bool(save_baseline)}
         if bundle is not None:
             q["bundle"] = str(Path(bundle).resolve())
+        if report is not None:
+            q["report"] = str(Path(report).resolve())
         if case is not None:
             q["case"] = case
         if signals:

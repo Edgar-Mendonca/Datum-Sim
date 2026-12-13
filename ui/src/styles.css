@@ -1166,5 +1166,9 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 .studyp td.err { color: var(--err-fg); }
 .studytext { width: 100%; min-height: 340px; font-size: 12px; }
 .studyp details.prov { margin-top: 10px; }
-.studyp .tbl.grid { width: 100%; }
-.studyp .tbl.grid tbody tr { cursor: pointer; }
+.studyp .tbl.sgrid { width: 100%; }
+.studyp .tbl.sgrid tbody tr { cursor: pointer; }
+.studyp .verdict .grow { flex: 1; }
+iframe.report { width: 100%; height: min(70vh, 760px); border: 1px solid var(--line); background: #fff; }
+.studyp .exstudy { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.studyp .exstudy:hover { border-color: var(--accent, var(--navy)); }

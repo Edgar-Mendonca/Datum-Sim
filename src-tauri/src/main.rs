@@ -1055,6 +1055,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             study::study_new,
             study::study_signals,
+            study::study_report,
+            study::study_examples,
             study::study_open,
             study::study_save,
             study::study_check,

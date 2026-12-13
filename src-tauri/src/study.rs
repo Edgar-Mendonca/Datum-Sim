@@ -20,6 +20,8 @@ pub struct Last {
     cases: Vec<(String, Arc<Results>)>,
     /// An opened bundle stays unpacked while it is the study shown.
     bundle: Option<Arc<bundle::Opened>>,
+    /// The last run's report page (0.8.6), made when the run ends.
+    report: String,
 }
 
 /// The study's folder: the study file's, else the open model's.
@@ -55,13 +57,21 @@ pub async fn study_open(app: AppHandle, st: State<'_, St>, path: Option<String>)
         let o = bundle::open(&p)?;
         let text = serde_json::to_string_pretty(&o.study).unwrap_or_default();
         let man = bundle::manifest_json(&o.manifest);
-        st.lock().study = Last { dir: o.dir.clone(), st: o.study.clone(), cases: vec![], bundle: Some(Arc::new(o)) };
+        st.lock().study = Last { dir: o.dir.clone(), st: o.study.clone(), cases: vec![], bundle: Some(Arc::new(o)), report: String::new() };
         return Ok(Some(json!({ "text": text, "path": p.display().to_string(), "bundle": man })));
     }
-    let text = std::fs::read_to_string(&p).map_err(|e| format!("Could not open {}: {e}", p.display()))?;
+    let text = study::text_of(&p)?;
     Study::parse(&text)?;
     st.lock().study.bundle = None;
-    Ok(Some(json!({ "text": text, "path": p.display().to_string(), "bundle": null })))
+    // An example study has no file of its own: Save asks where.
+    let path = (!p.to_string_lossy().starts_with("example:")).then(|| p.display().to_string());
+    Ok(Some(json!({ "text": text, "path": path, "bundle": null })))
+}
+
+/// The example studies: id, name and notes.
+#[tauri::command]
+pub fn study_examples() -> Value {
+    json!(study::examples().into_iter().map(|(id, name, notes)| json!({ "id": id, "name": name, "notes": notes })).collect::<Vec<_>>())
 }
 
 /// Save the study's text (checked first); without a path, ask where.
@@ -140,12 +150,33 @@ pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Op
     let mut sum = study::summary_json(&s, &runs, &Default::default());
     sum["then"] = extra;
     sum["model_open"] = json!(mpath.as_deref().is_some_and(|p| opened.is_none() && same(p)));
+    let report = datum_core::report::html(&s, &runs, &dir, &datum_core::report::now());
     let cases = runs.into_iter().filter_map(|c| c.results.ok().map(|r| (c.name, Arc::new(r)))).collect();
     let mut a = st.lock();
     a.study.dir = dir;
     a.study.st = s;
     a.study.cases = cases;
+    a.study.report = report;
     Ok(sum)
+}
+
+/// The last study run's report page; with `save`, written where the person chooses (returns the path).
+#[tauri::command]
+pub async fn study_report(app: AppHandle, st: State<'_, St>, save: Option<bool>) -> R<Value> {
+    let (html, name) = {
+        let a = st.lock();
+        (a.study.report.clone(), a.study.st.study.trim().to_string())
+    };
+    if html.is_empty() {
+        return Err("Run the study first: the report is made from its last run.".into());
+    }
+    if save != Some(true) {
+        return Ok(json!(html));
+    }
+    let name = format!("{} report.html", if name.is_empty() { "Study" } else { &name });
+    let Some(f) = app.dialog().file().add_filter("Web page", &["html"]).set_file_name(name).blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(Value::Null) };
+    std::fs::write(&f, html).map_err(|e| format!("Could not write {}: {e}", f.display()))?;
+    Ok(json!(f.display().to_string()))
 }
 
 /// Open a case of the last study run in the scopes: it becomes the current run (and is kept for

@@ -1,0 +1,29 @@
+{
+  "study": "Inverter heating",
+  "notes": "The 15 kW drive's inverter: conduction and switching losses heat the junction through a thermal network of 0.4 K/W in all. Three cases: rated load in a 40 °C cabinet, the same in a 55 °C cabinet, and an overload of 90 N·m in the hot cabinet. In steady state the junction should sit at the ambient plus 0.4 K/W times the loss, and below 125 °C.",
+  "model": "example:drivethermal",
+  "inputs": {
+    "Vdc": { "unit": "V", "source": "specified", "ref": "DC link rating" }
+  },
+  "signals": ["Junction temperature.T", "Inverter losses.P_loss", "Motor 15 kW.ω"],
+  "cases": [
+    { "name": "rated load, 40 °C", "stop": 2,
+      "checks": [
+        { "signal": "Inverter losses.P_loss", "kind": "mean", "interval": [1.9, 2], "min": 60, "max": 72, "unit": "W" },
+        { "signal": "Junction temperature.T", "kind": "final", "min": 64, "max": 68.8, "unit": "°C" },
+        { "signal": "Junction temperature.T", "kind": "peak", "max": 125, "unit": "°C" }
+      ] },
+    { "name": "rated load, 55 °C", "stop": 2,
+      "params": { "Junction temperature": { "Tamb": 55, "T0": 55 } },
+      "checks": [
+        { "signal": "Junction temperature.T", "kind": "final", "min": 79, "max": 83.8, "unit": "°C" },
+        { "signal": "Junction temperature.T", "kind": "peak", "max": 125, "unit": "°C" }
+      ] },
+    { "name": "overload, 55 °C", "notes": "90 N·m instead of 50: the losses roughly double.", "stop": 2,
+      "params": { "Junction temperature": { "Tamb": 55, "T0": 55 }, "Load torque": { "final": 90 } },
+      "checks": [
+        { "signal": "Junction temperature.T", "kind": "peak", "max": 125, "unit": "°C" },
+        { "signal": "Motor 15 kW.ω", "kind": "min", "interval": [0.3, 2], "min": 120, "unit": "rad/s" }
+      ] }
+  ]
+}

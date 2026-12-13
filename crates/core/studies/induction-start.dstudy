@@ -1,0 +1,31 @@
+{
+  "study": "Induction motor: direct-on-line start",
+  "notes": "An 11 kW, 400 V motor started straight on the mains with a fan on its shaft. Three cases: the rated fan, a heavier fan, and the rated fan on weak mains (360 V). Each checks the inrush current, the peak torque, the run-up time to 90 % of synchronous speed and the running speed.",
+  "model": "example:imdol",
+  "inputs": {
+    "Tn": { "unit": "N·m", "source": "specified", "ref": "fan curve at 1500 rpm" }
+  },
+  "signals": ["Motor 11 kW.ω", "Motor 11 kW.T_e", "Motor 11 kW.i_abc[1]"],
+  "cases": [
+    { "name": "rated fan", "stop": 0.6,
+      "checks": [
+        { "signal": "Motor 11 kW.i_abc[1]", "kind": "peak", "max": 160, "unit": "A" },
+        { "signal": "Motor 11 kW.T_e", "kind": "peak", "max": 220, "unit": "N·m" },
+        { "signal": "Motor 11 kW.ω", "kind": "cross", "level": 141.4, "dir": "up", "max": 0.35 },
+        { "signal": "Motor 11 kW.ω", "kind": "final", "min": 150, "max": 157.1, "unit": "rad/s" },
+        { "signal": "Motor 11 kW.i_abc[1]", "kind": "rms", "interval": [0.5, 0.6], "max": 25, "unit": "A" }
+      ] },
+    { "name": "heavier fan", "notes": "25 % more fan torque: a slower run-up, more slip.", "stop": 0.6, "set": { "Tn": 90 },
+      "checks": [
+        { "signal": "Motor 11 kW.ω", "kind": "cross", "level": 141.4, "dir": "up", "max": 0.35 },
+        { "signal": "Motor 11 kW.ω", "kind": "final", "min": 150, "max": 157.1, "unit": "rad/s" }
+      ] },
+    { "name": "weak mains", "notes": "The supply sags to 360 V: less inrush, but the torque falls with the square of the voltage.", "stop": 0.6,
+      "params": { "Mains 400 V": { "Vll": 360 } },
+      "checks": [
+        { "signal": "Motor 11 kW.i_abc[1]", "kind": "peak", "max": 160, "unit": "A" },
+        { "signal": "Motor 11 kW.ω", "kind": "cross", "level": 141.4, "dir": "up", "max": 0.4 },
+        { "signal": "Motor 11 kW.ω", "kind": "final", "min": 150, "max": 157.1, "unit": "rad/s" }
+      ] }
+  ]
+}

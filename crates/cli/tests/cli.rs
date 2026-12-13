@@ -185,6 +185,12 @@ fn study_baseline_save_and_compare() {
     let (c, so, e) = cli(&["study", f.to_str().unwrap()]);
     assert_eq!(c, 1, "{so}{e}");
     assert!(so.contains("Position baseline: first out of tolerance at 0.") && so.contains("FAIL"), "{so}");
+    // The report (0.8.6): the verdict, the failing comparison, and the signal drawn in the baseline's band.
+    let rf = dir.join("report.html");
+    let (c, so, e) = cli(&["study", f.to_str().unwrap(), "--report", rf.to_str().unwrap()]);
+    assert_eq!(c, 1, "{so}{e}");
+    let h = std::fs::read_to_string(&rf).unwrap();
+    assert!(so.contains("Wrote the report") && h.contains(">FAIL</span>") && h.contains("Position · baseline") && h.contains("class=\"env\"") && h.contains("Compared with the baseline in 'base'"), "{so}");
 }
 
 /// Bundles (0.8.4): written with --bundle, rerun from the file alone elsewhere to the same verdict;

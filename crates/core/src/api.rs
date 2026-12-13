@@ -470,6 +470,10 @@ impl Session {
                 if let Some(o) = out {
                     crate::bundle::write(&keep, &dir, &runs, Path::new(o))?;
                 }
+                let report = q.get("report").and_then(Value::as_str);
+                if let Some(rf) = report {
+                    std::fs::write(rf, crate::report::html(&st, &runs, &dir, &crate::report::now())).map_err(|e| format!("Could not write {rf}: {e}"))?;
+                }
                 let mut names: Vec<String> = q.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                 if names.is_empty() {
                     names = st.signals.clone();
@@ -480,7 +484,7 @@ impl Session {
                     let (same, words) = crate::bundle::compare_verdict(&o.manifest, &runs);
                     json!({ "recorded": crate::bundle::manifest_json(&o.manifest), "same": same, "words": words })
                 });
-                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "baseline_saved": saved, "bundle": out, "rerun": rerun, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
+                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "baseline_saved": saved, "bundle": out, "report": report, "rerun": rerun, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
             }
             "save" => {
                 self.save(Path::new(s("path")?))?;

@@ -175,6 +175,28 @@ impl Verdict {
     }
 }
 
+/// The example studies (0.8.6): id and text, each running a built-in example model.
+pub const EXAMPLES: [(&str, &str); 3] = [
+    ("pmsm-shaft", include_str!("../studies/pmsm-shaft.dstudy")),
+    ("induction-start", include_str!("../studies/induction-start.dstudy")),
+    ("inverter-heating", include_str!("../studies/inverter-heating.dstudy")),
+];
+
+/// A study file's text: from disk, or a built-in example ("example:ID").
+pub fn text_of(path: &Path) -> Result<String, String> {
+    let p = path.to_string_lossy();
+    if let Some(id) = p.strip_prefix("example:") {
+        let ids: Vec<&str> = EXAMPLES.iter().map(|e| e.0).collect();
+        return EXAMPLES.iter().find(|e| e.0 == id.trim()).map(|e| e.1.to_string()).ok_or_else(|| format!("No example study '{}'. Examples: {}", id.trim(), ids.join(", ")));
+    }
+    std::fs::read_to_string(path).map_err(|e| format!("Could not open {}: {e}", path.display()))
+}
+
+/// The example studies for a list: id, name, notes.
+pub fn examples() -> Vec<(String, String, String)> {
+    EXAMPLES.iter().filter_map(|(id, t)| Study::parse(t).ok().map(|s| (id.to_string(), s.study, s.notes))).collect()
+}
+
 impl Study {
     /// Read a study from its text, checking what can be checked without the model.
     pub fn parse(text: &str) -> Result<Study, String> {
@@ -219,9 +241,9 @@ impl Study {
         Ok(st)
     }
 
+    /// Read a study file, or a built-in example study ("example:ID", 0.8.6).
     pub fn load(path: &Path) -> Result<Study, String> {
-        let text = std::fs::read_to_string(path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
-        Study::parse(&text)
+        Study::parse(&text_of(path)?)
     }
 
     /// The study's model and the path it came from (none for an example).
@@ -460,6 +482,35 @@ pub fn slug(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The example studies (0.8.6) parse, run and pass every check; the switched inverter's start
+    /// agrees with the average model's within 1 %, and the junction settles at the ambient plus
+    /// R_th·P (0.4 K/W).
+    #[test]
+    fn example_studies_pass() {
+        assert_eq!(examples().len(), EXAMPLES.len());
+        let mut all = BTreeMap::new();
+        for (id, _) in EXAMPLES {
+            let st = Study::load(Path::new(&format!("example:{id}"))).unwrap();
+            let runs = run(&st, Path::new("."), None).unwrap();
+            let v = Verdict::of(&runs);
+            assert_eq!((v.failed, v.errors), (0, 0), "{id}: {}: {:?}", v.words(), runs.iter().flat_map(|r| r.checks.iter().filter(|c| !c.pass).map(|c| c.text.clone())).collect::<Vec<_>>());
+            assert!(v.passed >= 7, "{id}");
+            for r in runs {
+                for c in r.checks {
+                    all.insert(format!("{id}/{}/{}/{}", r.name, c.signal, c.kind), c.value.unwrap_or(f64::NAN));
+                }
+            }
+        }
+        let pair = |k: &str| (all[&format!("pmsm-shaft/start/{k}")], all[&format!("pmsm-shaft/start, switched inverter/{k}")]);
+        for k in ["Load speed/settling", "Motor.T_e/peak", "Shaft torque/peak"] {
+            let (a, b) = pair(k);
+            assert!((a - b).abs() <= 0.01 * a.abs(), "{k}: average {a}, switched {b}");
+        }
+        let (p, t) = (all["inverter-heating/rated load, 40 °C/Inverter losses.P_loss/mean"], all["inverter-heating/rated load, 40 °C/Junction temperature.T/final"]);
+        assert!((t - (40.0 + 0.4 * p)).abs() < 0.5, "T_j {t} against 40 + 0.4·{p}");
+        assert!(Study::load(Path::new("example:nope")).unwrap_err().contains("pmsm-shaft"));
+    }
 
     fn study(cases: &str) -> Study {
         Study::parse(&format!(r#"{{ "study": "msd", "model": "example:msd", "inputs": {{ "zeta": {{ "value": 0.2, "source": "specified", "ref": "test" }} }}, "cases": {cases} }}"#)).unwrap()

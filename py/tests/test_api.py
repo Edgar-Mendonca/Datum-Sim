@@ -118,6 +118,20 @@ class Build(unittest.TestCase):
 class Studies(unittest.TestCase):
     """A study file (0.8.1): the same numbers from Python as from the command line."""
 
+    def test_example_study_and_report(self):
+        """A built-in example study (0.8.6) runs by name; the report page is written."""
+        with tempfile.TemporaryDirectory() as d:
+            rf = os.path.join(d, "r.html")
+            st = ds.Study("example:induction-start").run(report=rf)
+            self.assertTrue(st.passed)
+            self.assertEqual(len(st.failures), 0)
+            with open(rf, encoding="utf-8") as f:
+                h = f.read()
+            self.assertIn(">PASS</span>", h)
+            self.assertIn("Induction motor: direct-on-line start", h)
+        with self.assertRaises(ds.DatumSimError):
+            ds.Study("example:nope").run()
+
     def test_study_matches_the_command_line(self):
         import json
         import subprocess

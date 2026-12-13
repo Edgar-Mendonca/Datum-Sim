@@ -22,6 +22,7 @@ USAGE
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
   datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline] [--bundle FILE]
+                    [--report FILE.html]
                                           run a study's cases (a .dstudy file) and their
                                           checks; with --out, one CSV per case and
                                           summary.json. Exit 0 all checks pass, 1 a check
@@ -31,7 +32,9 @@ USAGE
                                           --bundle FILE.dbundle writes one file with the
                                           model, study, inputs, baseline and results;
                                           study FILE.dbundle reruns it (exit 1 when the
-                                          verdict differs from the recorded one)
+                                          verdict differs from the recorded one).
+                                          --report FILE.html saves the report: verdict,
+                                          checks, plots with their limits, provenance
   datum-sim-cli serve                     JSON requests on standard input, one per line
   datum-sim-cli --version
 
@@ -73,10 +76,11 @@ struct Args {
     case: Option<String>,
     save_baseline: bool,
     bundle: Option<String>,
+    report: Option<String>,
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None };
+    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None, report: None };
     let mut i = 0;
     let val = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -116,6 +120,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--case" => a.case = Some(val(&mut i, f)?),
             "--save-baseline" => a.save_baseline = true,
             "--bundle" => a.bundle = Some(val(&mut i, f)?),
+            "--report" => a.report = Some(val(&mut i, f)?),
             "--values" => {
                 a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
@@ -374,6 +379,10 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
         let f = o.join("summary.json");
         std::fs::write(&f, serde_json::to_string_pretty(&study::summary_json(&st, &runs, &files)).unwrap_or_default()).map_err(|e| (2, format!("Could not write {}: {e}", f.display())))?;
         eprintln!("Wrote {} case file(s) and {}", runs.len() - failed, f.display());
+    }
+    if let Some(rf) = &a.report {
+        std::fs::write(rf, datum_core::report::html(&st, &runs, &dir, &datum_core::report::now())).map_err(|e| (2, format!("Could not write {rf}: {e}")))?;
+        println!("Wrote the report {rf}");
     }
     if let Some(bf) = &a.bundle {
         let man = bundle::write(&keep, &dir, &runs, Path::new(bf)).map_err(|e| (2, e))?;

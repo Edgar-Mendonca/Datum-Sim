@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-180 blocks in 18 groups: 136 verified, 13 in a verified example, 0 unit-tested, 31 shipped. 5 solvers, 36 worked examples, 99 verification tests.
+180 blocks in 18 groups: 136 verified, 13 in a verified example, 0 unit-tested, 31 shipped. 5 solvers, 37 worked examples, 99 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -331,6 +331,7 @@ Every example is run by the tests (`verify::examples_run`).
 | Induction motor: direct-on-line start (`imdol`) | Motors and drives | Verified | `verify::examples_run` |
 | Induction motor: V/f speed control (`imvf`) | Motors and drives | Verified | `verify::examples_run` |
 | PMSM: field-oriented control with an inverter (`pmsmfoc`) | Motors and drives | Verified | `verify::examples_run` |
+| PMSM drive: flexible shaft and load (`pmsmshaft`) | Motors and drives | Runs |  |
 | BLDC motor speed control (`bldc`) | Motors and drives | Verified | `verify::examples_run` |
 | Synchronous motor on the grid (3.3 kV) (`syncmotor`) | Motors and drives | Verified | `verify::examples_run` |
 | DC series motor: traction start (`dcseries`) | Motors and drives | Verified | `verify::examples_run` |
@@ -366,7 +367,6 @@ From the register of planned features (`ui/src/features.ts`) and the library's d
 
 | Release | Feature | What |
 | --- | --- | --- |
-| 0.8.6 | Report | A study's cases, checks and plots in one printable report. |
 | 0.9.2 | Model Check | Find unconnected ports, unit clashes, rate problems and loops before a run, with a click to each. |
 | 0.10.1 | FMU Import | Run another tool's FMU as a block. |
 | 0.10.1 | FMU block | Run a model exported by another tool (FMI standard). |
