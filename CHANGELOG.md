@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.4 — 2026-12-13
+
+Provenance and the bundle: every value a run used says where it came from, and one file holds everything another engineer needs to rerun a study.
+
+- **Provenance.** A study's inputs are marked measured, specified, fitted, assumed or default, each with a reference. Every case now records every value it used, with its unit, its source, its reference and who set it (the model, the setup script or the case). It appears in `summary.json` and in Python's `StudyRun.provenance`.
+- **Input files are hashed.** Each file a case reads is recorded with its SHA-256. A study can give a file as `{"file": …, "sha256": …}`, and a run then refuses that file if it has changed.
+- **The bundle** (`.dbundle`, from `datum-sim-cli study FILE --bundle OUT.dbundle`) is one zip file. It holds the study, the model, every file the model and the study read, the baseline, the results, the checks, and a manifest with each file's hash and the verdict.
+- **Rerun anywhere:** `datum-sim-cli study OUT.dbundle`. Every file is checked against its hash before anything runs, then the cases run and the verdict is compared with the recorded one (exit 1 if it differs). In Python: `ds.Study("x.dbundle").run().rerun`.
+- New libraries, recorded in NOTICE: zip (MIT) and sha2 (MIT or Apache-2.0).
+
 ## 0.8.3 — 2026-12-13
 
 Baselines: keep a study's runs as the reference and compare later runs with them, within tolerances you state.

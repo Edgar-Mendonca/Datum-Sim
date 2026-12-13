@@ -1,7 +1,8 @@
 //! datum-sim-cli: Datum Sim without the window. Run, check and sweep models from scripts, batch
 //! files and CI; `serve` speaks JSON lines for the Python API (py/datum_sim/api.py).
 //! Exit codes: 0 done, 1 the model has errors, 2 the command line is wrong. For `study`: 0 every
-//! check passed, 1 a check failed, 2 a case or check could not be done or the file is wrong.
+//! check passed, 1 a check failed (or a bundle's rerun differs from its recorded verdict), 2 a
+//! case or check could not be done or the file is wrong.
 
 use datum_core::api::{self, Session};
 use datum_core::compile;
@@ -20,13 +21,17 @@ USAGE
   datum-sim-cli info MODEL                blocks, parameters, variables, signals (JSON)
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
-  datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline]
+  datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline] [--bundle FILE]
                                           run a study's cases (a .dstudy file) and their
                                           checks; with --out, one CSV per case and
                                           summary.json. Exit 0 all checks pass, 1 a check
                                           fails, 2 something could not be done.
                                           --save-baseline saves the runs as the study's
-                                          baseline; later runs are compared with it
+                                          baseline; later runs are compared with it.
+                                          --bundle FILE.dbundle writes one file with the
+                                          model, study, inputs, baseline and results;
+                                          study FILE.dbundle reruns it (exit 1 when the
+                                          verdict differs from the recorded one)
   datum-sim-cli serve                     JSON requests on standard input, one per line
   datum-sim-cli --version
 
@@ -67,10 +72,11 @@ struct Args {
     values: Vec<f64>,
     case: Option<String>,
     save_baseline: bool,
+    bundle: Option<String>,
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false };
+    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None };
     let mut i = 0;
     let val = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -109,6 +115,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--var" => a.var = Some(val(&mut i, f)?),
             "--case" => a.case = Some(val(&mut i, f)?),
             "--save-baseline" => a.save_baseline = true,
+            "--bundle" => a.bundle = Some(val(&mut i, f)?),
             "--values" => {
                 a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
@@ -296,19 +303,32 @@ fn real_main() -> Result<(), (u8, String)> {
 /// Run a study file's cases (0.8.1) and their checks (0.8.2): a line per case and check; with
 /// --out, a CSV per case and summary.json. The exit code is the verdict's.
 fn study(a: &Args) -> Result<(), (u8, String)> {
-    use datum_core::study;
-    let file = a.pos.get(1).ok_or((2, "Give a study file (.dstudy)".to_string()))?;
+    use datum_core::{bundle, study};
+    let file = a.pos.get(1).ok_or((2, "Give a study file (.dstudy) or a bundle (.dbundle)".to_string()))?;
     if !a.set.is_empty() || !a.param.is_empty() || !a.sim.is_empty() {
         return Err((2, "A study takes its values and settings from the study file; edit its cases instead of using --set, --param or run settings.".into()));
     }
     let path = Path::new(file);
-    let mut st = study::Study::load(path).map_err(|e| (2, e))?;
+    // A bundle (0.8.4): unpacked into its own folder with every hash checked, then run from there.
+    let opened = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dbundle")) {
+        let o = bundle::open(path).map_err(|e| (2, e))?;
+        println!("Bundle '{}', made by Datum Sim {}: every file matches its hash.", o.manifest.study, o.manifest.engine);
+        Some(o)
+    } else {
+        None
+    };
+    if opened.is_some() && (a.save_baseline || a.bundle.is_some()) {
+        return Err((2, "A bundle reruns as it was made; open its study from a folder to change its baseline or make a new bundle.".into()));
+    }
+    let (mut st, dir) = match &opened {
+        Some(o) => (o.study.clone(), o.dir.clone()),
+        None => (study::Study::load(path).map_err(|e| (2, e))?, path.parent().map(Path::to_path_buf).unwrap_or_default()),
+    };
     // Saving a baseline runs without comparing with the old one.
     let keep = st.clone();
     if a.save_baseline {
         st.baseline.clear();
     }
-    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut b = a.clone();
     if b.signals.is_empty() {
         b.signals = st.signals.clone();
@@ -318,17 +338,16 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
     if let Some(o) = &out {
         std::fs::create_dir_all(o).map_err(|e| (2, format!("Could not make {}: {e}", o.display())))?;
     }
-    let mut cases = vec![];
+    let mut files = std::collections::BTreeMap::new();
     let mut failed = 0;
     for c in &runs {
-        let mut file = None;
         match &c.results {
             Ok(r) => {
                 println!("case '{}': ran from {} to {} s, {} time points, {} steps, {} events", c.name, c.start, r.t.last().cloned().unwrap_or(c.start), r.t.len(), r.stats.steps, r.stats.events);
                 if let Some(o) = &out {
                     let f = o.join(format!("{}.csv", study::slug(&c.name)));
                     write_results(r, &b, &f).map_err(|e| (2, format!("Case '{}': {e}", c.name)))?;
-                    file = Some(f.file_name().unwrap_or_default().to_string_lossy().into_owned());
+                    files.insert(c.name.clone(), f.file_name().unwrap_or_default().to_string_lossy().into_owned());
                 }
             }
             Err(e) => {
@@ -342,20 +361,6 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
         for k in &c.checks {
             println!("  {}", k.text);
         }
-        let mut v = study::case_json(c, &b.signals, 1);
-        if let Some(o) = v.as_object_mut() {
-            // The summary keeps what the run used, not its data (that is in the CSV).
-            if let Some(r) = o.remove("results") {
-                o.insert("stats".into(), r["stats"].clone());
-                o.insert("inputs".into(), r["inputs"].clone());
-            }
-            if let Ok(r) = &c.results {
-                o.insert("stop".into(), json!(r.t.last()));
-                o.insert("points".into(), json!(r.t.len()));
-            }
-            o.insert("file".into(), json!(file));
-        }
-        cases.push(v);
     }
     if a.save_baseline {
         let f = study::save_baseline(&keep, &dir, &runs).map_err(|e| (2, e))?;
@@ -366,16 +371,27 @@ fn study(a: &Args) -> Result<(), (u8, String)> {
     }
     let v = study::Verdict::of(&runs);
     if let Some(o) = &out {
-        let s = json!({ "study": st.study, "model": st.model, "engine": env!("CARGO_PKG_VERSION"), "verdict": v, "pass": v.code() == 0, "inputs": st.inputs, "cases": cases });
         let f = o.join("summary.json");
-        std::fs::write(&f, serde_json::to_string_pretty(&s).unwrap_or_default()).map_err(|e| (2, format!("Could not write {}: {e}", f.display())))?;
+        std::fs::write(&f, serde_json::to_string_pretty(&study::summary_json(&st, &runs, &files)).unwrap_or_default()).map_err(|e| (2, format!("Could not write {}: {e}", f.display())))?;
         eprintln!("Wrote {} case file(s) and {}", runs.len() - failed, f.display());
+    }
+    if let Some(bf) = &a.bundle {
+        let man = bundle::write(&keep, &dir, &runs, Path::new(bf)).map_err(|e| (2, e))?;
+        println!("Wrote the bundle {bf}: {} files, each with its SHA-256.", man.files.len() + 1);
     }
     let mut words = v.words();
     if failed > 0 {
         words += &format!("; {failed} of {} case(s) could not run", runs.len());
     }
-    match v.code() {
+    let mut code = v.code();
+    if let Some(o) = &opened {
+        let (same, w) = bundle::compare_verdict(&o.manifest, &runs);
+        println!("{w}");
+        if !same {
+            code = code.max(1);
+        }
+    }
+    match code {
         0 => {
             println!("{words}");
             Ok(())

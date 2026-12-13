@@ -7,6 +7,7 @@
 pub mod api;
 pub mod baseline;
 pub mod blocks;
+pub mod bundle;
 pub mod checks;
 pub mod compile;
 pub mod discrete;

@@ -76,6 +76,7 @@ datum-sim-cli sweep motor.dsim --var Kp --values 50,100,150 --out runs
 datum-sim-cli check motor.dsim          # exit code 1 when the model has errors
 datum-sim-cli study motor.dstudy --out results   # a study's cases and checks; exit 1 when a check fails
 datum-sim-cli study motor.dstudy --save-baseline # keep these runs; later runs are compared with them
+datum-sim-cli study motor.dstudy --bundle motor.dbundle   # one file to rerun anywhere: study motor.dbundle
 ```
 
 ```python

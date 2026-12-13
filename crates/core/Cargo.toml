@@ -1,6 +1,6 @@
 [package]
 name = "datum-core"
-version = "0.8.3"
+version = "0.8.4"
 license = "MIT"
 edition = "2021"
 description = "Datum Sim engine: model, edit operations, block library, compiler, solvers and results."
@@ -9,3 +9,5 @@ description = "Datum Sim engine: model, edit operations, block library, compiler
 roxmltree = "0.20"
 serde.workspace = true
 serde_json.workspace = true
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+sha2 = "0.10"

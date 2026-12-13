@@ -22,4 +22,8 @@ assets/robots/LICENSE-collection):
 - the 7-joint arm: the manufacturer's ROS description (Apache License 2.0; assets/robots/arm7/LICENSE).
 Their meshes are in ui/public/robots.
 
+Study bundles (0.8.4): the engine writes and reads .dbundle files with zip (MIT; only its deflate
+support, through flate2 (MIT or Apache-2.0) and zlib-rs (Zlib)) and hashes their files with sha2
+(MIT or Apache-2.0, the RustCrypto project).
+
 Product and file-format names are trademarks of their owners and are used only to describe file compatibility.

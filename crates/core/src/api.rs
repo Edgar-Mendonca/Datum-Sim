@@ -447,25 +447,40 @@ impl Session {
                 let out: Result<Vec<Value>, String> = values.iter().zip(runs.iter()).map(|(v, r)| Ok(json!({ "value": v, "results": results_json(r, &names, points)? }))).collect();
                 Ok(json!({ "var": var, "runs": out? }))
             }
-            // A study file's cases (0.8.1); the study names its own model.
+            // A study file's cases (0.8.1); the study names its own model. A bundle (.dbundle,
+            // 0.8.4) is unpacked with its hashes checked, run, and its verdict compared.
             "study" => {
                 let path = Path::new(s("path")?);
-                let mut st = crate::study::Study::load(path)?;
-                let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
+                let opened = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dbundle")) { Some(crate::bundle::open(path)?) } else { None };
+                let (mut st, dir) = match &opened {
+                    Some(o) => (o.study.clone(), o.dir.clone()),
+                    None => (crate::study::Study::load(path)?, path.parent().map(Path::to_path_buf).unwrap_or_default()),
+                };
                 let save = q.get("save_baseline").and_then(Value::as_bool).unwrap_or(false);
+                let out = q.get("bundle").and_then(Value::as_str);
+                if opened.is_some() && (save || out.is_some()) {
+                    return Err("A bundle reruns as it was made; open its study from a folder to change its baseline or make a new bundle.".into());
+                }
                 let keep = st.clone();
                 if save {
                     st.baseline.clear();
                 }
                 let runs = crate::study::run(&st, &dir, q.get("case").and_then(Value::as_str))?;
                 let saved = if save { Some(crate::study::save_baseline(&keep, &dir, &runs)?) } else { None };
+                if let Some(o) = out {
+                    crate::bundle::write(&keep, &dir, &runs, Path::new(o))?;
+                }
                 let mut names: Vec<String> = q.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                 if names.is_empty() {
                     names = st.signals.clone();
                 }
                 let points = q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize;
                 let v = crate::study::Verdict::of(&runs);
-                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "baseline_saved": saved, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
+                let rerun = opened.as_ref().map(|o| {
+                    let (same, words) = crate::bundle::compare_verdict(&o.manifest, &runs);
+                    json!({ "recorded": crate::bundle::manifest_json(&o.manifest), "same": same, "words": words })
+                });
+                Ok(json!({ "study": st.study, "model": st.model, "inputs": st.inputs, "verdict": v, "pass": v.code() == 0, "baseline_saved": saved, "bundle": out, "rerun": rerun, "cases": runs.iter().map(|c| crate::study::case_json(c, &names, points)).collect::<Vec<_>>() }))
             }
             "save" => {
                 self.save(Path::new(s("path")?))?;

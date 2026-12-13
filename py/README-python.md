@@ -26,6 +26,8 @@ st["load step"]["Speed"]                    # a case's Results
 st.notes["load step"], st.errors            # where it started; cases that could not run
 st.passed, st.failures                      # every check passed? the ones that did not (0.8.2)
 ds.Study("motor.dstudy").run(save_baseline=True)   # save these runs as the baseline (0.8.3)
+ds.Study("motor.dstudy").run(bundle="motor.dbundle") # one file another engineer can rerun (0.8.4)
+ds.Study("motor.dbundle").run().rerun["same"]        # the recorded verdict again?
 ```
 
 Build a model from code (0.6.4), then save it and open it in the app:

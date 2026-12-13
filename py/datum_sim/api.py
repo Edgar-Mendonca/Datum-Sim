@@ -303,6 +303,12 @@ class StudyRun:
         self.verdict = d.get("verdict", {})
         self.passed = bool(d.get("pass", False))
         self.baseline_saved = d.get("baseline_saved")
+        # Provenance (0.8.4): every value each case used, with its source and reference, and the
+        # input files it read with their SHA-256. A bundle's rerun: `rerun` {recorded, same, words}.
+        self.provenance = {c["name"]: c.get("provenance", []) for c in d["cases"]}
+        self.files = {c["name"]: c.get("files", []) for c in d["cases"]}
+        self.bundle = d.get("bundle")
+        self.rerun = d.get("rerun")
 
     def __getitem__(self, case):
         if case in self.errors:
@@ -325,8 +331,8 @@ class StudyRun:
 
 
 class Study:
-    """A study file (.dstudy, 0.8.1): cases to run on one model, the same as
-    `datum-sim-cli study` and the window run them."""
+    """A study file (.dstudy, 0.8.1) or a bundle (.dbundle, 0.8.4): cases to run on one model, the
+    same as `datum-sim-cli study` and the window run them."""
 
     def __init__(self, path, cli=None):
         self.path = Path(path).resolve()
@@ -334,11 +340,14 @@ class Study:
             raise DatumSimError(f"No study file {self.path}")
         self._cli = cli
 
-    def run(self, case=None, signals=None, points=0, save_baseline=False):
+    def run(self, case=None, signals=None, points=0, save_baseline=False, bundle=None):
         """Run every case (or one, with the cases it starts from). Returns a StudyRun. When the study
         names a baseline, each case is also compared with it (kind "baseline" in `checks`).
-        save_baseline=True saves these runs as the baseline instead (0.8.3)."""
+        save_baseline=True saves these runs as the baseline instead (0.8.3). bundle="x.dbundle" also
+        writes a bundle; Study("x.dbundle").run() reruns one and compares its verdict (0.8.4)."""
         q = {"path": str(self.path), "points": int(points), "save_baseline": bool(save_baseline)}
+        if bundle is not None:
+            q["bundle"] = str(Path(bundle).resolve())
         if case is not None:
             q["case"] = case
         if signals:

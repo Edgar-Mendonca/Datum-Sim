@@ -175,6 +175,14 @@ class Studies(unittest.TestCase):
             st = ds.Study(path).run()
             self.assertTrue(st.passed, st.failures)
             self.assertEqual({k["kind"] for k in st.checks["step"]}, {"baseline"})
+            # Bundles (0.8.4): written, then rerun from the file to the recorded verdict.
+            bundle = os.path.join(d, "msd.dbundle")
+            made = ds.Study(path).run(bundle=bundle)
+            self.assertTrue(os.path.isfile(bundle) and made.bundle)
+            self.assertEqual({p["source"] for p in made.provenance["step"]}, {"default"})
+            again = ds.Study(bundle).run()
+            self.assertTrue(again.rerun["same"], again.rerun["words"])
+            np.testing.assert_array_equal(again["step"]["Position"], made["step"]["Position"])
             study["cases"].append({"name": "broken", "set": {"nope": 1}})
             with open(path, "w", encoding="utf-8") as f:
                 json.dump(study, f)

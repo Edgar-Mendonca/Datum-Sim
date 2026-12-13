@@ -186,3 +186,36 @@ fn study_baseline_save_and_compare() {
     assert_eq!(c, 1, "{so}{e}");
     assert!(so.contains("Position baseline: first out of tolerance at 0.") && so.contains("FAIL"), "{so}");
 }
+
+/// Bundles (0.8.4): written with --bundle, rerun from the file alone elsewhere to the same verdict;
+/// a bundle cannot save a baseline.
+#[test]
+fn study_bundle_reruns_elsewhere() {
+    let dir = tmp("bundle");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("b.dstudy");
+    std::fs::write(&f, r#"{ "study": "Spring", "model": "example:msd", "signals": ["Position"],
+        "inputs": { "k": { "value": 10, "unit": "N/m", "source": "measured", "ref": "bench test 3" } },
+        "cases": [ { "name": "step", "stop": 5, "checks": [ { "signal": "Position", "kind": "peak", "max": 1.4, "unit": "m" } ] } ] }"#).unwrap();
+    let bf = dir.join("b.dbundle");
+    let out = dir.join("out");
+    let (c, so, e) = cli(&["study", f.to_str().unwrap(), "--bundle", bf.to_str().unwrap(), "--out", out.to_str().unwrap()]);
+    assert_eq!(c, 1, "the peak check fails on purpose: {so}{e}");
+    assert!(so.contains("Wrote the bundle") && bf.exists(), "{so}");
+    // Provenance in the summary: k measured, with its reference; the others default.
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(out.join("summary.json")).unwrap()).unwrap();
+    let prov = v["cases"][0]["provenance"].as_array().unwrap();
+    assert!(prov.iter().any(|p| p["name"] == "k" && p["source"] == "measured" && p["ref"] == "bench test 3" && p["unit"] == "N/m"), "{prov:?}");
+    assert!(prov.iter().any(|p| p["name"] == "zeta" && p["source"] == "default"));
+    let away = tmp("bundle-away");
+    let _ = std::fs::remove_dir_all(&away);
+    std::fs::create_dir_all(&away).unwrap();
+    std::fs::copy(&bf, away.join("b.dbundle")).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let (c, so, e) = cli(&["study", away.join("b.dbundle").to_str().unwrap()]);
+    assert_eq!(c, 1, "{so}{e}");
+    assert!(so.contains("every file matches its hash") && so.contains("The rerun gives the recorded verdict (0 check(s) passed, 1 failed)"), "{so}");
+    let (c, _, e) = cli(&["study", away.join("b.dbundle").to_str().unwrap(), "--save-baseline"]);
+    assert!(c == 2 && e.contains("reruns as it was made"), "{e}");
+}

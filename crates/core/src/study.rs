@@ -69,12 +69,51 @@ pub struct Case {
     pub set: BTreeMap<String, Value>,
     /// Block parameters by block path: {"Load": {"final": 10}}.
     pub params: BTreeMap<String, BTreeMap<String, Value>>,
-    /// Input files by block path (a From file block), relative to the study file.
-    pub files: BTreeMap<String, String>,
+    /// Input files by block path (a From file block), relative to the study file; with a SHA-256
+    /// the file must still be the one the study was made with (0.8.4).
+    pub files: BTreeMap<String, FileRef>,
     /// Start where this case ended ("start"), or at a saved operating point ("op:Cruise").
     pub from: String,
     /// Checks on the results (0.8.2).
     pub checks: Vec<Check>,
+}
+
+/// An input file: its path, or {"file": path, "sha256": "…"}.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum FileRef {
+    Path(String),
+    Hashed { file: String, sha256: String },
+}
+
+impl FileRef {
+    pub fn path(&self) -> &str {
+        match self {
+            FileRef::Path(p) | FileRef::Hashed { file: p, .. } => p,
+        }
+    }
+}
+
+/// Where one value a run used came from (0.8.4): the study's source and reference for it
+/// ("default" for the model's own values not listed among the study's inputs), and who set it
+/// for this run ("model", "setup" or "run": the case's own override).
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Prov {
+    pub name: String,
+    pub value: String,
+    pub unit: String,
+    pub source: String,
+    #[serde(rename = "ref")]
+    pub reference: String,
+    pub set_by: String,
+}
+
+/// An input file a case read, with its hash.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct UsedFile {
+    pub block: String,
+    pub file: String,
+    pub sha256: String,
 }
 
 /// What running one case gave.
@@ -87,12 +126,17 @@ pub struct CaseRun {
     pub notes: Vec<String>,
     /// Its checks, measured on its results (none when it could not run).
     pub checks: Vec<CheckResult>,
+    /// Every value the run used, with its source (0.8.4).
+    pub provenance: Vec<Prov>,
+    /// The input files it read, hashed.
+    pub files: Vec<UsedFile>,
     end: Option<(f64, Vec<f64>)>,
 }
 
 /// A study's verdict: how many checks passed and failed, and how many things could not be done
 /// (a case that did not run, a check that could not be measured).
-#[derive(Clone, Copy, Debug, Default, Serialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct Verdict {
     pub passed: usize,
     pub failed: usize,
@@ -231,7 +275,7 @@ pub fn run(st: &Study, dir: &Path, only: Option<&str>) -> Result<Vec<CaseRun>, S
     let mut out: Vec<CaseRun> = vec![];
     for i in st.plan(only)? {
         let c = &st.cases[i];
-        let mut done = run_case(&base, c, dir, &out);
+        let mut done = run_case(&base, c, dir, &out, &st.inputs);
         if let (Some(saved), Ok(r)) = (&saved, &done.results) {
             match saved {
                 Ok(s) => {
@@ -260,9 +304,11 @@ pub fn save_baseline(st: &Study, dir: &Path, runs: &[CaseRun]) -> Result<PathBuf
     Ok(folder)
 }
 
-fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun {
+fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &BTreeMap<String, Input>) -> CaseRun {
     let name = c.name.trim().to_string();
     let mut notes = vec![];
+    let mut used = vec![];
+    let mut units: BTreeMap<String, String> = BTreeMap::new();
     let r = (|| -> Result<(f64, Results, Vec<f64>), String> {
         let mut s = Session::with(base.doc.m.clone(), base.path());
         let mut over = BTreeMap::new();
@@ -283,11 +329,19 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun
             }
         }
         for (b, f) in &c.files {
-            let p = dir.join(f);
-            if !p.is_file() {
-                return Err(format!("{b}: the input file {} was not found.", p.display()));
+            let p = dir.join(f.path());
+            let bytes = std::fs::read(&p).map_err(|e| format!("{b}: the input file {} could not be read: {e}", p.display()))?;
+            let h = crate::bundle::sha256_hex(&bytes);
+            if let FileRef::Hashed { sha256, .. } = f {
+                if !sha256.eq_ignore_ascii_case(&h) {
+                    return Err(format!("{b}: the input file {} has changed since the study was made (its SHA-256 is {h}, the study expects {sha256}).", f.path()));
+                }
             }
+            used.push(UsedFile { block: b.clone(), file: f.path().to_string(), sha256: h });
             s.set_param(b, "file", &p.to_string_lossy())?;
+        }
+        for v in &s.doc.m.vars {
+            units.insert(v.name.clone(), v.unit.clone());
         }
         if let Some(v) = &c.sim {
             s.set_sim(v)?;
@@ -337,9 +391,20 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun
         Ok((t0, res, x)) => {
             let end = res.t.last().map(|t| (*t, x));
             let checks = checks::run_checks(&c.checks, &res);
-            CaseRun { name, start: t0, results: Ok(res), notes, checks, end }
+            let provenance = res.inputs.vars.iter().map(|v| {
+                let i = inputs.get(&v.name);
+                Prov {
+                    name: v.name.clone(),
+                    value: v.value.clone(),
+                    unit: units.get(&v.name).cloned().unwrap_or_default(),
+                    source: i.map(|i| i.source.clone()).filter(|s| !s.is_empty()).unwrap_or_else(|| "default".into()),
+                    reference: i.map(|i| i.reference.clone()).unwrap_or_default(),
+                    set_by: v.from.to_string(),
+                }
+            }).collect();
+            CaseRun { name, start: t0, results: Ok(res), notes, checks, provenance, files: used, end }
         }
-        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, checks: vec![], end: None },
+        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, checks: vec![], provenance: vec![], files: used, end: None },
     }
 }
 
@@ -347,11 +412,33 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun]) -> CaseRun
 pub fn case_json(c: &CaseRun, signals: &[String], points: usize) -> Value {
     match &c.results {
         Ok(r) => match api::results_json(r, signals, points) {
-            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "checks": c.checks, "results": v }),
+            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "checks": c.checks, "provenance": c.provenance, "files": c.files, "results": v }),
             Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
         },
         Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
     }
+}
+
+/// The study's summary (what `summary.json` holds): the verdict, the inputs, and per case what it
+/// used, its checks and provenance, without its data.
+pub fn summary_json(st: &Study, runs: &[CaseRun], files: &BTreeMap<String, String>) -> Value {
+    let v = Verdict::of(runs);
+    let cases: Vec<Value> = runs.iter().map(|c| {
+        let mut j = case_json(c, &[], 1);
+        if let Some(o) = j.as_object_mut() {
+            if let Some(r) = o.remove("results") {
+                o.insert("stats".into(), r["stats"].clone());
+                o.insert("inputs".into(), r["inputs"].clone());
+            }
+            if let Ok(r) = &c.results {
+                o.insert("stop".into(), json!(r.t.last()));
+                o.insert("points".into(), json!(r.t.len()));
+            }
+            o.insert("file".into(), json!(files.get(&c.name)));
+        }
+        j
+    }).collect();
+    json!({ "study": st.study, "model": st.model, "engine": env!("CARGO_PKG_VERSION"), "verdict": v, "pass": v.code() == 0, "inputs": st.inputs, "cases": cases })
 }
 
 /// A file name for a case ("load step" → "load-step").
