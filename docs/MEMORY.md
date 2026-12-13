@@ -815,3 +815,4 @@
 - **Help**: the Flight card ends with the limits. UI check.
 - site.json: Flight done, Drive studies next; highlights for the event resolution, the records' meaning and `.m` import.
 - **Next:** stage DS, drive studies. It opens with `docs/PLAN-study.md` and questions (PLAN-0.8 §3 step 3 holds the agreed shape: case file and command line first, checks, tolerant comparison, a bundle, first study a PMSM with a flexible shaft and load).
+- 0.8.0 released (CI and the release build green, first time). The installed Windows app's smoke test passed all 9 steps, the Mission flight included (release run 49069443911).
