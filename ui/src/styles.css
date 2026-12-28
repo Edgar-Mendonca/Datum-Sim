@@ -1182,3 +1182,8 @@ pre.trustcode { max-height: 300px; overflow: auto; background: var(--panel); bor
 .runrep table.rtl { max-height: 320px; }
 .runrep .rtl tbody tr { cursor: pointer; }
 .runrep .rby tr.sel td { background: var(--line2); }
+.blk .brate { font: 600 9.5px var(--mono); fill: var(--rate); }
+.wsize line { stroke: var(--text); stroke-width: 1.2; }
+.wsize text { font: 600 9.5px var(--mono); fill: var(--muted); }
+.page h2.ih { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.page .ratesum { max-width: 360px; }

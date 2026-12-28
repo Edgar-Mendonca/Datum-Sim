@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 — 2026-12-28
+
+Rates and sizes on the diagram, and Model Check.
+
+- **Each block's rate is written above it** while Sample times is on (the clock button above the diagram): "1 ms", "100 µs", "const." or "mixed". The colours stay, and the legend uses the same words.
+- **Wires carrying more than one value show their size**, with a slash and the number of values.
+- **Simulate › Model Check** checks the model, turns the rates and sizes on, and lists what it found in Issues. That includes a new Rates section: how many blocks run at each rate, and the blocks fed by several rates, with a click to each.
+
 ## 0.9.1 — 2026-12-28
 
 The run report: what the solver did and why.

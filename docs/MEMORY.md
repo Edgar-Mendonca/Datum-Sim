@@ -273,6 +273,7 @@
 | 0.8.10 | Audit fixes III: an unknown solver is a compile error (`compile_with`); `Model.repaired` (never saved) lists what reading a file repaired (ids, dropped wires, run times, step and tolerances), shown as warnings by every check and once when the window opens the file; ids above u32::MAX/2 refused | ✅ |
 | 0.9.0 | Phase 1 closed (0.8.1–0.8.10); `docs/PLAN-0.9.md` (phase 2 with defaults, built overnight on the user's word) | ✅ |
 | 0.9.1 | Run report: `solve::Hooks::event` (which switching functions crossed, and which way), `Results.events` (first `MAX_EVENTS` = 10 000, `events_dropped`), `Results.rates` (each block's rate in words), `compile::RunReport::of` (settings, stats, by-block counts, notes on rejected steps and chattering); CLI `run --run-report FILE.json`, the `run` request's `report`, Python `Results.report`; the window's `run_report` command and `ui/src/runreport.tsx` (Results › Run Report, the RUN chip) | ✅ |
+| 0.9.2 | Rates and sizes: `RateView.words` (`time_words`; "const.", "mixed"; empty when continuous) and `RateView.outs` (each output's width, leaf blocks); the diagram writes the words above blocks and a slash with the size on wires carrying more than one value, while Sample times is on; Simulate › Model Check (`C.modelCheck`: check, Sample times on, Issues) and a Rates section in Issues (blocks fed by several rates, a count per rate); the planned "Model Check" entry removed. Issues already selected their block (0.1) | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -940,4 +941,10 @@
 - **RunReport:** `compile::RunReport::of(&Results)` is the one owner of the words. Notes: more than a quarter of the steps rejected (at least 100 tried); a block with at least 1000 events or more than 10⁴ per second ("chattering"); dropped events; a cut-off log; a stopped run. `time_words` and `rate_words` ("every 250 ms").
 - **Window:** Results › Run Report and the RUN chip open it. Events by block, with "Only these"; the timeline shows the first 500; clicking an event closes the page and opens the scopes with cursor A at its time (`scopeFocus`).
 - Tests: `verify::event_timeline` (a 1 Hz sine into a ±0.5 relay switches at 1/12, 7/12, 13/12 and 19/12 s, each to 1e-9), `cli::run_report_lists_the_events`, the Python `RunReport` test, UI check 13i. Real-app check: the thermostat's 11 relay events.
+
+### 2026-12-28: 0.9.2 (rates and sizes on the diagram, Model Check)
+- `rate_view` now carries `words` and `outs`, so the window only draws. The legend reads "Every 100 µs".
+- Model Check: the planned register's description promised unit clashes; those are not built (there is no unit checking yet). The help says what it does find: Check's errors and warnings, rates, sizes, and blocks fed by several rates.
+- Real-app check: the digital PMSM shows "1 ms", "100 µs", "mixed" and "const." above blocks and /3 and /2 on its vector wires. It found unnamed blocks (Sums) listed blank in Issues › Rates, now "Sum (no name)", and an unsorted rate summary, now continuous first, then fastest first.
+- Tests: `api::tests::rates_and_sizes_for_the_diagram`, UI check 13j.
 

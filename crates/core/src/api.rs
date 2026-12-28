@@ -587,6 +587,21 @@ mod tests {
         assert!(s.handle(&json!({ "cmd": "run", "stop": 1 })).is_err());
     }
 
+    /// 0.9.2: the diagram's rates and sizes: a hold sampling every 1 ms reads "1 ms"; a three-input
+    /// Mux's wire carries 3 values; a continuous block has no words.
+    #[test]
+    fn rates_and_sizes_for_the_diagram() {
+        let s = built(&[("Sine", "S", json!({})), ("ZOH", "H", json!({ "ts": 0.001 })), ("Constant", "C", json!({})), ("Mux", "M", json!({ "n": 3 })), ("Scope", "Sc", json!({}))],
+            &[("S", "H", false), ("H", "M", false), ("S", "M:2", false), ("C", "M:3", false), ("M", "Sc", false)]);
+        let sim = crate::compile::compile(&s.doc.m, None, &BTreeMap::new()).unwrap();
+        let v = crate::compile::rate_view(&s.doc.m, &sim);
+        let of = |n: &str| { let id = s.doc.m.root.blocks.iter().find(|b| b.name == n).unwrap().id; v.iter().find(|r| r.id == id).unwrap().clone() };
+        assert_eq!((of("H").rate, of("H").words.as_str()), ("discrete", "1 ms"));
+        assert_eq!((of("S").words.as_str(), of("C").words.as_str()), ("", "const."));
+        assert_eq!(of("M").outs, vec![3]);
+        assert_eq!(of("S").outs, vec![1]);
+    }
+
     /// 0.8.8 (audit SIM-03): past the log's limit the run still reaches its stop time and says so;
     /// checks on the cut-off log are not judged.
     #[test]

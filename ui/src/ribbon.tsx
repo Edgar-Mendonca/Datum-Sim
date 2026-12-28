@@ -150,6 +150,7 @@ export const Ribbon = () => (
       <G l="Pacing" h="live"><div class="rfields"><label>Speed <select class="pacesel" value={String(out()?.sim.pace ?? 0)} onChange={e => { const v = +e.currentTarget.value; C.setSim("pace", v); if (running()) invoke("run_pace", { pace: v }).catch(() => {}); }}>
         <option value="0">As fast as possible</option><option value="0.1">×0.1 real time</option><option value="0.5">×0.5 real time</option><option value="1">Real time</option><option value="2">×2 real time</option><option value="10">×10 real time</option></select></label></div></G>
       <G l="Live" h="live"><B big i="var" l="Live Tuning" on={liveOpen()} run={() => setLiveOpen(!liveOpen())} title="Sliders for tunable variables: move one while the model runs" /></G>
+      <G l="Check" h="modelcheck"><B big i="verify" l="Model Check" run={C.modelCheck} title="Check the model, show each block's rate and the signal sizes on the diagram, and list what was found, with a click to each" /></G>
       <PlannedGroups tab="simulate" />
     </Show>
     {/* Analyze: why does it behave so, and how to make it better. */}

@@ -41,7 +41,6 @@ export const FEATS: Feat[] = [
   f("ttable", "model", "Logic", "0.13.3", "Truth Table", "sub", "Decisions written as a table of conditions and actions."),
 
   // ---- Phase 2: diagnostics (0.9.x → 0.10.0)
-  f("mcheck", "simulate", "Check", "0.9.2", "Model Check", "specs", "Find unconnected ports, unit clashes, rate problems and loops before a run, with a click to each."),
 
   // ---- Phase 7: signal processing (0.14.x → 0.15.0)
   f("spec", "analyze", "Signal Processing", "0.14.1", "Spectrum Analyser", "plot", "The spectrum of a signal while the model runs: FFT and power spectra with windows."),

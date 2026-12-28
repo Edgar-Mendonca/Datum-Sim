@@ -999,6 +999,10 @@ pub struct RateView {
     pub id: u32,
     pub rate: &'static str,
     pub ts: f64,
+    /// The rate in words for the diagram (0.9.2): "1 ms", "const.", "mixed"; empty when continuous.
+    pub words: String,
+    /// Each output's signal size (0.9.2), for a size on wires carrying more than one value.
+    pub outs: Vec<usize>,
 }
 
 pub fn rate_view(m: &Model, sim: &Sim) -> Vec<RateView> {
@@ -1011,13 +1015,14 @@ pub fn rate_view(m: &Model, sim: &Sim) -> Vec<RateView> {
             }
         }
     }
-    fn walk(d: &Diagram, by: &BTreeMap<u32, Rate>, v: &mut Vec<RateView>) {
+    let outs: BTreeMap<u32, Vec<usize>> = sim.nodes.iter().map(|n| (n.id, n.out_w.clone())).collect();
+    fn walk(d: &Diagram, by: &BTreeMap<u32, Rate>, outs: &BTreeMap<u32, Vec<usize>>, v: &mut Vec<RateView>) {
         for b in &d.blocks {
             let r = match &b.sub {
                 Some(s) => {
                     let mut rs = vec![];
                     inside(s, by, &mut rs);
-                    walk(s, by, v);
+                    walk(s, by, outs, v);
                     Some(combine(rs.into_iter()))
                 }
                 None => by.get(&b.id).cloned(),
@@ -1029,12 +1034,18 @@ pub fn rate_view(m: &Model, sim: &Sim) -> Vec<RateView> {
                     Rate::Discrete(ts) => ("discrete", ts),
                     Rate::Mixed => ("mixed", 0.0),
                 };
-                v.push(RateView { id: b.id, rate, ts });
+                let words = match rate {
+                    "discrete" => time_words(ts),
+                    "constant" => "const.".into(),
+                    "mixed" => "mixed".into(),
+                    _ => String::new(),
+                };
+                v.push(RateView { id: b.id, rate, ts, words, outs: outs.get(&b.id).cloned().unwrap_or_default() });
             }
         }
     }
     let mut v = vec![];
-    walk(&m.root, &by, &mut v);
+    walk(&m.root, &by, &outs, &mut v);
     v
 }
 

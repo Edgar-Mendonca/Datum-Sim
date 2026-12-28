@@ -3,7 +3,7 @@
 import { For, Show, JSX, createSignal, createMemo, createEffect, onMount, onCleanup, batch, on } from "solid-js";
 import { BlockView, WireView, Pt, num } from "./api";
 import { toast } from "./store";
-import { setInspModel, dview, sel, setSel, act, parent, enter, out, opts, issues, results, chans, openMenu, defOf, lib, openDialog, closeDialog, setScopes, scopes, Item, running, setView, setBackstage, showRates, rateColours, probeT } from "./store";
+import { setInspModel, dview, sel, setSel, act, parent, enter, out, opts, issues, results, chans, openMenu, defOf, lib, openDialog, closeDialog, setScopes, scopes, Item, running, setView, setBackstage, showRates, rateColours, rateById, probeT } from "./store";
 import { invoke } from "./api";
 import { C } from "./cmds";
 import { helpCard } from "./help";
@@ -529,6 +529,10 @@ export const Canvas = () => {
               <path d={pv() ?? pathD(w.path)} class="whit" />
               <path d={pv() ?? pathD(w.path)} class={w.phys ? `wline pline dom-${blockMap().get(w.from[0])?.phys_dom?.[w.from[1]] ?? ""}` : "wline"} marker-end={w.phys ? undefined : s() ? "url(#arrs)" : "url(#arr)"} />
               <Show when={w.name ? labelAt(w) : null}>{lp => <text x={lp()[0]} y={lp()[1] - 4} class="wname" text-anchor="middle">{w.name}</text>}</Show>
+              <Show when={showRates() && !w.phys && w.path.length > 1 && (rateById().get(w.from[0])?.outs?.[w.from[1]] ?? 1) > 1}>
+                {(() => { const [a, b] = w.path; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = Math.min(18, L / 2); const x = a[0] + (b[0] - a[0]) / L * d, y = a[1] + (b[1] - a[1]) / L * d;
+                  return <g class="wsize"><line x1={x - 3} y1={y + 5} x2={x + 3} y2={y - 5} /><text x={x + 4} y={y - 5}>{rateById().get(w.from[0])!.outs![w.from[1]]}</text></g>; })()}
+              </Show>
               <Show when={w.point && w.path.length > 1}><PointGlyph kind={w.point!} at={(() => { const [a, b] = w.path; const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, d = Math.min(14, L / 2); return [a[0] + (b[0] - a[0]) / L * d, a[1] + (b[1] - a[1]) / L * d] as [number, number]; })()} /></Show>
             </g>;
           }}</For>
@@ -541,6 +545,7 @@ export const Canvas = () => {
               onMouseEnter={() => setHover(b.id)} onMouseLeave={() => setHover(null)}>
               <title>{`${b.name} (${defOf(b.kind)?.name ?? b.kind})${issues().filter(i => i.id === b.id).map(i => "\n" + i.msg).join("")}`}</title>
               <BlockArt b={b} />
+              <Show when={rc() && rateById().get(b.id)?.words}><text x={b.w} y={-4} class="brate" text-anchor="end">{rateById().get(b.id)!.words}</text></Show>
               <text x={b.w / 2} y={b.h + 11} class="bname" text-anchor="middle">{(b.kind === "Subsystem" && !b.mask) || b.kind === "Note" ? "" : b.name}</text>
               <Show when={sel().length === 1 && selSet().has(b.id) && b.kind !== "Sum"}><rect data-size={b.id} x={b.w - 4} y={b.h - 4} width={8} height={8} class="bsize" /></Show>
             </g>;

@@ -39,7 +39,9 @@ export const [myBlocks, setMyBlocks] = createSignal<import("./api").MyBlock[]>([
 export const refreshMyBlocks = async () => setMyBlocks(await invoke<import("./api").MyBlock[]>("myblocks").catch(() => []));
 
 // ---------- sample-time colours ----------
-export interface RateView { id: number; rate: "constant" | "continuous" | "discrete" | "mixed"; ts: number }
+export interface RateView { id: number; rate: "constant" | "continuous" | "discrete" | "mixed"; ts: number; words?: string; outs?: number[] }
+/** Rates by block (0.9.2): the rate words on blocks and the sizes on wires. */
+export const rateById = () => new Map(rates().map(r => [r.id, r]));
 export const [showRates, setShowRatesRaw] = createSignal(false);
 export const [rates, setRates] = createSignal<RateView[]>([]);
 export const refreshRates = async () => { if (showRates()) setRates(await invoke<RateView[]>("rates").catch(() => [] as RateView[])); };
@@ -52,7 +54,7 @@ export const rateColours = () => {
   const by = new Map(rates().map(r => [r.id, col(r)]));
   const legend: [string, string][] = [];
   if (rates().some(r => r.rate === "continuous")) legend.push(["var(--text)", "Continuous"]);
-  ts.forEach((t, i) => legend.push([RATE_COLOURS[i % RATE_COLOURS.length], `Ts = ${+t.toPrecision(6)} s`]));
+  ts.forEach((t, i) => legend.push([RATE_COLOURS[i % RATE_COLOURS.length], `Every ${rates().find(r => r.rate === "discrete" && r.ts === t)?.words || `${+t.toPrecision(6)} s`}`]));
   if (rates().some(r => r.rate === "constant")) legend.push(["#C026D3", "Constant"]);
   if (rates().some(r => r.rate === "mixed")) legend.push(["#CA8A04", "Several rates"]);
   return { by, legend };

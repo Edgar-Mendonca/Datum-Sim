@@ -5,7 +5,7 @@ import { invoke, listen, Out, Started, Live, Done, ResultsInfo, Issue, Pt, num }
 import { consoleNote } from "./console";
 import {
   out, setOut, act, call, sel, setSel, selBlocks, parent, refreshView, setBackstage, loadOut, toast, setView, View, setIssues, setRunning, running, setPaused, paused,
-  setProgress, setResults, setChans, live, setLiveTick, scopes, setScopes, dview, setLastStatus, openDialog, enter, issues, openMenu, lib,
+  setProgress, setResults, setChans, live, setLiveTick, scopes, setScopes, dview, setLastStatus, openDialog, enter, issues, openMenu, lib, setShowRates,
 } from "./store";
 import { fit, zoomBy, viewCenter, quickInsert, findDialog, nameWire } from "./canvas";
 import * as D from "./dialogs";
@@ -99,6 +99,14 @@ export const C = {
   stop: () => invoke("control", { what: "stop" }),
   pause: () => { invoke("control", { what: paused() ? "resume" : "pause" }); setPaused(!paused()); },
   step: () => { if (!paused()) { invoke("control", { what: "pause" }); setPaused(true); } else invoke("control", { what: "step" }); },
+  /** Model Check (0.9.2): check, show rates and sizes on the diagram, and list what was found. */
+  modelCheck: async () => {
+    const list = await call<Issue[]>("check");
+    if (!list) return;
+    setIssues(list);
+    setShowRates(true);
+    setView("issues");
+  },
   check: async () => {
     const list = await call<Issue[]>("check");
     if (!list) return;

@@ -2,7 +2,7 @@
 import { For, Show, createSignal, createResource, JSX } from "solid-js";
 import uPlot from "uplot";
 import { num, Var, Out, Mask, MaskParam, BlockView } from "./api";
-import { openDialog, closeDialog, act, call, out, setOut, toast, issues, results, chans, setLiveTick, setResults, refreshMyBlocks } from "./store";
+import { openDialog, closeDialog, act, call, out, setOut, toast, issues, results, chans, setLiveTick, setResults, refreshMyBlocks, rates, dview } from "./store";
 import { invoke } from "./api";
 import { C } from "./cmds";
 import { Dialog, Icon } from "./ui";
@@ -104,12 +104,32 @@ export const VarsPage = () => {
 };
 
 /** View › Issues. */
+/** How many blocks run at each rate, for Model Check (0.9.2). */
+const rateSummary = (): [string, number][] => {
+  // Continuous first, then the discrete rates fastest first, then constant and mixed.
+  const n = new Map<string, [number, number]>();
+  for (const r of rates()) {
+    const [w, k] = r.rate === "discrete" ? [`every ${r.words}`, r.ts] : r.rate === "constant" ? ["constant", 1e300] : r.rate === "mixed" ? ["several rates", 2e300] : ["continuous", -1];
+    n.set(w, [k, (n.get(w)?.[1] ?? 0) + 1]);
+  }
+  return [...n.entries()].sort((a, b) => a[1][0] - b[1][0]).map(([w, [, c]]) => [w, c]);
+};
+const blockLabel = (id: number) => { const b = dview()?.blocks.find(b => b.id === id); return b ? (b.name || `${b.kind} (no name)`) : `a block inside a subsystem (${id})`; };
+
 export const IssuesPage = () => (
   <div class="page">
     <h1>Issues <Help k="issues" /></h1>
     <p><button class="btn" onClick={C.check}><Icon n="check" /> Check model again</button></p>
     <Show when={issues().length} fallback={<p class="muted">No issues. Run or check the model to look for problems.</p>}>
       <table class="tbl"><tbody><For each={issues()}>{i => <tr class="link" onClick={() => i.id && C.reveal(i.id)}><td style={{ width: "70px" }}><span class="pill" classList={{ warn: i.warn, err: !i.warn }}>{i.warn ? "Warning" : "Error"}</span></td><td>{i.msg}</td></tr>}</For></tbody></table>
+    </Show>
+    <Show when={rates().length}>
+      <h2 class="ih">Rates</h2>
+      <p class="muted small">Each block's rate is written above it on the diagram (Sample times on), and wires carrying more than one value show their size.{rates().some(r => r.rate === "mixed") ? " Blocks fed by several rates run at the fastest of them:" : ""}</p>
+      <Show when={rates().some(r => r.rate === "mixed")}>
+        <table class="tbl mixed"><tbody><For each={rates().filter(r => r.rate === "mixed")}>{r => <tr class="link" onClick={() => C.reveal(r.id)}><td style={{ width: "70px" }}><span class="pill">Rates</span></td><td>{blockLabel(r.id)}: fed by several rates</td></tr>}</For></tbody></table>
+      </Show>
+      <table class="tbl ratesum"><tbody><For each={rateSummary()}>{([w, n]) => <tr><td>{w}</td><td class="r mono">{n} block{n > 1 ? "s" : ""}</td></tr>}</For></tbody></table>
     </Show>
   </div>
 );

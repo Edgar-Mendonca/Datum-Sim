@@ -60,6 +60,8 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "study_open" && a.path === "example:induction-start") return { text: JSON.stringify({ study: "Induction motor: direct-on-line start", model: "example:imdol", inputs: {}, signals: [], cases: [{ name: "rated fan", stop: 0.6, checks: [] }, { name: "heavier fan", stop: 0.6, set: { Tn: 90 }, checks: [] }] }), path: null, bundle: null };
           if (c === "study_report") return a.save ? "C:/x/DC motor speed report.html" : f.report;
           if (c === "run_report") return f.runreport;
+          // Model Check (0.9.2): block 1 runs every 1 ms with three outputs' worth on its wire; block 2 is fed by several rates.
+          if (c === "rates" && window.__rates92) return f.rates.map(r => r.id === 1 ? { ...r, rate: "discrete", ts: 0.001, words: "1 ms", outs: [3] } : r.id === 2 ? { ...r, rate: "mixed", words: "mixed" } : r);
           if (c === "study_signals") return ["DC motor/ω", "DC motor/i"];
           if (c === "automation") return { cli: "C:\\Users\\me\\AppData\\Local\\Datum Sim\\datum-sim-cli.exe", py: null, model: "C:\\models\\motor.dsim" };
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
@@ -1067,6 +1069,22 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Tell Me finds the Studies page", (await p.textContent(".pal")).includes("Run cases with checks"));
   await p.keyboard.press("Escape");
   await p.click('.tabs > button:text-is("Model")');
+
+  // 13j. Model Check (0.9.2): rates written on blocks, sizes on wires, the rates in Issues.
+  await p.evaluate(() => { window.__rates92 = true; });
+  await p.click('.tabs > button:text-is("Simulate")');
+  await p.click('.ribbon button.rb.big:has-text("Model Check")');
+  await p.waitForTimeout(400);
+  const ipage = await p.textContent(".page");
+  check("Model Check opens Issues with the rates and the blocks fed by several rates", ipage.includes("Rates") && ipage.includes("every 1 ms") && ipage.includes("fed by several rates"), ipage.slice(0, 300));
+  await p.click('nav.side button[data-k="model"]');
+  await p.click('.tabs > button:text-is("Model")');
+  await p.waitForTimeout(300);
+  const brate = await p.$$eval(".blk .brate", ts => ts.map(t => t.textContent));
+  const wsz = await p.$$eval(".wsize text", ts => ts.map(t => t.textContent));
+  check("the diagram shows the rate above a discrete block and the size on its wire", brate.includes("1 ms") && wsz.includes("3"), JSON.stringify([brate, wsz]));
+  check("Model Check is a working button, no longer planned", !(await p.$('.ribbon .rb.planned:has-text("Model Check")')));
+  await p.evaluate(() => { window.__rates92 = false; });
 
   // 13i. The run report (0.9.1): the engine's report of the last run; an event opens the scopes.
   await p.click('.tabs > button:text-is("Results")');
