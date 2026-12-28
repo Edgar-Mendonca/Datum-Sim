@@ -113,6 +113,9 @@ struct Out {
     /// The Python the model would run, and whether it may (0.8.9).
     code: Vec<String>,
     trusted: bool,
+    /// What reading the file repaired, sent once when it opens (0.8.10).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    repaired: Vec<String>,
 }
 
 fn out(a: &App) -> Out {
@@ -134,6 +137,7 @@ fn out(a: &App) -> Out {
         created: vec![],
         code: compile::code_in(m),
         trusted: a.trusted,
+        repaired: vec![],
     }
 }
 
@@ -394,7 +398,9 @@ async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Opti
     a.doc.path = Some(path.display().to_string());
     a.run.results = None;
     a.run.sweep = None;
-    Ok(Some(out(&a)))
+    let mut o = out(&a);
+    o.repaired = a.doc.m.repaired.clone();
+    Ok(Some(o))
 }
 
 /// Model › Import Parameters (0.6.9): a parameter file's plain assignments into the model's
@@ -433,6 +439,8 @@ async fn save(app: AppHandle, st: State<'_, St>, as_new: bool) -> R<Option<Out>>
     if a.trusted {
         trust::add(&app, &text);
     }
+    // The saved file holds the repairs: nothing more to report.
+    a.doc.m.repaired.clear();
     a.doc.path = Some(path.display().to_string());
     a.doc.dirty = false;
     remember(&app, &path);

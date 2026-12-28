@@ -195,6 +195,31 @@ mod tests {
     }
 
     /// Speed gate: a 500-block model compiles, routes and runs quickly.
+    /// 0.8.10 (audit SIM-11, SIM-12): an unknown solver is an error, not quietly the default; what
+    /// reading a file repaired is reported, never silent; ids out of range are refused.
+    #[test]
+    fn no_silent_repairs() {
+        let mut m = examples::get("msd").unwrap();
+        m.sim.solver = "magic".into();
+        let text = model::to_json(&m);
+        let back = model::from_json(&text).unwrap();
+        let e = compile(&back, None, &BTreeMap::new()).err().unwrap();
+        assert!(e[0].msg.contains("Unknown solver 'magic'") && e[0].msg.contains("rk45"), "{}", e[0].msg);
+        let mut m = examples::get("msd").unwrap();
+        m.sim.stop = -1.0;
+        m.sim.rtol = 0.0;
+        let back = model::from_json(&model::to_json(&m)).unwrap();
+        assert_eq!(back.repaired.len(), 2, "{:?}", back.repaired);
+        let sim = compile(&back, None, &BTreeMap::new()).unwrap();
+        let w: Vec<&str> = sim.warnings.iter().filter(|i| i.warn).map(|i| i.msg.as_str()).collect();
+        assert!(w.iter().any(|x| x.contains("run times") && x.contains("When the file was read")) && w.iter().any(|x| x.contains("relative tolerance")), "{w:?}");
+        // A good file repairs nothing and says nothing.
+        let ok = model::from_json(&model::to_json(&examples::get("msd").unwrap())).unwrap();
+        assert!(ok.repaired.is_empty());
+        let huge = model::to_json(&examples::get("msd").unwrap()).replacen("\"id\": 1,", "\"id\": 4294967295,", 1);
+        assert!(huge.contains("4294967295") && model::from_json(&huge).unwrap_err().contains("out of range"));
+    }
+
     #[test]
     fn speed_gate() {
         let mut d = Doc::new(Model::new());

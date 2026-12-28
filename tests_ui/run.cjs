@@ -46,6 +46,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           // Studies (0.8.5): the engine's own summary of a study on this model (dump.rs).
           if (c === "study_new") return { text: JSON.stringify({ study: "DC motor", model: "motor.dsim", inputs: {}, signals: [], baseline: "baseline", cases: [{ name: "base", stop: 5, checks: [] }] }), path: null };
           // Trust (0.8.9): an opened model with Python, a study whose model is not trusted.
+          if (c === "open" && window.__repaired) return { ...f.state, repaired: ["the run times (5 to 1 s) were not valid and are now 0 to 10 s"] };
           if (c === "open" && window.__untrusted) return { ...f.state, code: ["setup script 'Setup'", "Python block 'P'"], trusted: false };
           if (c === "trust_model") return { ...f.state, code: ["setup script 'Setup'", "Python block 'P'"], trusted: true };
           if (c === "trust_code") return [{ what: "setup script 'Setup'", code: "import os\nL = 0.25" }, { what: "Python block 'P'", code: "def f(t, u):\n    return u[0]" }];
@@ -1065,6 +1066,13 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Tell Me finds the Studies page", (await p.textContent(".pal")).includes("Run cases with checks"));
   await p.keyboard.press("Escape");
   await p.click('.tabs > button:text-is("Model")');
+
+  // 13h. A damaged file says what was repaired when it opens (0.8.10), never silently.
+  await p.evaluate(() => { window.__repaired = true; });
+  await p.keyboard.press("Control+o");
+  await p.waitForTimeout(300);
+  check("opening a repaired file says what was repaired", ((await p.textContent("#toast").catch(() => "")) ?? "").includes("run times (5 to 1 s) were not valid"));
+  await p.evaluate(() => { window.__repaired = false; });
 
   // 13g. Trust (0.8.9): a model from a file with Python runs none of it until trusted.
   await p.evaluate(() => { window.__untrusted = true; window.__calls.length = 0; });

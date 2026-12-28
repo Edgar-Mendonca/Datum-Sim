@@ -16,6 +16,8 @@ export interface Out {
   clip: boolean; running: boolean; rev: number; created: number[]; ops?: OpPoint[]; scripts?: Script[];
   /** The Python the model would run, and whether the person trusts it (0.8.9). */
   code?: string[]; trusted?: boolean;
+  /** What reading the file repaired (sent when it opens, 0.8.10). */
+  repaired?: string[];
 }
 export interface Tunable { name: string; expr: string; tune?: boolean; lo?: number; hi?: number }
 export interface OpPoint { name: string; t: number; x: number[]; vars: [string, number][]; note: string }

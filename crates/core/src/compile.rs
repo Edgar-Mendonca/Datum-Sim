@@ -445,6 +445,11 @@ pub fn code_in(m: &Model) -> Vec<String> {
 /// Compile; with `setup` false the model's setup script does not run (checking a model that is
 /// not trusted yet: its own values are used, 0.8.9).
 pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>, setup: bool) -> Result<Sim, Vec<Issue>> {
+    // An unknown solver is an error, never quietly the default (0.8.10, audit SIM-12).
+    if !crate::model::SOLVERS.iter().any(|x| x.0 == m.sim.solver) {
+        let all: Vec<&str> = crate::model::SOLVERS.iter().map(|x| x.0).collect();
+        return Err(vec![err(0, format!("Unknown solver '{}'. Solvers: {}.", m.sim.solver, all.join(", ")))]);
+    }
     let case = over;
     let (over, setup) = if setup { prepare(m, case)? } else { (case.clone(), None) };
     let vars = eval_vars(m, &over)?;
@@ -734,7 +739,7 @@ pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>
         nz,
         chans,
         settings: m.sim.clone(),
-        warnings: issues,
+        warnings: issues.into_iter().chain(m.repaired.iter().map(|r| Issue { id: 0, msg: format!("When the file was read, {r}. Save the model to keep the repair."), warn: true })).collect(),
         files,
         tseg: m.sim.start,
     })

@@ -270,7 +270,7 @@
 | 0.8.7 | Phase 1 close: `docs/verification/2026-12-13-studies.md`; the smoke test's study step (the PMSM example study bundled with `study_run`'s `out` and rerun from the bundle to the recorded verdict, its report checked). 0.9.0 waits for the user's check | ✅ |
 | 0.8.8 | Audit fixes I: `Sim.bad` (a logged signal not finite stops the run, named with its time), `NetRt.fail` (a network with no solution at an accepted step stops the run), the network Newton also needs its residual down 1e6 or near zero, `Results.t_end` and `Sim.max_points` (checks on a truncated log are "not judged"; a study's next case starts from the true end time; progress from `t_end`) | ✅ |
 | 0.8.9 | Audit fixes II: trust (`src-tauri/src/trust.rs`, `App.trusted`, `Out.code`/`trusted`, `compile::code_in`, `compile_with(setup)`, `py::ensure_for(app, m, trusted)`; `trusted.json` of SHA-256s; the trust bar and Show Code; studies `[trust:SHA]` and `trust_hash`), Python block deadlines (`pyblock::CALL_MS` 10 s, `LOAD_MS` 60 s, `cancel()` on Stop), To File only inside the model's folder (`to_file_path`) | ✅ |
-| 0.8.10 | Audit fixes III: strict solver and settings | ⬜ |
+| 0.8.10 | Audit fixes III: an unknown solver is a compile error (`compile_with`); `Model.repaired` (never saved) lists what reading a file repaired (ids, dropped wires, run times, step and tolerances), shown as warnings by every check and once when the window opens the file; ids above u32::MAX/2 refused | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -920,4 +920,11 @@
 - **Python block deadlines (SIM-05):** the reader thread and channel; `CALL_MS` 10 s per call (tests set 400 ms), `LOAD_MS` 60 s to start; `pyblock::cancel()` (the app's Stop) ends a wait within 50 ms. Test in `verify::python_block`.
 - **To File (SIM-15):** `to_file_path` takes a relative path inside the model's folder only (no absolute, no `..`); an unsaved model writes nothing and says why. Test in `src-tauri` (`to_file_stays_in_the_models_folder`).
 - Real-app check: the scripting example saved as a file opens with the trust bar; Run is refused with the message; after Trust the run works with its setup script. The Studies trust prompt and Show Code were checked with UI checks only.
+
+### 2026-12-28: 0.8.10 (audit fixes III: no silent repairs)
+- **Unknown solvers (SIM-12):** `compile_with` refuses a solver not in `model::SOLVERS`, naming the valid ones. `set_sim` already did. Files, studies and the CLI now meet the same rule.
+- **Repairs reported:** `model::repair` writes notes into `Model.repaired` (`#[serde(skip)]`). `compile` turns them into warnings ("When the file was read, … Save the model to keep the repair."). The window's `open` sends them once (`Out.repaired`), the store toasts them, and saving clears them.
+- **Ids (SIM-11):** a file whose largest id is above u32::MAX/2 is refused as damaged, so `next` can never overflow.
+- Test: `hardening::tests::no_silent_repairs`; UI check 13h.
+- **Left from the audit for later phases:** SIM-06 (loop tolerances), SIM-07 (conflicting initial conditions), SIM-08 (event edge cases), SIM-09 (live-tuning identity), SIM-10 (full snapshots for chained cases), SIM-13 (runtime install staging), SIM-14 (Python block cache), SIM-16 (run manifests). The SCH items need the Schema repository.
 

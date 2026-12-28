@@ -119,6 +119,7 @@ export const call = async <T = any>(cmd: string, args?: object): Promise<T | und
 export const loadOut = async (cmd: string, args?: object) => {
   const o = await call<Out | null>(cmd, args);
   if (o) batch(() => { setOut(o); setBackstage(null); setParent(0); setSel([]); setResults(null); setChans([]); setIssues([]); setScopes([]); setView("model"); refreshView(); });
+  if (o?.repaired?.length) toast(`The file was damaged and has been repaired: ${o.repaired.join("; ")}. Check the model, then save it to keep the repair.`);
   return o;
 };
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.10 — 2026-12-28
+
+Fixes from an outside review: nothing is repaired silently.
+
+- **An unknown solver is now an error.** A model file or a study naming a solver the app doesn't have used to run quietly with the default solver. Now it stops and lists the solvers.
+- **A damaged file says what was repaired.** When a model file has invalid run times, steps or tolerances, repeated ids or wires that lead nowhere, the app still opens it. It now tells you what it changed, and Check lists each repair until you save the model.
+- A file whose ids are out of range is refused as damaged.
+
 ## 0.8.9 — 2026-12-28
 
 Fixes from an outside review: trust before Python runs, and control of Python blocks.

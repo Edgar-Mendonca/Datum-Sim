@@ -12,6 +12,10 @@ pub const FORMAT: u32 = 3;
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Model {
+    /// What reading the file had to repair (0.8.10): never saved; checks and runs report it as
+    /// warnings, so nothing is changed silently.
+    #[serde(skip)]
+    pub repaired: Vec<String>,
     pub format: u32,
     pub name: String,
     pub notes: String,
@@ -298,6 +302,14 @@ impl Model {
         self.diagram_mut(p)?.blocks.iter_mut().find(|b| b.id == id)
     }
 
+    /// All wires, in every diagram.
+    pub fn wire_count(&self) -> usize {
+        fn n(d: &Diagram) -> usize {
+            d.wires.len() + d.blocks.iter().filter_map(|b| b.sub.as_ref()).map(n).sum::<usize>()
+        }
+        n(&self.root)
+    }
+
     /// The largest id used anywhere (to repair `next` in damaged files).
     pub fn max_id(&self) -> u32 {
         fn walk(d: &Diagram) -> u32 {
@@ -360,8 +372,13 @@ fn repair(m: &mut Model) -> Result<(), String> {
     if depth(&m.root) > 64 {
         return Err("The model file is damaged: subsystems are nested too deeply.".into());
     }
+    if m.max_id() > u32::MAX / 2 {
+        return Err("The model file is damaged: its block ids are out of range.".into());
+    }
     let mut seen = std::collections::HashSet::new();
     let mut next = m.max_id() + 1;
+    let first = next;
+    let wires0 = m.wire_count();
     fn fix(d: &mut Diagram, seen: &mut std::collections::HashSet<u32>, next: &mut u32) {
         // Before 0.6.12 the rotational backlash shared the kind "Backlash" with the signal block;
         // it is the one with physical wires or its own parameters (gap, k).
@@ -404,19 +421,31 @@ fn repair(m: &mut Model) -> Result<(), String> {
     }
     fix(&mut m.root, &mut seen, &mut next);
     m.next = next.max(m.next);
+    let mut notes = vec![];
+    if next > first {
+        notes.push(format!("{} block(s) or wire(s) with a missing or repeated id were given new ids", next - first));
+    }
+    let lost = wires0.saturating_sub(m.wire_count());
+    if lost > 0 {
+        notes.push(format!("{lost} wire(s) that led nowhere, or into an input already wired, were dropped"));
+    }
     let s = &mut m.sim;
     let d = SimSettings::default();
     if !(s.start.is_finite() && s.stop.is_finite() && s.stop > s.start) {
+        notes.push(format!("the run times ({} to {} s) were not valid and are now {} to {} s", s.start, s.stop, d.start, d.stop));
         s.start = d.start;
         s.stop = d.stop;
     }
-    for (v, dv) in [(&mut s.step, d.step), (&mut s.rtol, d.rtol), (&mut s.atol, d.atol)] {
+    for (name, v, dv) in [("step", &mut s.step, d.step), ("relative tolerance", &mut s.rtol, d.rtol), ("absolute tolerance", &mut s.atol, d.atol)] {
         if !(v.is_finite() && *v > 0.0) {
+            notes.push(format!("the {name} ({v}) was not valid and is now {dv}"));
             *v = dv;
         }
     }
     if !(s.max_step.is_finite() && s.max_step >= 0.0) {
+        notes.push(format!("the largest step ({}) was not valid and is now none", s.max_step));
         s.max_step = 0.0;
     }
+    m.repaired = notes;
     Ok(())
 }
