@@ -857,6 +857,20 @@ mod tests {
             let msg = e.iter().map(|i| i.msg.clone()).collect::<Vec<_>>().join("; ");
             assert!(msg.contains(says), "{code}: {msg}");
         }
+        // 0.9.6 (audit SIM-14): a sampled block inside an algebraic loop settles. y = f(1 − y)
+        // with f(u) = u/2 is y = 1/3 at every sample; the answer cached for the first, unsettled
+        // input used to stick.
+        let mut m = Mk::new(1.0, "rk45");
+        let c = m.add("Constant", &[("value", "1")]);
+        let sm = m.add("Sum", &[("signs", "+-")]);
+        let pb = m.add("PyBlock", &[("code", "def f(t, u):\n    return u[0] / 2\n"), ("ts", "0.1")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(c, 0, sm, 0);
+        m.wire(sm, 0, pb, 0);
+        m.wire(pb, 0, sm, 1);
+        m.wire(pb, 0, sc, 0);
+        let r = m.run();
+        assert!((last(&r, 0) - 1.0 / 3.0).abs() < 1e-9, "y = {} against 1/3", last(&r, 0));
         // 0.8.9 (audit SIM-05): a call that never answers ends at its time limit, and Stop ends
         // a wait at once.
         let mut m = Mk::new(1.0, "rk45");

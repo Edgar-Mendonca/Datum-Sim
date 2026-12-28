@@ -57,35 +57,96 @@ pub fn python(app: &AppHandle) -> Result<Option<PathBuf>, String> {
         return Ok(None);
     }
     let root = root(app).ok_or("No data folder for the Python runtime.")?;
-    let n = number();
+    let bundled = app.path().resource_dir().ok().map(|r| r.join("runtime.zip")).filter(|p| p.exists());
+    let works = |exe: &Path| -> Result<(), String> {
+        let mut cmd = std::process::Command::new(exe);
+        cmd.args(["-c", "import numpy, scipy, control"]);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let o = cmd.output().map_err(|e| format!("the new runtime's Python did not start: {e}"))?;
+        if o.status.success() { Ok(()) } else { Err(format!("the new runtime's Python could not load its libraries: {}", String::from_utf8_lossy(&o.stderr).lines().last().unwrap_or(""))) }
+    };
+    install(&root, number(), bundled.as_deref(), &works, &|p| status(app, &format!("Preparing the Python engine (first start only)… {p}%"))).map(Some)
+}
+
+/// Install runtime `n` under `root` from `zip` (0.9.6, audit SIM-13). The zip is unpacked into a
+/// staging folder of this process, checked (`works` runs the new Python), and only then renamed
+/// into place; the zip and older runtimes are removed after that, keeping the newest older one
+/// as a fallback. A failure leaves the zip and every working runtime as they were. A lock file
+/// keeps two app starts from unpacking at once; a lock older than ten minutes is stale.
+pub fn install(root: &Path, n: u32, zip: Option<&Path>, works: &dyn Fn(&Path) -> Result<(), String>, progress: &dyn Fn(usize)) -> Result<PathBuf, String> {
     let dir = root.join(n.to_string());
     let exe = dir.join("python.exe");
-    let bundled = app.path().resource_dir().ok().map(|r| r.join("runtime.zip")).filter(|p| p.exists());
     if exe.exists() {
         // A reinstall can bring the zip back; it is not needed.
-        if let Some(z) = bundled {
+        if let Some(z) = zip {
             let _ = std::fs::remove_file(z);
         }
-        return Ok(Some(exe));
+        return Ok(exe);
     }
-    std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
-    let zip = bundled.ok_or("The Python engine is missing. Download the installer again from the Datum Sim releases page and run it.")?;
-    let tmp = root.join(format!("{n}.part"));
-    let _ = std::fs::remove_dir_all(&tmp);
-    unzip(&zip, &tmp, &|p| status(app, &format!("Preparing the Python engine (first start only)… {p}%")))?;
-    // The zip is not needed once unpacked (the next installer brings it again).
-    let _ = std::fs::remove_file(&zip);
-    std::fs::rename(&tmp, &dir).map_err(|e| format!("Could not set up the Python runtime: {e}"))?;
-    // Older runtimes are no longer needed.
-    for e in std::fs::read_dir(&root).into_iter().flatten().flatten() {
-        if e.file_name() != *n.to_string() {
-            let _ = std::fs::remove_dir_all(e.path());
+    std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    let lock = root.join(".unpacking");
+    let t0 = std::time::Instant::now();
+    loop {
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&lock) {
+            Ok(_) => break,
+            Err(_) => {
+                // Another start is unpacking: wait for it, or take over a stale lock.
+                if exe.exists() {
+                    return Ok(exe);
+                }
+                let old = std::fs::metadata(&lock).and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok()).is_some_and(|a| a.as_secs() > 600);
+                if old || t0.elapsed().as_secs() > 600 {
+                    let _ = std::fs::remove_file(&lock);
+                    continue;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(250));
+            }
         }
     }
-    if !exe.exists() {
-        return Err("The Python runtime is incomplete. Reinstall Datum Sim.".into());
-    }
-    Ok(Some(exe))
+    let r = (|| {
+        if exe.exists() {
+            return Ok(exe.clone());
+        }
+        let zip = zip.ok_or("The Python engine is missing. Download the installer again from the Datum Sim releases page and run it.")?;
+        let tmp = root.join(format!("{n}.part-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let staged = unzip(zip, &tmp, progress).and_then(|_| {
+            if !tmp.join("python.exe").exists() {
+                return Err("the runtime file has no python.exe".to_string());
+            }
+            works(&tmp.join("python.exe"))
+        });
+        if let Err(e) = staged {
+            let _ = std::fs::remove_dir_all(&tmp);
+            return Err(format!("Could not set up the Python runtime ({e}). The installer's copy is kept: restart Datum Sim to try again, or reinstall it."));
+        }
+        std::fs::rename(&tmp, &dir).map_err(|e| {
+            let _ = std::fs::remove_dir_all(&tmp);
+            format!("Could not set up the Python runtime: {e}")
+        })?;
+        // Done and checked: the zip is no longer needed (the next installer brings it again), and
+        // older runtimes go, except the newest one as a fallback.
+        let _ = std::fs::remove_file(zip);
+        let mut older: Vec<(u32, PathBuf)> = std::fs::read_dir(root).into_iter().flatten().flatten()
+            .filter_map(|e| e.file_name().to_str().and_then(|s| s.parse::<u32>().ok()).filter(|k| *k != n).map(|k| (k, e.path()))).collect();
+        older.sort();
+        older.pop();
+        for (_, p) in older {
+            let _ = std::fs::remove_dir_all(p);
+        }
+        for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+            if e.file_name().to_string_lossy().contains(".part") {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+        Ok(exe.clone())
+    })();
+    let _ = std::fs::remove_file(&lock);
+    r
 }
 
 #[cfg(test)]
@@ -112,5 +173,53 @@ mod tests {
         assert!(out.join("python.exe").exists() && seen.get());
         assert!(!dir.join("evil.txt").exists(), "entries outside the folder are skipped");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn runtime_zip(path: &std::path::Path, with_exe: bool) {
+        let mut w = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+        let o = zip::write::SimpleFileOptions::default();
+        if with_exe {
+            w.start_file("python.exe", o).unwrap();
+            w.write_all(b"py").unwrap();
+        }
+        w.start_file("Lib/site-packages/numpy/__init__.py", o).unwrap();
+        w.write_all(b"np").unwrap();
+        w.finish().unwrap();
+    }
+
+    /// 0.9.6 (audit SIM-13): a checked install replaces runtime 3 by 5 and keeps 4 as the
+    /// fallback; a failed check leaves the zip and the old runtimes as they were.
+    #[test]
+    fn install_is_staged_checked_and_kept_on_failure() {
+        let root = std::env::temp_dir().join(format!("datum-sim-rt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for k in [3, 4] {
+            std::fs::create_dir_all(root.join(k.to_string())).unwrap();
+            std::fs::write(root.join(k.to_string()).join("python.exe"), "old").unwrap();
+        }
+        let zip = root.join("runtime.zip");
+        // A failing check: nothing changes but the staging folder, which goes.
+        runtime_zip(&zip, true);
+        let e = super::install(&root, 5, Some(&zip), &|_| Err("no numpy".into()), &|_| {}).unwrap_err();
+        assert!(e.contains("no numpy") && e.contains("kept"), "{e}");
+        assert!(zip.exists() && root.join("3").exists() && root.join("4").exists() && !root.join("5").exists());
+        assert!(std::fs::read_dir(&root).unwrap().flatten().all(|e| !e.file_name().to_string_lossy().contains(".part")));
+        // A zip without python.exe fails the same way.
+        let bad = root.join("bad.zip");
+        runtime_zip(&bad, false);
+        assert!(super::install(&root, 5, Some(&bad), &|_| Ok(()), &|_| {}).unwrap_err().contains("no python.exe"));
+        // A good one: 5 is in place, the zip is gone, 4 is kept, 3 is removed, no lock is left.
+        let exe = super::install(&root, 5, Some(&zip), &|p| if p.exists() { Ok(()) } else { Err("missing".into()) }, &|_| {}).unwrap();
+        assert_eq!(exe, root.join("5").join("python.exe"));
+        assert!(exe.exists() && !zip.exists() && root.join("4").exists() && !root.join("3").exists() && !root.join(".unpacking").exists());
+        // Installed already: nothing to do.
+        assert_eq!(super::install(&root, 5, None, &|_| Err("not run".into()), &|_| {}).unwrap(), exe);
+        // A stale lock (older than ten minutes) does not block a new install.
+        std::fs::write(root.join(".unpacking"), "").unwrap();
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        std::fs::File::options().write(true).open(root.join(".unpacking")).unwrap().set_modified(old).unwrap();
+        runtime_zip(&zip, true);
+        assert!(super::install(&root, 6, Some(&zip), &|_| Ok(()), &|_| {}).unwrap().exists());
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

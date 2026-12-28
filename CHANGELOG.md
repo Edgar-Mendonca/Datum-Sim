@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.6 — 2026-12-28
+
+A sturdier Python.
+
+- **The bundled Python is set up safely.** On first start after an install, the Python runtime is unpacked into a staging folder and checked: its Python must start and load numpy, SciPy and python-control. Only then does it take over. If anything goes wrong, the installer's copy and the previous runtime are kept, so a restart can try again. Two copies of the app starting at once no longer unpack over each other.
+- **A sampled Python block inside an algebraic loop now settles** on the right answer. It used to keep the answer it gave for the first, unsettled input at each sample.
+
 ## 0.9.5 — 2026-12-28
 
 Discrete linearisation.

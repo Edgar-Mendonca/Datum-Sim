@@ -122,8 +122,10 @@ impl Drop for Proc {
 struct Shared {
     proc: Option<Proc>,
     fault: Option<String>,
-    /// The last sample's (t, y): out() at a sample and update() at the same time share one call.
-    last: Option<(f64, Vec<f64>)>,
+    /// The last sample's (t, u, y): out() at a sample and update() at the same time share one
+    /// call. Keyed by the input too (0.9.6, audit SIM-14): inside an algebraic loop the input is
+    /// still settling at the sample, and an answer for an earlier input would be stale.
+    last: Option<(f64, Vec<f64>, Vec<f64>)>,
 }
 
 #[derive(Clone)]
@@ -182,10 +184,10 @@ impl Rt for PyFn {
             return;
         }
         if c.major && self.hit(c.t) {
-            let cached = self.sh.lock().unwrap_or_else(|e| e.into_inner()).last.as_ref().filter(|l| l.0 == c.t).map(|l| l.1.clone());
+            let cached = self.sh.lock().unwrap_or_else(|e| e.into_inner()).last.as_ref().filter(|l| l.0 == c.t && l.1 == u).map(|l| l.2.clone());
             let v = cached.unwrap_or_else(|| {
                 let v = self.call(c.t, u);
-                self.sh.lock().unwrap_or_else(|e| e.into_inner()).last = Some((c.t, v.clone()));
+                self.sh.lock().unwrap_or_else(|e| e.into_inner()).last = Some((c.t, u.to_vec(), v.clone()));
                 v
             });
             y.copy_from_slice(&v);
@@ -195,7 +197,7 @@ impl Rt for PyFn {
     }
     fn update(&mut self, c: &Ctx, _: &mut [f64], _: &[f64]) {
         if self.ts > 0.0 && self.hit(c.t) {
-            if let Some((t, v)) = self.sh.lock().unwrap_or_else(|e| e.into_inner()).last.clone() {
+            if let Some((t, _, v)) = self.sh.lock().unwrap_or_else(|e| e.into_inner()).last.clone() {
                 if t == c.t {
                     self.held = v;
                 }

@@ -61,7 +61,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Gain | `Gain` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_link_and_inverter_current` and 12 more |
-| Sum | `Sum` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_motor_subsystem_matches_block` and 6 more |
+| Sum | `Sum` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_motor_subsystem_matches_block` and 7 more |
 | Product | `Product` | Verified | `verify::machines_on_ports` |
 | Divide | `Divide` | Shipped |  |
 | Abs | `Abs` | Shipped |  |
