@@ -484,6 +484,26 @@ pub fn slug(name: &str) -> String {
 mod tests {
     use super::*;
 
+    /// The published reference cases (0.9.7, docs/reference): each case's checks are closed-form
+    /// answers with their tolerances, and every one passes.
+    #[test]
+    fn reference_cases_pass() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/reference");
+        let mut n = 0;
+        for e in std::fs::read_dir(&root).unwrap().flatten() {
+            let f = e.path().join("case.dstudy");
+            if !f.exists() {
+                continue;
+            }
+            let st = Study::load(&f).unwrap();
+            let runs = run(&st, &e.path(), None).unwrap();
+            let v = Verdict::of(&runs);
+            assert!(v.failed == 0 && v.errors == 0 && v.passed > 0, "{}: {}: {:?}", e.path().display(), v.words(), runs.iter().flat_map(|r| r.checks.iter().map(|c| c.text.clone())).collect::<Vec<_>>());
+            n += 1;
+        }
+        assert!(n >= 6, "only {n} reference cases found in {}", root.display());
+    }
+
     /// The example studies (0.8.6) parse, run and pass every check; the switched inverter's start
     /// agrees with the average model's within 1 %, and the junction settles at the ambient plus
     /// R_th·P (0.4 K/W).

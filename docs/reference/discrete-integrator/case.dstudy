@@ -1,0 +1,20 @@
+{
+ "model": "model.dsim",
+ "study": "Discrete integrator of 1, every 0.1 s",
+ "notes": "Forward Euler: y[k] = 0.1·k, so y = 1 at t = 1 s, exactly.",
+ "cases": [
+  {
+   "name": "ramp",
+   "stop": 1,
+   "checks": [
+    {
+     "signal": "Sum",
+     "kind": "final",
+     "min": 0.999999999999,
+     "max": 1.000000000001,
+     "unit": ""
+    }
+   ]
+  }
+ ]
+}

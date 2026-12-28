@@ -1,0 +1,34 @@
+{
+ "model": "model.dsim",
+ "study": "Mass–spring–damper: m = 1, k = 10, ζ = 0.2, a 10 N step at 0.5 s",
+ "notes": "The step response peaks at (F/k)·(1 + e^(−ζπ/√(1 − ζ²))) = 1.5266206 m, and first reaches F/k = 1 m where tan(ω_d·τ) = −√(1 − ζ²)/ζ, at t = 0.5 + τ = 1.0719603 s. The peak is read from points 0.5 ms apart, hence the wider tolerance.",
+ "cases": [
+  {
+   "name": "step",
+   "stop": 10,
+   "sim": {
+    "rtol": 1e-10,
+    "atol": 1e-12,
+    "max_step": 0.0005
+   },
+   "checks": [
+    {
+     "signal": "Position",
+     "kind": "peak",
+     "min": 1.5266204466682431,
+     "max": 1.526620751992363,
+     "unit": "m"
+    },
+    {
+     "signal": "Position",
+     "kind": "cross",
+     "level": 1.0,
+     "dir": "up",
+     "min": 1.071960216787994,
+     "max": 1.071960431180059,
+     "unit": "s"
+    }
+   ]
+  }
+ ]
+}

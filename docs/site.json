@@ -154,7 +154,7 @@
     {
       "v": "Phase 2: 0.9.x → 0.10",
       "title": "Diagnostics",
-      "when": "In progress: the run report, rates and sizes on the diagram, networks that say what failed, events, discrete linearisation and a sturdier Python, done (0.9.1–0.9.6)",
+      "when": "Built (0.9.1–0.9.7); closes at 0.10.0",
       "items": [
         "A run report with a timeline of solver events and the blocks involved",
         "Sample rates drawn on the diagram, signal sizes on wires, and Issues that take you to the block",

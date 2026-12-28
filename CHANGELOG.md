@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.7 — 2026-12-28
+
+Published reference cases.
+
+- **Six small models with answers known in closed form**, in `docs/reference`: a first-order lag, a discrete integrator, an RC circuit, a body heating up, an inertia spinning up against a damper, and a mass–spring–damper. Each comes with its model, its expected answers and their tolerances. A script reruns them all: `python docs/reference/run.py`. One case at a time: `datum-sim-cli study docs/reference/rc-circuit/case.dstudy`. They also run in the engine's tests on every change.
+- **How close the engine comes:** about 1e-14 on the exponentials. On the mass–spring–damper, the peak and first crossing are within 1e-8; they are read from logged points.
+- **A check with a narrow band now reads as a value and its tolerance**, for example "1.5266205993 ± 1.5e-7 m", with the measured value shown to the same precision.
+
 ## 0.9.6 — 2026-12-28
 
 A sturdier Python.

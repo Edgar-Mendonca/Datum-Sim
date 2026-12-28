@@ -1,0 +1,185 @@
+{
+  "format": 3,
+  "name": "Untitled",
+  "notes": "",
+  "vars": [],
+  "sim": {
+    "start": 0.0,
+    "stop": 10.0,
+    "solver": "rk45",
+    "step": 0.01,
+    "max_step": 0.0,
+    "rtol": 1e-6,
+    "atol": 1e-8,
+    "log_all": false
+  },
+  "root": {
+    "blocks": [
+      {
+        "id": 1,
+        "kind": "DCVoltage",
+        "name": "V",
+        "x": 40.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {
+          "V": "10"
+        }
+      },
+      {
+        "id": 2,
+        "kind": "Resistor",
+        "name": "R",
+        "x": 190.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {
+          "R": "1000"
+        }
+      },
+      {
+        "id": 3,
+        "kind": "Capacitor",
+        "name": "C",
+        "x": 340.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {
+          "C": "0.001"
+        }
+      },
+      {
+        "id": 4,
+        "kind": "Ground",
+        "name": "G",
+        "x": 490.0,
+        "y": 40.0,
+        "w": 30.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 5,
+        "kind": "VoltageSensor",
+        "name": "Vc",
+        "x": 640.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 44.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 6,
+        "kind": "Scope",
+        "name": "Output",
+        "x": 790.0,
+        "y": 40.0,
+        "w": 50.0,
+        "h": 50.0,
+        "flip": false,
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": 7,
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 8,
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 9,
+        "from": [
+          3,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 10,
+        "from": [
+          1,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 11,
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 12,
+        "from": [
+          5,
+          1
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 13,
+        "from": [
+          5,
+          0
+        ],
+        "to": [
+          6,
+          0
+        ],
+        "pts": []
+      }
+    ]
+  },
+  "next": 14
+}

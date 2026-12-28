@@ -1,0 +1,182 @@
+{
+  "format": 3,
+  "name": "Untitled",
+  "notes": "",
+  "vars": [],
+  "sim": {
+    "start": 0.0,
+    "stop": 5000.0,
+    "solver": "rk45",
+    "step": 0.01,
+    "max_step": 0.0,
+    "rtol": 1e-6,
+    "atol": 1e-8,
+    "log_all": false
+  },
+  "root": {
+    "blocks": [
+      {
+        "id": 1,
+        "kind": "Constant",
+        "name": "P",
+        "x": 40.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {
+          "value": "50"
+        }
+      },
+      {
+        "id": 2,
+        "kind": "HeatFlowSource",
+        "name": "Heater",
+        "x": 190.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 44.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 3,
+        "kind": "HeatCapacity",
+        "name": "Body",
+        "x": 340.0,
+        "y": 40.0,
+        "w": 50.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {
+          "C": "1000"
+        }
+      },
+      {
+        "id": 4,
+        "kind": "Conduction",
+        "name": "Loss",
+        "x": 490.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {
+          "G": "2"
+        }
+      },
+      {
+        "id": 5,
+        "kind": "FixedTemp",
+        "name": "Ambient",
+        "x": 640.0,
+        "y": 40.0,
+        "w": 50.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 6,
+        "kind": "TempSensor",
+        "name": "T",
+        "x": 790.0,
+        "y": 40.0,
+        "w": 50.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 7,
+        "kind": "Scope",
+        "name": "Output",
+        "x": 40.0,
+        "y": 160.0,
+        "w": 50.0,
+        "h": 50.0,
+        "flip": false,
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": 8,
+        "from": [
+          2,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 9,
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 10,
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 11,
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 12,
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "pts": []
+      },
+      {
+        "id": 13,
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          7,
+          0
+        ],
+        "pts": []
+      }
+    ]
+  },
+  "next": 14
+}

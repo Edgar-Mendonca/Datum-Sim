@@ -127,12 +127,22 @@ impl Check {
         let u = self.unit();
         let u = if u.is_empty() { String::new() } else { format!(" {u}") };
         match (self.min, self.max) {
+            // A narrow band reads as a value and its tolerance (0.9.7: reference cases).
+            (Some(a), Some(b)) if (b - a).abs() < 1e-4 * (0.5 * (a + b)).abs().max(1e-300) => format!("{} ± {}{u}", num_full(0.5 * (a + b)), num(0.5 * (b - a))),
             (Some(a), Some(b)) => format!("between {} and {}{u}", num(a), num(b)),
             (Some(a), None) => format!("≥ {}{u}", num(a)),
             (None, Some(b)) => format!("≤ {}{u}", num(b)),
             (None, None) => String::new(),
         }
     }
+}
+
+/// A value to 10 significant figures, for a tolerance band narrower than `num` shows.
+fn num_full(x: f64) -> String {
+    let s = format!("{x:.10e}");
+    let v: f64 = s.parse().unwrap_or(x);
+    let t = format!("{v}");
+    if t.len() > 16 { format!("{v:.10}").trim_end_matches('0').trim_end_matches('.').to_string() } else { t }
 }
 
 fn dir(d: &str) -> Result<i8, String> {
@@ -311,7 +321,7 @@ pub fn measure<'a>(c: &Check, t: &[f64], look: &dyn Fn(&str) -> Result<&'a [f64]
         (Some(a), _) => format!(" at {} s", num(a)),
     };
     r.text = match value {
-        Some(v) => format!("{} {}: {}{u}{when}, limit {}: {}", r.signal, r.kind, num(v), r.limit, if r.pass { "pass" } else { "FAIL" }),
+        Some(v) => format!("{} {}: {}{u}{when}, limit {}: {}", r.signal, r.kind, if r.limit.contains(" ± ") { num_full(v) } else { num(v) }, r.limit, if r.pass { "pass" } else { "FAIL" }),
         None => format!("{} {}: no value ({why}){when}, limit {}: FAIL", r.signal, r.kind, r.limit),
     };
     r
@@ -414,6 +424,9 @@ mod tests {
         let r = measure(&chk(r#"{ "signal": "Iq", "kind": "peak", "max": 35, "unit": "A" }"#), &t, &look);
         assert!(!r.pass && r.error.is_none());
         assert_eq!(r.text, "Iq peak: 40 A at 0.5 s, limit ≤ 35 A: FAIL");
+        // A narrow band (0.9.7) reads as a value and its tolerance, the value at full precision.
+        let k: Check = serde_json::from_str(r#"{ "signal": "Iq", "kind": "final", "min": 1.999999998, "max": 2.000000002, "unit": "A" }"#).unwrap();
+        assert!(k.limit().starts_with("2 ± 2") && k.limit().ends_with(" A"), "{}", k.limit());
         assert_eq!(r.at, Some(0.5));
         let r = measure(&chk(r#"{ "signal": "Iq", "kind": "settling", "target": 0, "tol": 1, "max": 1 }"#), &t, &look);
         // The half sine falls into ±1 of zero for good at 1 − asin(1/40)/π s.

@@ -35,7 +35,7 @@ Draw a model as blocks and wires, press Run, and see how the system behaves over
 - **Control design** on the whole model: analysis points on wires, loop Bode with gain and phase margins, Nyquist, root locus, sensitivity, closed-loop responses; trim finds operating points; a PID tuner and one-click drive tuning; live tuning on sliders while the model runs.
 - **Scopes** with measuring cursors, step-response marks, comparison of earlier runs and PNG or SVG pictures; a probe reads any wire after a run. Parameter sweeps; results as CSV or sent to Datum Plot.
 - **Python, for those who want it**: a console beside the diagram with the open model ready to use, scripts saved with the model, a **setup script** that computes parameters before every run, sweep and analysis, a Python block, building models from code, and import of plain `.m` parameter files. Every run records the inputs it used.
-- **Checked in public**: blocks, solvers and examples are tested against known answers; the [support matrix](docs/SUPPORT.md) lists, for each one, the test that checks it. The verification records are in [docs/verification](docs/verification).
+- **Checked in public**: blocks, solvers and examples are tested against known answers; the [support matrix](docs/SUPPORT.md) lists, for each one, the test that checks it. The verification records are in [docs/verification](docs/verification). Reference cases with closed-form answers, their models and a script to rerun them are in [docs/reference](docs/reference).
 
 ### In numbers
 

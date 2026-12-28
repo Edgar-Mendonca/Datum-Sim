@@ -167,7 +167,7 @@ Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28
 | 0.9.4 ✅ | **Events**: tangent, simultaneous and short events found; safer live tuning |
 | 0.9.5 ✅ | **Discrete linearisation** at one sample rate (z-domain), next to the continuous one |
 | 0.9.6 ✅ | **Python reliability**: a staged runtime install; a Python block cache keyed by its inputs |
-| 0.9.7 | **Reference cases** published with data and scripts |
+| 0.9.7 ✅ | **Reference cases** published with data and scripts |
 | **0.10.0** | Close of the phase after the user's check |
 
 ### Phase 3: the bridge (0.10.1 → 0.11.0)

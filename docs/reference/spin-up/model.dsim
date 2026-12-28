@@ -1,0 +1,193 @@
+{
+  "format": 3,
+  "name": "Untitled",
+  "notes": "",
+  "vars": [],
+  "sim": {
+    "start": 0.0,
+    "stop": 50.0,
+    "solver": "rk45",
+    "step": 0.01,
+    "max_step": 0.0,
+    "rtol": 1e-6,
+    "atol": 1e-8,
+    "log_all": false
+  },
+  "root": {
+    "blocks": [
+      {
+        "id": 1,
+        "kind": "Constant",
+        "name": "Torque",
+        "x": 40.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {
+          "value": "2"
+        }
+      },
+      {
+        "id": 2,
+        "kind": "TorqueSource",
+        "name": "Drive",
+        "x": 190.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 44.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 3,
+        "kind": "RotInertia",
+        "name": "J",
+        "x": 340.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {
+          "J": "0.5"
+        }
+      },
+      {
+        "id": 4,
+        "kind": "RotDamper",
+        "name": "D",
+        "x": 490.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 40.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 5,
+        "kind": "RotFixed",
+        "name": "Frame",
+        "x": 640.0,
+        "y": 40.0,
+        "w": 30.0,
+        "h": 30.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 6,
+        "kind": "RotSensor",
+        "name": "W",
+        "x": 790.0,
+        "y": 40.0,
+        "w": 60.0,
+        "h": 44.0,
+        "flip": false,
+        "params": {}
+      },
+      {
+        "id": 7,
+        "kind": "Scope",
+        "name": "Output",
+        "x": 40.0,
+        "y": 160.0,
+        "w": 50.0,
+        "h": 50.0,
+        "flip": false,
+        "params": {}
+      }
+    ],
+    "wires": [
+      {
+        "id": 8,
+        "from": [
+          2,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 9,
+        "from": [
+          2,
+          1
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 10,
+        "from": [
+          3,
+          0
+        ],
+        "to": [
+          4,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 11,
+        "from": [
+          4,
+          1
+        ],
+        "to": [
+          5,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 12,
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          3,
+          0
+        ],
+        "pts": [],
+        "phys": true
+      },
+      {
+        "id": 13,
+        "from": [
+          1,
+          0
+        ],
+        "to": [
+          2,
+          0
+        ],
+        "pts": []
+      },
+      {
+        "id": 14,
+        "from": [
+          6,
+          0
+        ],
+        "to": [
+          7,
+          0
+        ],
+        "pts": []
+      }
+    ]
+  },
+  "next": 15
+}
