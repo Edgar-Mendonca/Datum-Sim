@@ -105,7 +105,15 @@ export const studies = () => openDialog(() => {
       setLast(s); setTb("results");
       if (s.then?.baseline) { toast(`Saved the baseline in ${s.then.baseline}`, true); if (!doc()!.baseline) edit(d => { d.baseline = "baseline"; }); }
       if (s.then?.bundle) toast(`Wrote ${s.then.bundle.path} (${s.then.bundle.files} files)`, true);
-    } catch (e) { toast(String(e)); } finally { setBusy(""); }
+    } catch (e) {
+      // The study's model has Python that is not trusted (0.8.9): offer to trust it by its hash.
+      const m = /\s*\[trust:([0-9a-f]{64})\]$/.exec(String(e));
+      if (!m) { toast(String(e)); return; }
+      openDialog(() => <Dialog title="Trust the study's model?" cancel="Cancel" okText="Trust and Run" ok={async () => {
+        try { await invoke("trust_hash", { sha: m[1] }); } catch (x) { toast(String(x)); return false; }
+        setTimeout(() => run(then, cs), 0);
+      }}><p class="trustask">{String(e).slice(0, m.index)}</p></Dialog>);
+    } finally { setBusy(""); }
   };
   const applyRaw = async () => {
     try { await invoke("study_check", { text: raw() }); setDoc(JSON.parse(raw())); setDirty(true); toast("The study file is valid.", true); }

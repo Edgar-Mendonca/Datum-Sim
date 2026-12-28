@@ -420,8 +420,33 @@ pub fn prepare(m: &Model, over: &BTreeMap<String, f64>) -> Result<(BTreeMap<Stri
 /// Compile with optional variable overrides (sweeps, live tuning, `--set`). The model's setup
 /// script runs first (`prepare`).
 pub fn compile(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>) -> Result<Sim, Vec<Issue>> {
+    compile_with(m, base, over, true)
+}
+
+/// The Python a model would run (0.8.9): its setup script and its Python blocks, each named.
+/// A model from elsewhere runs none of it until the person trusts it (the app's rule).
+pub fn code_in(m: &Model) -> Vec<String> {
+    fn walk(d: &crate::model::Diagram, path: &str, out: &mut Vec<String>) {
+        for b in &d.blocks {
+            let p = if path.is_empty() { b.name.clone() } else { format!("{path}/{}", b.name) };
+            if b.kind == "PyBlock" {
+                out.push(format!("Python block '{p}'"));
+            }
+            if let Some(sd) = &b.sub {
+                walk(sd, &p, out);
+            }
+        }
+    }
+    let mut out: Vec<String> = m.scripts.iter().filter(|s| s.setup).map(|s| format!("setup script '{}'", s.name)).collect();
+    walk(&m.root, "", &mut out);
+    out
+}
+
+/// Compile; with `setup` false the model's setup script does not run (checking a model that is
+/// not trusted yet: its own values are used, 0.8.9).
+pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>, setup: bool) -> Result<Sim, Vec<Issue>> {
     let case = over;
-    let (over, setup) = prepare(m, case)?;
+    let (over, setup) = if setup { prepare(m, case)? } else { (case.clone(), None) };
     let vars = eval_vars(m, &over)?;
     let inputs = Inputs {
         version: env!("CARGO_PKG_VERSION").into(),

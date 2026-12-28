@@ -21,7 +21,7 @@ import { Canvas, fit, zoom } from "./canvas";
 import { Inspector, LibGhost } from "./panels";
 import { ScopesPage, ResultsPage } from "./scope";
 import { runSmoke } from "./smoke";
-import { Browser, CtxBar, BottomPanel } from "./frame";
+import { Browser, CtxBar, TrustBar, BottomPanel } from "./frame";
 import { Menu, Toast, Icon } from "./ui";
 import { LivePanel } from "./control";
 import * as D from "./dialogs";
@@ -47,6 +47,7 @@ const ModelView = () => (
     <Browser />
     <div class="center">
       <CtxBar />
+      <TrustBar />
       <Canvas />
       <BottomPanel />
     </div>

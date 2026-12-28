@@ -14,6 +14,8 @@ export interface Script { name: string; code: string; setup: boolean }
 export interface Out {
   name: string; notes: string; vars: Var[]; sim: SimSettings; path: string | null; dirty: boolean; undo: boolean; redo: boolean;
   clip: boolean; running: boolean; rev: number; created: number[]; ops?: OpPoint[]; scripts?: Script[];
+  /** The Python the model would run, and whether the person trusts it (0.8.9). */
+  code?: string[]; trusted?: boolean;
 }
 export interface Tunable { name: string; expr: string; tune?: boolean; lo?: number; hi?: number }
 export interface OpPoint { name: string; t: number; x: number[]; vars: [string, number][]; note: string }

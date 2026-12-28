@@ -150,8 +150,8 @@ The depth study's first workflow (`docs/PLAN-0.8.md` §3), planned in `docs/PLAN
 
 | Release | What it fixes |
 | --- | --- |
-| 0.8.8 | **No invalid result looks good**: a logged signal that is not a finite number stops the run with its name and time; a physical network with no solution at an accepted step stops the run; the network solver also checks its equations are met; past the log's limit the run keeps its true end time and checks on the cut-off log are not judged |
-| 0.8.9 | **Trust and control**: a model from elsewhere runs no Python (setup script, Python blocks) until you trust it; Python blocks get a time limit and Stop ends them; To File writes only inside the model's folder |
+| 0.8.8 ✅ | **No invalid result looks good**: a logged signal that is not a finite number stops the run with its name and time; a physical network with no solution at an accepted step stops the run; the network solver also checks its equations are met; past the log's limit the run keeps its true end time and checks on the cut-off log are not judged |
+| 0.8.9 ✅ | **Trust and control**: a model from elsewhere runs no Python (setup script, Python blocks) until you trust it; Python blocks get a time limit and Stop ends them; To File writes only inside the model's folder |
 | 0.8.10 | **No silent repairs**: an unknown solver or a bad run setting is an error, not quietly replaced |
 
 

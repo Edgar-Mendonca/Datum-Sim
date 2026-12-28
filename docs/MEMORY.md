@@ -269,7 +269,8 @@
 | 0.8.6 | The report (`report.rs`: `--report`, `run(report=)`, the request's `report`, Studies › Results › Report… with Print and Save as Web Page) and example studies (`studies/`, `example:ID` for the CLI, Python and Open; listed on the empty Studies page); new example `pmsmshaft` (PMSM drive, flexible shaft and load) | ✅ |
 | 0.8.7 | Phase 1 close: `docs/verification/2026-12-13-studies.md`; the smoke test's study step (the PMSM example study bundled with `study_run`'s `out` and rerun from the bundle to the recorded verdict, its report checked). 0.9.0 waits for the user's check | ✅ |
 | 0.8.8 | Audit fixes I: `Sim.bad` (a logged signal not finite stops the run, named with its time), `NetRt.fail` (a network with no solution at an accepted step stops the run), the network Newton also needs its residual down 1e6 or near zero, `Results.t_end` and `Sim.max_points` (checks on a truncated log are "not judged"; a study's next case starts from the true end time; progress from `t_end`) | ✅ |
-| 0.8.9–0.8.10 | Audit fixes II and III: trust before Python runs, Python time limits and Stop, To File inside the model's folder; strict solver and settings | ⬜ |
+| 0.8.9 | Audit fixes II: trust (`src-tauri/src/trust.rs`, `App.trusted`, `Out.code`/`trusted`, `compile::code_in`, `compile_with(setup)`, `py::ensure_for(app, m, trusted)`; `trusted.json` of SHA-256s; the trust bar and Show Code; studies `[trust:SHA]` and `trust_hash`), Python block deadlines (`pyblock::CALL_MS` 10 s, `LOAD_MS` 60 s, `cancel()` on Stop), To File only inside the model's folder (`to_file_path`) | ✅ |
+| 0.8.10 | Audit fixes III: strict solver and settings | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -907,4 +908,16 @@
 - **Physical networks:** `Network::solve` needs the step criterion and also a residual 1e6 below its start (or below 1e-8·(1 + start)) with every unknown finite. `NetRt::update` (accepted steps only) records a fault when the network has no solution; `run_x` reports it. A runtime-only unsolvable network was not built for the test (the model check refuses contradictory sources first); the test feeds a zero-state circuit a NaN source.
 - **The log limit:** `Results.t_end` is the time reached. `run_checks` on a truncated run gives an error ("not judged") per check. The study's `end` uses `t_end`, and the live progress bar too. `Sim.max_points` defaults to `MAX_POINTS` and the test sets 10.
 - Tests: `api::tests::non_finite_signals_end_the_run`, `api::tests::a_full_log_is_not_judged`.
+
+### 2026-12-28: 0.8.9 (audit fixes II: trust and control)
+- 0.8.8's release: CI, the release build and the installed smoke test green (11 ok).
+- **Trust (SIM-04):**
+  - `App.trusted` is set on open: true if the model has no Python (`compile::code_in`) or its file text's SHA-256 is in `trusted.json` (beside options.json). It is true for new models and examples. On recovery it is true only if the model has no Python.
+  - Saving while trusted adds the saved text's hash. `trust_model` sets it and adds the file's hash if it is saved and unchanged.
+  - `py::ensure_for(app, m, trusted)` refuses untrusted code (run, sweep, analyses, studies). Check uses `compile_with(..., false)` with a warning; `rates` and `study_signals` compile without the setup script when untrusted.
+  - Studies: a model file or a bundle's model that is not trusted gives an error ending `[trust:SHA]`; the page asks, calls `trust_hash` and runs again. The CLI and the Python API still run everything (SECURITY.md says so).
+  - Window: `TrustBar` (frame.tsx) under the bar above the diagram, Show Code (`trust_code`), Trust This Model.
+- **Python block deadlines (SIM-05):** the reader thread and channel; `CALL_MS` 10 s per call (tests set 400 ms), `LOAD_MS` 60 s to start; `pyblock::cancel()` (the app's Stop) ends a wait within 50 ms. Test in `verify::python_block`.
+- **To File (SIM-15):** `to_file_path` takes a relative path inside the model's folder only (no absolute, no `..`); an unsaved model writes nothing and says why. Test in `src-tauri` (`to_file_stays_in_the_models_folder`).
+- Real-app check: the scripting example saved as a file opens with the trust bar; Run is refused with the message; after Trust the run works with its setup script. The Studies trust prompt and Show Code were checked with UI checks only.
 

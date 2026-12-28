@@ -721,6 +721,19 @@ mod tests {
         let mut s = Session::new();
         s.handle(&json!({ "cmd": "new", "example": "msd" })).unwrap();
         s.doc.apply(Op::SetScripts { scripts: vec![Script { name: "stiffer".into(), code: "k = 4 * k   # 10 -> 40\nprint('k is', k)\n".into(), setup: true }] }).unwrap();
+        // 0.8.9 (audit SIM-04): the model names its Python, and a check of a model not trusted yet
+        // runs none of it: a script that would leave a file behind leaves nothing.
+        let mut sm = s.doc.m.clone();
+        let flag = std::env::temp_dir().join(format!("datum-trust-{}.txt", std::process::id()));
+        let _ = std::fs::remove_file(&flag);
+        sm.scripts[0].code = format!("open({:?}, 'w').write('ran')\nk = 4 * k\n", flag.display().to_string());
+        assert_eq!(crate::compile::code_in(&sm), ["setup script 'stiffer'"]);
+        let sim = crate::compile::compile_with(&sm, None, &BTreeMap::new(), false).unwrap();
+        assert!(sim.inputs.setup.is_none() && !flag.exists(), "the setup script ran");
+        assert!(sim.inputs.vars.iter().any(|v| v.name == "k" && v.value == "10"));
+        let sim = crate::compile::compile_with(&sm, None, &BTreeMap::new(), true).unwrap();
+        assert!(sim.inputs.setup.is_some() && flag.exists(), "a trusted model's setup script runs");
+        let _ = std::fs::remove_file(&flag);
         // A run: x settles at F/k = 10/40.
         let r = s.run(&BTreeMap::new()).unwrap();
         assert!((r.y[0].last().unwrap() - 0.25).abs() < 0.01, "{:?}", r.y[0].last());

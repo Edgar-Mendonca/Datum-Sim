@@ -10,8 +10,23 @@ use crate::rt::{Ctx, Rate, Rt};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+
+/// How long one call of f may take before the block gives up (0.8.9, audit SIM-05). Starting
+/// Python and loading the code may take `LOAD_MS`.
+pub static CALL_MS: AtomicU64 = AtomicU64::new(10_000);
+pub const LOAD_MS: u64 = 60_000;
+/// Bumped by `cancel` (the app's Stop): a block waiting for Python gives up at once.
+static CANCEL: AtomicU64 = AtomicU64::new(0);
+
+/// Stop every Python block that is waiting for an answer (the run then stops with a note).
+pub fn cancel() {
+    CANCEL.fetch_add(1, Ordering::Relaxed);
+}
 
 static PYTHON: OnceLock<Mutex<Option<(PathBuf, PathBuf)>>> = OnceLock::new();
 
@@ -32,7 +47,10 @@ pub fn available() -> bool {
 struct Proc {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    /// Lines from Python, read on their own thread so a wait can time out.
+    lines: Receiver<String>,
+    /// The cancel count when this process started.
+    gen: u64,
 }
 
 impl Proc {
@@ -48,17 +66,42 @@ impl Proc {
         let mut child = cmd.spawn().map_err(|e| format!("Python could not start ({}): {e}", py.display()))?;
         let stdin = child.stdin.take().ok_or("no stdin")?;
         let stdout = BufReader::new(child.stdout.take().ok_or("no stdout")?);
-        let mut p = Proc { child, stdin, stdout };
-        p.ask(&json!({ "load": code, "width": width }))?;
+        let (tx, lines) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for l in stdout.lines() {
+                match l {
+                    Ok(l) => {
+                        if tx.send(l).is_err() {
+                            break;
+                        }
+                    }
+                    Err(_) => break,
+                }
+            }
+        });
+        let mut p = Proc { child, stdin, lines, gen: CANCEL.load(Ordering::Relaxed) };
+        p.ask(&json!({ "load": code, "width": width }), LOAD_MS)?;
         Ok(p)
     }
 
-    fn ask(&mut self, q: &Value) -> Result<Value, String> {
+    /// Send a request and wait for its answer, at most `ms`, giving up at once on Stop.
+    fn ask(&mut self, q: &Value, ms: u64) -> Result<Value, String> {
         writeln!(self.stdin, "{q}").and_then(|_| self.stdin.flush()).map_err(|_| "Python stopped.".to_string())?;
-        let mut line = String::new();
-        if self.stdout.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
-            return Err("Python stopped.".into());
-        }
+        let end = Instant::now() + Duration::from_millis(ms);
+        let line = loop {
+            if CANCEL.load(Ordering::Relaxed) != self.gen {
+                return Err("stopped while waiting for Python".into());
+            }
+            let left = end.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Err(format!("f did not answer within {} s (an endless loop, or a call far too slow for a block)", ms as f64 / 1000.0));
+            }
+            match self.lines.recv_timeout(left.min(Duration::from_millis(50))) {
+                Ok(l) => break l,
+                Err(RecvTimeoutError::Timeout) => continue,
+                Err(RecvTimeoutError::Disconnected) => return Err("Python stopped.".into()),
+            }
+        };
         let v: Value = serde_json::from_str(&line).map_err(|e| format!("Python answered something unreadable: {e}"))?;
         match v.get("error").and_then(Value::as_str) {
             Some(e) => Err(e.to_string()),
@@ -107,7 +150,7 @@ impl PyFn {
             if sh.proc.is_none() {
                 sh.proc = Some(Proc::start(&self.code, self.width)?);
             }
-            let a = sh.proc.as_mut().unwrap().ask(&json!({ "t": t, "u": u }))?;
+            let a = sh.proc.as_mut().unwrap().ask(&json!({ "t": t, "u": u }), CALL_MS.load(Ordering::Relaxed))?;
             let y: Vec<f64> = a["y"].as_array().ok_or("no y")?.iter().map(|v| v.as_f64().unwrap_or(f64::NAN)).collect();
             if y.len() != self.width {
                 return Err(format!("f returned {} values; the block's output width is {}", y.len(), self.width));

@@ -7,6 +7,7 @@ mod py;
 mod runtime;
 mod smoke;
 mod study;
+mod trust;
 mod update;
 
 use datum_core::compile::{self, Control, Issue, Results};
@@ -77,6 +78,8 @@ struct App {
     run: RunState,
     /// The last study run (0.8.5).
     study: study::Last,
+    /// The person trusts the open model's Python (0.8.9, `trust.rs`).
+    trusted: bool,
 }
 
 struct St(Mutex<App>);
@@ -107,6 +110,9 @@ struct Out {
     running: bool,
     rev: u64,
     created: Vec<u32>,
+    /// The Python the model would run, and whether it may (0.8.9).
+    code: Vec<String>,
+    trusted: bool,
 }
 
 fn out(a: &App) -> Out {
@@ -126,6 +132,8 @@ fn out(a: &App) -> Out {
         running: a.run.running,
         rev: m.next as u64 * 7919 + a.doc.can_undo() as u64,
         created: vec![],
+        code: compile::code_in(m),
+        trusted: a.trusted,
     }
 }
 
@@ -235,6 +243,7 @@ fn new_model(st: State<St>, example: Option<String>) -> R<Out> {
     };
     let m = fresh(&a, m);
     a.doc = Doc::new(m);
+    a.trusted = true;
     a.run.results = None;
     a.run.sweep = None;
     Ok(out(&a))
@@ -244,17 +253,26 @@ fn new_model(st: State<St>, example: Option<String>) -> R<Out> {
 /// script runs as it would before a run (0.6.11).
 #[tauri::command]
 async fn check(app: AppHandle, st: State<'_, St>) -> R<Vec<Issue>> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    if let Err(e) = py::ensure_for(&app, &m) {
-        return Ok(vec![Issue { id: 0, msg: e, warn: false }]);
+    // A model not trusted yet is checked without running its setup script (0.8.9).
+    let code = compile::code_in(&m);
+    let setup = trusted || code.is_empty();
+    if setup {
+        if let Err(e) = py::ensure_for(&app, &m, true) {
+            return Ok(vec![Issue { id: 0, msg: e, warn: false }]);
+        }
     }
-    Ok(match compile::compile(&m, base.as_deref(), &BTreeMap::new()) {
+    let mut issues = match compile::compile_with(&m, base.as_deref(), &BTreeMap::new(), setup) {
         Ok(s) => s.warnings,
         Err(e) => e,
-    })
+    };
+    if !setup {
+        issues.push(Issue { id: 0, msg: format!("Checked without running the model's Python ({}): trust the model to run it.", code.join(", ")), warn: true });
+    }
+    Ok(issues)
 }
 
 // ---------------------------------------------------------------- My blocks
@@ -351,7 +369,7 @@ fn find(st: State<St>, q: String) -> Vec<view::Hit> {
 #[tauri::command]
 fn rates(st: State<St>) -> Vec<compile::RateView> {
     let a = st.lock();
-    compile::compile(&a.doc.m, base_dir(&a).as_deref(), &BTreeMap::new()).map(|s| compile::rate_view(&a.doc.m, &s)).unwrap_or_default()
+    compile::compile_with(&a.doc.m, base_dir(&a).as_deref(), &BTreeMap::new(), a.trusted).map(|s| compile::rate_view(&a.doc.m, &s)).unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- files
@@ -366,11 +384,13 @@ async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Opti
     let text = std::fs::read_to_string(&path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
     let m = model::from_json(&text)?;
     remember(&app, &path);
+    let trusted = compile::code_in(&m).is_empty() || trust::known(&app, &text);
     let mut a = st.lock();
     if a.run.running {
         return Err("Stop the running simulation first.".into());
     }
     a.doc = Doc::new(m);
+    a.trusted = trusted;
     a.doc.path = Some(path.display().to_string());
     a.run.results = None;
     a.run.sweep = None;
@@ -408,12 +428,46 @@ async fn save(app: AppHandle, st: State<'_, St>, as_new: bool) -> R<Option<Out>>
         },
     };
     let mut a = st.lock();
-    std::fs::write(&path, model::to_json(&a.doc.m)).map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    let text = model::to_json(&a.doc.m);
+    std::fs::write(&path, &text).map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    if a.trusted {
+        trust::add(&app, &text);
+    }
     a.doc.path = Some(path.display().to_string());
     a.doc.dirty = false;
     remember(&app, &path);
     clear_recovery(&app);
     Ok(Some(out(&a)))
+}
+
+/// Where a To File block may write: a relative path inside the model's folder, with no `..`.
+fn to_file_path(base: Option<&Path>, file: &str) -> Result<PathBuf, String> {
+    let f = Path::new(file.trim());
+    let Some(b) = base else { return Err(format!("'{file}' was not written: save the model first (To File writes next to it).")) };
+    if file.trim().is_empty() || !f.is_relative() || f.components().any(|c| !matches!(c, std::path::Component::Normal(_) | std::path::Component::CurDir)) {
+        return Err(format!("'{file}' was not written: To File writes only inside the model's folder (a plain name, or a subfolder). Use Results › Save as CSV for anywhere else."));
+    }
+    Ok(b.join(f))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 0.8.9 (audit SIM-15): To File stays inside the model's folder.
+    #[test]
+    fn to_file_stays_in_the_models_folder() {
+        let b = Path::new("/home/me/models");
+        assert_eq!(to_file_path(Some(b), "out.csv").unwrap(), b.join("out.csv"));
+        assert_eq!(to_file_path(Some(b), "runs/out.csv").unwrap(), b.join("runs/out.csv"));
+        for bad in ["/etc/passwd", "../out.csv", "runs/../../x.csv", "", "C:\\x.csv"] {
+            if bad == "C:\\x.csv" && !cfg!(windows) {
+                continue;
+            }
+            assert!(to_file_path(Some(b), bad).is_err(), "{bad}");
+        }
+        assert!(to_file_path(None, "out.csv").unwrap_err().contains("save the model first"));
+    }
 }
 
 /// Saves a picture or a file the window made (SVG text, PNG data URL, CSV text).
@@ -496,7 +550,7 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
         return Err(vec![Issue { id: 0, msg: "A simulation is already running.".into(), warn: false }]);
     }
     let base = base_dir(&a);
-    py::ensure_for(&app, &a.doc.m).map_err(|e| vec![Issue { id: 0, msg: e, warn: false }])?;
+    py::ensure_for(&app, &a.doc.m, a.trusted).map_err(|e| vec![Issue { id: 0, msg: e, warn: false }])?;
     let sim = compile::compile(&a.doc.m, base.as_deref(), &over.unwrap_or_default())?;
     a.run.gen += 1;
     let gen = a.run.gen;
@@ -541,9 +595,14 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
                 let mut written = vec![];
                 let mut issues = vec![];
                 for (id, file, cols) in &files {
-                    let path = match &base {
-                        Some(b) if Path::new(file).is_relative() => b.join(file),
-                        _ => PathBuf::from(file),
+                    // To File writes only inside the model's folder (0.8.9, audit SIM-15): a model
+                    // from elsewhere must not choose where on the computer it writes.
+                    let path = match to_file_path(base.as_deref(), file) {
+                        Ok(p) => p,
+                        Err(e) => {
+                            issues.push(Issue { id: *id, msg: e, warn: true });
+                            continue;
+                        }
                     };
                     match std::fs::write(&path, compile::csv(&r, cols)) {
                         Ok(_) => written.push(path.display().to_string()),
@@ -601,7 +660,11 @@ fn control(st: State<St>, what: String) {
     let a = st.lock();
     let c = &a.run.ctl;
     match what.as_str() {
-        "stop" => c.stop.store(true, Ordering::Relaxed),
+        "stop" => {
+            c.stop.store(true, Ordering::Relaxed);
+            // A Python block waiting for an answer gives up at once (0.8.9).
+            datum_core::pyblock::cancel();
+        }
         "pause" => c.pause.store(1, Ordering::Relaxed),
         "resume" => c.pause.store(0, Ordering::Relaxed),
         "step" => c.pause.store(2, Ordering::Relaxed),
@@ -744,15 +807,15 @@ fn sweep_series(st: State<St>, chan: usize, buckets: usize) -> Vec<Series> {
 
 #[tauri::command]
 async fn run_sweep(app: AppHandle, st: State<'_, St>, var: String, values: String) -> R<usize> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
         if a.run.running {
             return Err("Stop the running simulation first.".into());
         }
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
     let vals = sweep::values(&values)?;
-    py::ensure_for(&app, &m)?;
+    py::ensure_for(&app, &m, trusted)?;
     let runs = sweep::sweep(&m, base.as_deref(), &var, &vals).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("\n"))?;
     let n = runs.len();
     let mut a = st.lock();
@@ -932,6 +995,7 @@ fn recover(app: AppHandle, st: State<St>, keep: bool) -> R<Option<Out>> {
     let (file, _) = files.ok_or("No recovered model was found.")?;
     let m = model::from_json(&std::fs::read_to_string(file).map_err(|e| e.to_string())?)?;
     let mut a = st.lock();
+    a.trusted = compile::code_in(&m).is_empty();
     a.doc = Doc::new(m);
     a.doc.path = info.and_then(|i| i.path);
     a.doc.dirty = true;
@@ -1030,7 +1094,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let opts = options_file(app.handle()).and_then(|f| std::fs::read_to_string(f).ok()).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-            let a = App { doc: Doc::new(Model::new()), opts, clip: String::new(), run: RunState::default(), study: Default::default() };
+            let a = App { doc: Doc::new(Model::new()), opts, clip: String::new(), run: RunState::default(), study: Default::default(), trusted: true };
             let m = fresh(&a, Model::new());
             app.manage(St(Mutex::new(App { doc: Doc::new(m), ..a })));
             app.manage(py::Engine(Mutex::new(py::Py::default())));
@@ -1057,6 +1121,9 @@ fn main() {
             study::study_signals,
             study::study_report,
             study::study_examples,
+            trust::trust_model,
+            trust::trust_hash,
+            trust::trust_code,
             study::study_open,
             study::study_save,
             study::study_check,

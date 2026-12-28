@@ -857,6 +857,28 @@ mod tests {
             let msg = e.iter().map(|i| i.msg.clone()).collect::<Vec<_>>().join("; ");
             assert!(msg.contains(says), "{code}: {msg}");
         }
+        // 0.8.9 (audit SIM-05): a call that never answers ends at its time limit, and Stop ends
+        // a wait at once.
+        let mut m = Mk::new(1.0, "rk45");
+        let c = m.add("Constant", &[("value", "1")]);
+        let pb = m.add("PyBlock", &[("code", "import time\ndef f(t, u):\n    time.sleep(30)\n    return 0\n")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(c, 0, pb, 0);
+        m.wire(pb, 0, sc, 0);
+        let old = crate::pyblock::CALL_MS.swap(400, std::sync::atomic::Ordering::Relaxed);
+        let t0 = std::time::Instant::now();
+        let e = simulate(&m.d.m, None, &none()).unwrap_err();
+        let msg = e.iter().map(|i| i.msg.clone()).collect::<Vec<_>>().join("; ");
+        assert!(msg.contains("did not answer within 0.4 s") && t0.elapsed().as_secs_f64() < 10.0, "{msg} after {:?}", t0.elapsed());
+        crate::pyblock::CALL_MS.store(old, std::sync::atomic::Ordering::Relaxed);
+        let mm = m.d.m.clone();
+        let h = std::thread::spawn(move || simulate(&mm, None, &none()));
+        std::thread::sleep(std::time::Duration::from_millis(1500));
+        let t1 = std::time::Instant::now();
+        crate::pyblock::cancel();
+        let e = h.join().unwrap().unwrap_err();
+        let msg = e.iter().map(|i| i.msg.clone()).collect::<Vec<_>>().join("; ");
+        assert!(msg.contains("stopped while waiting for Python") && t1.elapsed().as_secs_f64() < 2.0, "{msg} after {:?}", t1.elapsed());
     }
 
     /// Pulse and square-wave edges at a high frequency with a variable-step solver (0.5.3 bug:

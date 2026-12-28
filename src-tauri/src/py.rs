@@ -44,7 +44,12 @@ pub fn setup_paths(app: &AppHandle) -> (PathBuf, PathBuf) {
 
 /// Before a run, a sweep, a check or an analysis: a model with a Python block or a setup script
 /// needs the runtime unpacked (first use only).
-pub fn ensure_for(app: &AppHandle, m: &datum_core::model::Model) -> Result<(), String> {
+pub fn ensure_for(app: &AppHandle, m: &datum_core::model::Model, trusted: bool) -> Result<(), String> {
+    // A model not trusted yet runs no Python (0.8.9).
+    let code = datum_core::compile::code_in(m);
+    if !trusted && !code.is_empty() {
+        return Err(crate::trust::refusal(&code));
+    }
     fn has(d: &datum_core::model::Diagram) -> bool {
         d.blocks.iter().any(|b| b.kind == "PyBlock" || b.sub.as_ref().is_some_and(has))
     }

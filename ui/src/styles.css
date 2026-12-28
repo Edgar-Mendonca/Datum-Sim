@@ -1172,3 +1172,8 @@ h3.topic { margin: 16px 0 8px; font: 600 11px var(--mono); letter-spacing: .1em;
 iframe.report { width: 100%; height: min(70vh, 760px); border: 1px solid var(--line); background: #fff; }
 .studyp .exstudy { display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; margin: 0 0 6px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
 .studyp .exstudy:hover { border-color: var(--accent, var(--navy)); }
+.trustbar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); font-size: 12.5px; }
+.trustbar b { color: var(--warn-fg); }
+.trustbar .grow { flex: 1; }
+pre.trustcode { max-height: 300px; overflow: auto; background: var(--panel); border: 1px solid var(--line); padding: 8px; font-size: 12px; white-space: pre; }
+.trustbar .btn { white-space: nowrap; flex: none; }

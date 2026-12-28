@@ -45,6 +45,12 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           }
           // Studies (0.8.5): the engine's own summary of a study on this model (dump.rs).
           if (c === "study_new") return { text: JSON.stringify({ study: "DC motor", model: "motor.dsim", inputs: {}, signals: [], baseline: "baseline", cases: [{ name: "base", stop: 5, checks: [] }] }), path: null };
+          // Trust (0.8.9): an opened model with Python, a study whose model is not trusted.
+          if (c === "open" && window.__untrusted) return { ...f.state, code: ["setup script 'Setup'", "Python block 'P'"], trusted: false };
+          if (c === "trust_model") return { ...f.state, code: ["setup script 'Setup'", "Python block 'P'"], trusted: true };
+          if (c === "trust_code") return [{ what: "setup script 'Setup'", code: "import os\nL = 0.25" }, { what: "Python block 'P'", code: "def f(t, u):\n    return u[0]" }];
+          if (c === "trust_hash") { window.__studyTrust = false; return null; }
+          if (c === "study_run" && window.__studyTrust) throw "This study's model ('motor.dsim') has Python code that has not run: setup script 'Setup'. [trust:" + "ab".repeat(32) + "]";
           if (c === "study_run") { window.__studyText = a.text; return { ...f.study, model_open: true, then: {} }; }
           if (c === "study_show") return null;
           if (c === "study_envelope") return f.envelope;
@@ -1058,6 +1064,40 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(100);
   check("Tell Me finds the Studies page", (await p.textContent(".pal")).includes("Run cases with checks"));
   await p.keyboard.press("Escape");
+  await p.click('.tabs > button:text-is("Model")');
+
+  // 13g. Trust (0.8.9): a model from a file with Python runs none of it until trusted.
+  await p.evaluate(() => { window.__untrusted = true; window.__calls.length = 0; });
+  await p.keyboard.press("Control+o");
+  await p.waitForTimeout(300);
+  const tb = await p.$(".trustbar");
+  check("an opened model with Python shows the trust bar, naming its code", !!tb && (await tb.textContent()).includes("setup script 'Setup'") && (await tb.textContent()).includes("Python block 'P'"));
+  await p.click(".trustbar .showcode");
+  await p.waitForTimeout(200);
+  const codes = await p.$$eval(".dlg pre.trustcode", ps => ps.map(x => x.textContent));
+  check("Show Code shows every piece of Python, with its text", codes.length === 2 && codes[0].includes("import os"), JSON.stringify(codes));
+  await p.keyboard.press("Escape");
+  await p.waitForTimeout(150);
+  await p.click(".trustbar .trustbtn");
+  await p.waitForTimeout(200);
+  check("Trust This Model trusts it and the bar goes", (await p.evaluate(() => window.__calls.some(c => c[0] === "trust_model"))) && !(await p.$(".trustbar")));
+  await p.evaluate(() => { window.__untrusted = false; });
+  // A study whose model is not trusted: the page offers to trust it by its hash, then runs.
+  await p.click('.tabs > button:text-is("Simulate")');
+  await p.click('.ribbon button.rb.big:has-text("Studies")');
+  await p.waitForTimeout(200);
+  await p.click('.dlg footer .btn:text-is("New")');
+  await p.waitForTimeout(150);
+  await p.evaluate(() => { window.__studyTrust = true; window.__calls.length = 0; });
+  await p.click(".dlg .runall");
+  await p.waitForTimeout(300);
+  const ask = await p.$(".dlg p.trustask");
+  check("a study's untrusted model asks to be trusted, naming its code", !!ask && (await ask.textContent()).includes("setup script 'Setup'") && !(await ask.textContent()).includes("[trust:"));
+  await p.locator('.dlg footer .btn:text-is("Trust and Run")').last().click();
+  await p.waitForTimeout(400);
+  const tc = await p.evaluate(() => window.__calls.filter(c => ["trust_hash", "study_run"].includes(c[0])).map(c => c[0] + (c[1].sha ? ":" + c[1].sha.length : "")));
+  check("Trust and Run trusts the hash and runs again", JSON.stringify(tc) === JSON.stringify(["study_run", "trust_hash:64", "study_run"]) && (await p.textContent(".dlg .verdict")).includes("1 passed"), JSON.stringify(tc));
+  for (let i = 0; i < 4 && (await p.$(".dlg header .x")); i++) { await p.locator(".dlg header .x").last().click(); await p.waitForTimeout(150); }
   await p.click('.tabs > button:text-is("Model")');
 
   // 14. Every view and File page opens without errors.

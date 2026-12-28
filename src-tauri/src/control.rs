@@ -11,11 +11,11 @@ use tauri::State;
 /// The plant a PID sees and its present gains: {plant, cur, name, report}.
 #[tauri::command]
 pub async fn pid_plant(app: tauri::AppHandle, st: State<'_, St>, id: u32, at: At) -> R<Value> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    crate::py::ensure_for(&app, &m)?;
+    crate::py::ensure_for(&app, &m, trusted)?;
     let (plant, cur, name) = linearise::pid_plant(&m, base.as_deref(), id, &at)?;
     let now = lti::margins(&lti::series(&cur.ss(), &plant));
     Ok(serde_json::json!({ "plant": plant, "cur": cur, "name": name, "wgc": if now.wgc.is_finite() { now.wgc } else { 0.0 } }))
@@ -51,22 +51,22 @@ pub async fn drive_tune(st: State<'_, St>, id: u32, wc_i: f64, wc_s: f64, torque
 /// The analysis-point outputs trim can hold, and the number of states.
 #[tauri::command]
 pub async fn trim_info(app: tauri::AppHandle, st: State<'_, St>) -> R<(Vec<String>, usize)> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    crate::py::ensure_for(&app, &m)?;
+    crate::py::ensure_for(&app, &m, trusted)?;
     linearise::trim_info(&m, base.as_deref())
 }
 
 /// Find an operating point (it is saved by the window with SetOps, as one undoable edit).
 #[tauri::command]
 pub async fn trim(app: tauri::AppHandle, st: State<'_, St>, spec: TrimSpec) -> R<Trimmed> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    crate::py::ensure_for(&app, &m)?;
+    crate::py::ensure_for(&app, &m, trusted)?;
     linearise::trim(&m, base.as_deref(), &spec)
 }
 
@@ -74,22 +74,22 @@ pub async fn trim(app: tauri::AppHandle, st: State<'_, St>, spec: TrimSpec) -> R
 /// height, climb angle and turn rate, with its flight modes.
 #[tauri::command]
 pub async fn flight_trim(app: tauri::AppHandle, st: State<'_, St>, spec: datum_core::flight::TrimSpec) -> R<datum_core::flight::Trimmed> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    crate::py::ensure_for(&app, &m)?;
+    crate::py::ensure_for(&app, &m, trusted)?;
     datum_core::flight::trim(&m, base.as_deref(), &spec)
 }
 
 /// Linearise at an operating point and analyse one input–output pair.
 #[tauri::command]
 pub async fn lin_analysis(app: tauri::AppHandle, st: State<'_, St>, at: At, inp: usize, outp: usize) -> R<Value> {
-    let (m, base) = {
+    let (m, base, trusted) = {
         let a = st.lock();
-        (a.doc.m.clone(), base_dir(&a))
+        (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
-    crate::py::ensure_for(&app, &m)?;
+    crate::py::ensure_for(&app, &m, trusted)?;
     let l = linearise::linearise(&m, base.as_deref(), &BTreeMap::new(), &at)?;
     linearise::report(&l, inp, outp)
 }

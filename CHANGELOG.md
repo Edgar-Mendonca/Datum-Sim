@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.9 — 2026-12-28
+
+Fixes from an outside review: trust before Python runs, and control of Python blocks.
+
+- **A model from a file runs none of its Python until you trust it.** A model can carry Python (a setup script, Python blocks), and that code runs with your rights on the computer. When you open such a model, a bar above the diagram names its Python. **Show Code** shows all of it, and **Trust This Model** lets it run. Until then the model is checked without its setup script, and Run, sweeps and analyses refuse with a message. Trust is remembered for that exact file, so a changed file asks again. New models, the examples and models you saved yourself are trusted. A study whose model is not trusted asks before it runs.
+- **A Python block that hangs no longer hangs the app.** Each call has 10 s to answer, and Stop ends a waiting block at once.
+- **To File writes only inside the model's folder.** A model can no longer choose to write anywhere else on your computer; use Results › Save as CSV for that.
+- SECURITY.md says what the app runs and when; the command line and the Python package still run what you give them.
+
 ## 0.8.8 — 2026-12-28
 
 Fixes from an outside review: no invalid result looks good.

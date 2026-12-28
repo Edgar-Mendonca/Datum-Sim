@@ -44,7 +44,7 @@ pub fn study_new(st: State<St>) -> R<Value> {
 #[tauri::command]
 pub fn study_signals(st: State<St>) -> Vec<String> {
     let a = st.lock();
-    datum_core::compile::compile(&a.doc.m, crate::base_dir(&a).as_deref(), &std::collections::BTreeMap::new())
+    datum_core::compile::compile_with(&a.doc.m, crate::base_dir(&a).as_deref(), &std::collections::BTreeMap::new(), a.trusted)
         .map(|s| s.chans.iter().filter(|c| !c.probe).map(|c| c.name.clone()).collect())
         .unwrap_or_default()
 }
@@ -102,14 +102,14 @@ pub fn study_check(text: String) -> R<()> {
 #[tauri::command]
 pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Option<String>, case: Option<String>, then: Option<String>, out: Option<String>) -> R<Value> {
     let mut s = Study::parse(&text)?;
-    let (m, mpath, dir, opened) = {
+    let (m, mpath, dir, opened, open_trusted) = {
         let a = st.lock();
         if a.run.running {
             return Err("Stop the running simulation first.".into());
         }
         let opened = a.study.bundle.clone().filter(|_| path.as_deref().is_some_and(|p| p.ends_with(".dbundle")));
         let dir = opened.as_ref().map(|o| o.dir.clone()).unwrap_or_else(|| folder(path.as_deref(), a.doc.path.as_deref()));
-        (a.doc.m.clone(), a.doc.path.clone(), dir, opened)
+        (a.doc.m.clone(), a.doc.path.clone(), dir, opened, a.trusted)
     };
     let then = then.unwrap_or_default();
     if opened.is_some() && !then.is_empty() {
@@ -118,11 +118,28 @@ pub async fn study_run(app: AppHandle, st: State<'_, St>, text: String, path: Op
     // The open model, when the study names its file.
     let same = |p: &str| std::fs::canonicalize(dir.join(s.model.trim())).ok().zip(std::fs::canonicalize(p).ok()).is_some_and(|(x, y)| x == y);
     let model = mpath.as_deref().filter(|p| opened.is_none() && same(p)).map(|p| (m.clone(), Some(PathBuf::from(p))));
-    let check = match &model {
-        Some((m, _)) => m.clone(),
-        None => s.model(&dir)?.0,
+    // Trust (0.8.9): the open model as the window holds it; an example; or a model file (a
+    // bundle's too) whose text was trusted. Otherwise the error ends with the file's hash, and
+    // the page offers to trust it.
+    let (check, trusted, sha) = match &model {
+        Some((m, _)) => (m.clone(), open_trusted, None),
+        None => {
+            let (m, p) = s.model(&dir)?;
+            match p {
+                None => (m, true, None),
+                Some(p) => {
+                    let text = std::fs::read_to_string(&p).unwrap_or_default();
+                    (m, crate::trust::known(&app, &text), Some(datum_core::bundle::sha256_hex(text.as_bytes())))
+                }
+            }
+        }
     };
-    crate::py::ensure_for(&app, &check)?;
+    if let Err(e) = crate::py::ensure_for(&app, &check, trusted) {
+        return Err(match (&sha, trusted) {
+            (Some(h), false) => format!("{} [trust:{h}]", e.replace("Trust This Model (the bar above the diagram)", "Trust on this page")),
+            _ => e,
+        });
+    }
     let keep = s.clone();
     if then == "baseline" {
         s.baseline.clear();

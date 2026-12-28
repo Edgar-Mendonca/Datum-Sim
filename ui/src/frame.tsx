@@ -2,10 +2,11 @@
 // the block library, the last run's signals), the bar above the diagram (where you are, the
 // model's state, view tools) and the panel under it (scopes, console, scripts, messages, results).
 import { For, Show, JSX, createSignal, createMemo } from "solid-js";
-import { num, BlockView } from "./api";
+import { num, BlockView, Out } from "./api";
 import {
   out, dview, sel, setSel, enter, parent, issues, results, running, progress, opts, setOpts, showRates, setShowRates, scopes, setScopes,
   bottom, setBottom, Bottom, browserTab, setBrowserTab, setInspModel, inspModel, setView, defOf, chans, dockH, setDockH,
+  call, openDialog, setOut,
 } from "./store";
 import { C } from "./cmds";
 import { fit, zoom, zoomBy } from "./canvas";
@@ -14,7 +15,7 @@ import { Dock, ResultsPage } from "./scope";
 import { ConsolePane, ConsoleTools, consoleOpen } from "./console";
 import { IssuesPage } from "./dialogs";
 import { Help, helpCard } from "./help";
-import { Icon } from "./ui";
+import { Icon, Dialog } from "./ui";
 
 const SCOPE_KINDS = ["Scope", "XY", "ArmView", "RobotView", "AircraftView"];
 const KIND_ICON: Record<string, string> = {
@@ -128,6 +129,28 @@ export const CtxBar = () => {
       </div>
     </div>
   );
+};
+
+// ---------------------------------------------------------------- trust (0.8.9)
+/** A model from elsewhere with Python runs none of it until the person trusts it. */
+export const TrustBar = () => {
+  const code = () => out()?.code ?? [];
+  const show = async () => {
+    const all = await call<{ what: string; code: string }[]>("trust_code") ?? [];
+    openDialog(() => <Dialog title="The model's Python" wide cancel="Close">
+      <p class="muted">This is the code that runs when you trust the model and run it. It runs with your rights on this computer: it can read and write files and use the network.</p>
+      <For each={all}>{c => <><h4>{c.what}</h4><pre class="mono trustcode">{c.code}</pre></>}</For>
+    </Dialog>);
+  };
+  const trust = async () => { const o = await call<Out>("trust_model"); if (o) setOut(o); };
+  return <Show when={code().length && !out()?.trusted}>
+    <div class="trustbar" role="alert"><Icon n="py" />
+      <span><b>This model's Python has not run.</b> It has {code().join(", ")}. Trust the model only if you know where it came from; until then it is checked without its Python and does not run.</span>
+      <span class="grow" />
+      <button class="btn sm showcode" onClick={show}>Show Code</button>
+      <button class="btn sm pri trustbtn" onClick={trust}>Trust This Model</button>
+    </div>
+  </Show>;
 };
 
 // ---------------------------------------------------------------- the panel under the diagram
