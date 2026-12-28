@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 — 2026-12-28
+
+Physical networks say what failed.
+
+- **A network that cannot be solved now says where.** "Nothing sets the voltage at VS.p" names the node with no path to a reference. A solve that fails during a run names the equation furthest from being met, and by how much, with its unit.
+- **Rigidly joined parts with different starting values are refused.** Two inertias joined directly or through a gear share one state. If they had different starting speeds, the run used to take the first one quietly; now it names both parts and their values. A start left at 0 gives way to one that is set.
+- **Algebraic loops** now meet a tolerance for each signal on its own, so a large value no longer lets a small one beside it stay wrong. A failure is counted only on steps the solver accepts.
+
 ## 0.9.2 — 2026-12-28
 
 Rates and sizes on the diagram, and Model Check.

@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-180 blocks in 18 groups: 136 verified, 13 in a verified example, 0 unit-tested, 31 shipped. 5 solvers, 37 worked examples, 100 verification tests.
+180 blocks in 18 groups: 136 verified, 13 in a verified example, 1 unit-tested, 30 shipped. 5 solvers, 37 worked examples, 100 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -29,7 +29,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Subsystems | 3 | 1 | 2 | 0 | 0 |
 | Motors | 17 | 16 | 0 | 0 | 1 |
 | Drives | 13 | 10 | 3 | 0 | 0 |
-| Rotational | 11 | 9 | 1 | 0 | 1 |
+| Rotational | 11 | 9 | 1 | 1 | 0 |
 | Translational | 12 | 7 | 1 | 0 | 4 |
 | Electrical | 14 | 12 | 0 | 0 | 2 |
 | Thermal | 9 | 7 | 0 | 0 | 2 |
@@ -235,7 +235,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Rotational friction | `RotFriction` | Verified | `verify::rotational_parts` |
 | Rotational backlash | `RotBacklash` | Verified | `verify::old_rotational_backlash_opens` |
 | Gear | `Gear` | Verified | `verify::machines_on_ports`, `verify::rotational_parts` |
-| Fixed flange | `RotFixed` | Shipped |  |
+| Fixed flange | `RotFixed` | Unit-tested | `api::networks_say_what_is_wrong` |
 | Torque source | `TorqueSource` | Verified | `verify::machines_on_ports`, `verify::rotational_parts`, `verify::translational_parts` |
 | Speed source | `SpeedSource` | Verified | `verify::hydraulic_parts`, `verify::physical_errors` |
 | Speed and angle sensor | `RotSensor` | Verified | `verify::machines_on_ports`, `verify::rotational_parts` |

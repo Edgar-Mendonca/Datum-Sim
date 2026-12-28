@@ -274,6 +274,7 @@
 | 0.9.0 | Phase 1 closed (0.8.1–0.8.10); `docs/PLAN-0.9.md` (phase 2 with defaults, built overnight on the user's word) | ✅ |
 | 0.9.1 | Run report: `solve::Hooks::event` (which switching functions crossed, and which way), `Results.events` (first `MAX_EVENTS` = 10 000, `events_dropped`), `Results.rates` (each block's rate in words), `compile::RunReport::of` (settings, stats, by-block counts, notes on rejected steps and chattering); CLI `run --run-report FILE.json`, the `run` request's `report`, Python `Results.report`; the window's `run_report` command and `ui/src/runreport.tsx` (Results › Run Report, the RUN chip) | ✅ |
 | 0.9.2 | Rates and sizes: `RateView.words` (`time_words`; "const.", "mixed"; empty when continuous) and `RateView.outs` (each output's width, leaf blocks); the diagram writes the words above blocks and a slash with the size on wires carrying more than one value, while Sample times is on; Simulate › Model Check (`C.modelCheck`: check, Sample times on, Issues) and a Rates section in Issues (blocks fed by several rates, a count per rate); the planned "Model Check" entry removed. Issues already selected their block (0.1) | ✅ |
+| 0.9.3 | Networks say what failed: `physical::Labels` (node names "Part.port", each element's part, each node's domain) built in `build`; `Network::equation(i)` and `unknown(c)` in words with units (`Dom::units`, `through_word`, `across_word`); a failed solve names its worst equation and by how much; `check` names an unknown nothing sets (zero column) or an equation that depends on nothing (zero row); rigidly joined storage with two different set starts is refused (a start of 0 gives way); algebraic loops converge per signal and count a failure only on accepted steps, without keeping a failed guess (SIM-06) | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -947,4 +948,13 @@
 - Model Check: the planned register's description promised unit clashes; those are not built (there is no unit checking yet). The help says what it does find: Check's errors and warnings, rates, sizes, and blocks fed by several rates.
 - Real-app check: the digital PMSM shows "1 ms", "100 µs", "mixed" and "const." above blocks and /3 and /2 on its vector wires. It found unnamed blocks (Sums) listed blank in Issues › Rates, now "Sum (no name)", and an unsorted rate summary, now continuous first, then fastest first.
 - Tests: `api::tests::rates_and_sizes_for_the_diagram`, UI check 13j.
+
+
+
+### 2026-12-28: 0.9.3 (physical networks say what failed)
+- **Starting values (SIM-07):** `Network::new` takes `Labels`. Two `Cap` prims in one group with different non-zero starts (after the ratio) are an error naming both parts and the unit. A 0 start is the default value and gives way to a set one. I chose that because an explicit 0 cannot be told from the default; the earlier rule, where the first start won, silently ignored the second.
+- **Check:** a zero column of the Jacobian names "nothing sets the voltage at VS.p"; a zero row names the equation. Fighting sources, such as two voltage sources in parallel, still give the general message, because their Jacobian is singular without a zero row.
+- **Failed solves at run time:** `Sol.worst` names the largest residual, for example "the balance of currents at R1.n is off by 0.3 A". That path is not covered by a test: the model check refuses the models I could build that fail this way.
+- **Loops (SIM-06):** each torn signal converges to 1e-11·(1 + |g|) on its own; failure means any signal is outside 1e-8·(1 + |g|) at an accepted step; a failed guess is not kept.
+- Test: `api::tests::networks_say_what_is_wrong`. There is no visible window change beyond the messages, so no real-app check was needed.
 

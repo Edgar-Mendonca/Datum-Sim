@@ -25,6 +25,16 @@ pub enum Dom {
 }
 
 impl Dom {
+    /// The units of its across and through quantities, for messages (0.9.3).
+    pub fn units(self) -> (&'static str, &'static str) {
+        match self {
+            Dom::Rot => ("rad/s", "N·m"),
+            Dom::Trans => ("m/s", "N"),
+            Dom::Elec => ("V", "A"),
+            Dom::Therm => ("°C", "W"),
+            Dom::Hyd => ("Pa", "m³/s"),
+        }
+    }
     pub fn name(self) -> &'static str {
         match self {
             Dom::Rot => "rotational",
@@ -33,6 +43,28 @@ impl Dom {
             Dom::Therm => "thermal",
             Dom::Hyd => "hydraulic",
         }
+    }
+}
+
+/// The through quantity of a domain in words: "torque", "current", …
+pub fn through_word(d: Dom) -> &'static str {
+    match d {
+        Dom::Rot => "torques",
+        Dom::Trans => "forces",
+        Dom::Elec => "currents",
+        Dom::Therm => "heat flows",
+        Dom::Hyd => "flows",
+    }
+}
+
+/// The across quantity of a domain in words.
+pub fn across_word(d: Dom) -> &'static str {
+    match d {
+        Dom::Rot => "speed",
+        Dom::Trans => "velocity",
+        Dom::Elec => "voltage",
+        Dom::Therm => "temperature",
+        Dom::Hyd => "pressure",
     }
 }
 
@@ -131,6 +163,16 @@ pub struct Network {
     /// Modes of diodes (on = true), by `mode` index.
     modes: Vec<bool>,
     z0: Vec<f64>,
+    /// Names for messages (0.9.3): each node ("R1.p"), each element's part, each node's domain.
+    pub labels: Labels,
+}
+
+/// What the network's nodes and elements are called, so a failure can say where (0.9.3).
+#[derive(Clone, Debug, Default)]
+pub struct Labels {
+    pub node: Vec<String>,
+    pub dom: Vec<Option<Dom>>,
+    pub owner: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -138,6 +180,8 @@ struct Sol {
     e: Vec<f64>,
     j: Vec<f64>,
     ok: bool,
+    /// The equation furthest from met when the solve failed, and by how much.
+    worst: Option<(usize, f64)>,
 }
 
 fn de(e: &[f64], a: usize, b: usize) -> f64 {
@@ -148,7 +192,7 @@ fn de(e: &[f64], a: usize, b: usize) -> f64 {
 impl Network {
     /// Build from primitives (element state and flow indices already numbered from 0 within
     /// their kinds: `nelx` element states, `nj` constraint flows, `nmodes` modes) and links.
-    pub fn new(prims: Vec<Prim>, links: Vec<Link>, nnodes: usize, nelx: usize, nj: usize, nmodes: usize, nu: usize, ny: usize, elx0: Vec<f64>) -> Result<Network, String> {
+    pub fn new(prims: Vec<Prim>, links: Vec<Link>, nnodes: usize, nelx: usize, nj: usize, nmodes: usize, nu: usize, ny: usize, elx0: Vec<f64>, labels: Labels) -> Result<Network, String> {
         // Weighted union–find: parent, scale (e_n = s·e_parent), weight.
         let mut par: Vec<usize> = (0..nnodes).collect();
         let mut sc = vec![1.0; nnodes];
@@ -205,19 +249,34 @@ impl Network {
         let ng = groups.len();
         let gground: Vec<bool> = groups.iter().map(|r| grounded[*r]).collect();
         let mut gcap = vec![0.0; ng];
-        let mut ginit: Vec<Option<f64>> = vec![None; ng];
-        for p in &prims {
+        let mut ginit: Vec<Option<(f64, usize, f64)>> = vec![None; ng];
+        for (pi, p) in prims.iter().enumerate() {
             if let Prim::Cap { n, c, init } = p {
                 if *n == GROUND {
                     continue;
                 }
                 let (g, s, w) = node[*n];
                 gcap[g] += w * s * s * c;
-                if ginit[g].is_none() {
-                    ginit[g] = init.map(|v| v / s);
+                // Storage parts joined rigidly share one state: their starting values must agree
+                // (after any ratio), else the run would quietly take the first (0.9.3, SIM-07).
+                // A start of 0 (the default) gives way to a set one; two different set ones are an
+                // error.
+                if let Some(v) = init {
+                    match ginit[g] {
+                        None => ginit[g] = Some((v / s, pi, *v)),
+                        Some((_, _, 0.0)) if *v != 0.0 => ginit[g] = Some((v / s, pi, *v)),
+                        Some((phi, first, v0)) => {
+                            if *v != 0.0 && (v / s - phi).abs() > 1e-9 * (1.0 + phi.abs()) {
+                                let who = |i: usize| labels.owner.get(i).cloned().unwrap_or_else(|| "a part".into());
+                                let unit = labels.dom.get(*n).copied().flatten().map(|d| d.units().0).unwrap_or("");
+                                return Err(format!("'{}' starts at {} {unit} but it is joined rigidly to '{}', which starts at {} {unit} (they share one state): give them matching starting values, or leave one at 0", who(pi), crate::checks::num(*v), who(first), crate::checks::num(v0)));
+                            }
+                        }
+                    }
                 }
             }
         }
+        let ginit: Vec<Option<f64>> = ginit.into_iter().map(|g| g.map(|x| x.0)).collect();
         let mut gstate = vec![None; ng];
         let mut gunk = vec![None; ng];
         let (mut nx, mut nz) = (0, 0);
@@ -248,7 +307,7 @@ impl Network {
         x0.extend(elx0);
         let nx = shift + nelx;
         let z0 = vec![0.0; nz + nj];
-        Ok(Network { prims, nnodes, node, gcap, gground, gstate, gunk, nx, x0, nz, nj, nu, ny, modes: vec![false; nmodes], z0 })
+        Ok(Network { prims, nnodes, node, gcap, gground, gstate, gunk, nx, x0, nz, nj, nu, ny, modes: vec![false; nmodes], z0, labels })
     }
 
     fn potentials(&self, x: &[f64], z: &[f64]) -> Vec<f64> {
@@ -374,7 +433,7 @@ impl Network {
         let mut z = self.z0.clone();
         if n == 0 {
             let e = self.potentials(x, &z);
-            return Sol { e, j: vec![], ok: true };
+            return Sol { e, j: vec![], ok: true, worst: None };
         }
         // Converged when every unknown's Newton step is tiny against its own size: unknowns of
         // very different scales (pressures of 1e7 Pa beside flows of 1e-4 m³/s) each meet
@@ -422,10 +481,63 @@ impl Network {
             ok = false;
         }
         let e = self.potentials(x, &z);
-        Sol { e, j: z[self.nz..].to_vec(), ok }
+        let worst = (!ok).then(|| r.iter().enumerate().fold((0, 0.0f64), |a, (i, v)| if v.abs() > a.1.abs() || !v.is_finite() { (i, *v) } else { a }));
+        Sol { e, j: z[self.nz..].to_vec(), ok, worst }
     }
 
     /// Is the algebraic part solvable at all (a non-singular Jacobian)? For the model check.
+    /// The nodes of an algebraic group, named (at most three).
+    fn group_nodes(&self, g: usize) -> (String, Option<Dom>) {
+        let ns: Vec<usize> = (0..self.nnodes).filter(|n| self.node[*n].0 == g).collect();
+        let mut names: Vec<String> = ns.iter().filter_map(|n| self.labels.node.get(*n).cloned()).filter(|s| !s.is_empty()).collect();
+        let more = names.len().saturating_sub(3);
+        names.truncate(3);
+        let mut s = names.join(", ");
+        if more > 0 {
+            s += &format!(" and {more} more");
+        }
+        (if s.is_empty() { "a node".into() } else { s }, ns.first().and_then(|n| self.labels.dom.get(*n).copied().flatten()))
+    }
+
+    /// The part a constraint flow belongs to.
+    fn flow_owner(&self, j: usize) -> (String, Option<Dom>) {
+        for (i, p) in self.prims.iter().enumerate() {
+            let (ji, a) = match p {
+                Prim::CapF { j, a, .. } | Prim::Tdx { j, a, .. } | Prim::ASrc { j, a, .. } | Prim::MeasF { j, a, .. } => (*j, *a),
+                Prim::OpAmp { j, o, .. } => (*j, *o),
+                _ => continue,
+            };
+            if ji == j {
+                return (self.labels.owner.get(i).cloned().unwrap_or_else(|| "a part".into()), self.labels.dom.get(a).copied().flatten());
+            }
+        }
+        ("a part".into(), None)
+    }
+
+    /// Equation `i` of the solve in words, with the unit of its residual (0.9.3).
+    pub fn equation(&self, i: usize) -> (String, &'static str) {
+        if i < self.nz {
+            let g = self.gunk.iter().position(|k| *k == Some(i)).unwrap_or(0);
+            let (ns, d) = self.group_nodes(g);
+            (format!("the balance of {} at {ns}", d.map(through_word).unwrap_or("flows")), d.map(|d| d.units().1).unwrap_or(""))
+        } else {
+            let (who, d) = self.flow_owner(i - self.nz);
+            (format!("the equation of '{who}'"), d.map(|d| d.units().0).unwrap_or(""))
+        }
+    }
+
+    /// Unknown `c` of the solve in words.
+    pub fn unknown(&self, c: usize) -> String {
+        if c < self.nz {
+            let g = self.gunk.iter().position(|k| *k == Some(c)).unwrap_or(0);
+            let (ns, d) = self.group_nodes(g);
+            format!("the {} at {ns}", d.map(across_word).unwrap_or("value"))
+        } else {
+            let (who, d) = self.flow_owner(c - self.nz);
+            format!("the {} through '{who}'", d.map(through_word).unwrap_or("flow"))
+        }
+    }
+
     pub fn check(&self, u: &[f64]) -> Result<(), String> {
         let n = self.nz + self.nj;
         if n == 0 {
@@ -443,7 +555,17 @@ impl Network {
                 jac[i * n + c] = (rp[i] - r[i]) / 1e-6;
             }
         }
+        // Name what is missing when it is plain (0.9.3): an unknown nothing sets (its column is
+        // zero), or an equation that depends on nothing (its row is zero).
+        let zero_col = (0..n).find(|c| (0..n).all(|i| jac[i * n + c] == 0.0));
+        let zero_row = (0..n).find(|i| (0..n).all(|c| jac[i * n + c] == 0.0));
         if crate::linalg::Lu::new(jac, n).is_none() {
+            if let Some(c) = zero_col {
+                return Err(format!("the network cannot be solved: nothing sets {} (it has no path to a reference: add a Fixed, Ground or Ambient part, or a resistance, damper or spring to one)", self.unknown(c)));
+            }
+            if let Some(i) = zero_row {
+                return Err(format!("the network cannot be solved: {} cannot be met (sources fight each other there: add a small resistance, damper or spring between them)", self.equation(i).0));
+            }
             return Err("the network cannot be solved: a node has no path to a reference (add a Fixed, Ground or Ambient part), or sources fight each other (an across source in parallel with a capacitance or another source, or a through source in series with an inductor or spring). Add a small resistance, damper or spring to break it.".into());
         }
         Ok(())
@@ -611,7 +733,11 @@ impl Rt for NetRt {
         // An accepted step whose network has no solution: its outputs are not to be trusted, so
         // the run stops here (0.8.8). A rejected trial step is the solver's business.
         if !s.ok && self.fail.is_none() {
-            self.fail = Some(format!("the physical network has no solution at t = {} s (its equations could not be satisfied: a closed path with no way for the flow to go, or contradictory sources)", c.t));
+            let worst = s.worst.map(|(i, v)| {
+                let (eq, unit) = self.net.equation(i);
+                format!(": {eq} is off by {} {unit}", crate::checks::num(v.abs()))
+            }).unwrap_or_default();
+            self.fail = Some(format!("the physical network has no solution at t = {} s{worst} (a closed path with no way for the flow to go, or contradictory sources)", c.t));
         }
         if s.ok {
             let mut z = vec![0.0; self.net.nz];
@@ -1094,10 +1220,28 @@ pub fn build(plan: &Plan, kinds: &[&str], names: &[&str], pvs: &[&crate::rt::Pv]
     let (mut nx, mut nj, mut nu, mut ny, mut nm) = (0, 0, 0, 0, 0);
     let mut xs = vec![];
     let mut nnodes = plan.nnodes;
+    // Names for messages (0.9.3): each node by the ports on it, each element by its part.
+    let mut node_names: Vec<Vec<String>> = vec![vec![]; plan.nnodes];
+    let mut node_dom: Vec<Option<Dom>> = vec![None; plan.nnodes];
+    let mut owner: Vec<String> = vec![];
     for (k, (_, nodes)) in plan.members.iter().enumerate() {
         let part = part(kinds[k], pvs[k], names[k]).map_err(|e| (k, e))?;
         let base = nnodes;
         nnodes += part.internal;
+        let specs = ports_of(kinds[k]).unwrap_or(&[]);
+        for (pi, n) in nodes.iter().enumerate() {
+            if *n < node_names.len() {
+                if let Some((label, d, _)) = specs.get(pi) {
+                    node_names[*n].push(format!("{}.{label}", names[k]));
+                    node_dom[*n] = node_dom[*n].or(Some(*d));
+                }
+            }
+        }
+        for _ in 0..part.internal {
+            node_names.push(vec![format!("{} (inside)", names[k])]);
+            node_dom.push(specs.first().map(|s| s.1));
+        }
+        owner.extend(std::iter::repeat_n(names[k].to_string(), part.prims.len()));
         let map = |n: usize| if n == GROUND { GROUND } else if n < nodes.len() { nodes[n] } else { base + n - nodes.len() };
         for mut p in part.prims {
             match &mut p {
@@ -1145,7 +1289,8 @@ pub fn build(plan: &Plan, kinds: &[&str], names: &[&str], pvs: &[&crate::rt::Pv]
         ny += part.ny;
         nm += part.nmodes;
     }
-    let net = Network::new(prims, links, nnodes, nx, nj, nm, nu, ny, xs).map_err(|e| (0, e))?;
+    let labels = Labels { node: node_names.into_iter().map(|v| v.join(" = ")).collect(), dom: node_dom, owner };
+    let net = Network::new(prims, links, nnodes, nx, nj, nm, nu, ny, xs, labels).map_err(|e| (0, e))?;
     net.check(&vec![0.0; nu]).map_err(|e| (0, e))?;
     let feed = feeds(&net);
     Ok((NetRt { net, feed, fail: None }, vec![1; ny]))

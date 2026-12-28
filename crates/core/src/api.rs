@@ -587,6 +587,24 @@ mod tests {
         assert!(s.handle(&json!({ "cmd": "run", "stop": 1 })).is_err());
     }
 
+    /// 0.9.3 (audit SIM-07): physical networks say what is wrong. Two inertias joined rigidly
+    /// with different set starting speeds are refused, naming both; a start of 0 (the default)
+    /// gives way to a set one (J1 at 10 rad/s with J2 at 0 starts at 10 and decays); a node
+    /// nothing sets is named.
+    #[test]
+    fn networks_say_what_is_wrong() {
+        let mech = |w2: Value| built(&[("RotInertia", "J1", json!({ "w0": 10 })), ("RotInertia", "J2", json!({ "w0": w2 })), ("RotFixed", "F", json!({})), ("RotDamper", "D", json!({})), ("RotSensor", "S", json!({})), ("Scope", "Sc", json!({}))],
+            &[("J1", "J2", true), ("J1", "D:a", true), ("D:b", "F", true), ("S", "J2", true), ("S", "Sc", false)]);
+        let e = mech(json!(5)).handle(&json!({ "cmd": "run" })).unwrap_err();
+        assert!(e.contains("'J2' starts at 5 rad/s") && e.contains("'J1', which starts at 10 rad/s"), "{e}");
+        let s = mech(json!(0));
+        let r = s.run(&BTreeMap::new()).unwrap();
+        assert!((r.y[0][0] - 10.0).abs() < 1e-9 && r.y[0].last().unwrap() < &10.0, "{:?}", (r.y[0][0], r.y[0].last()));
+        let mut s = built(&[("VoltageSensor", "VS", json!({})), ("Ground", "G", json!({})), ("Scope", "Sc", json!({}))], &[("VS:n", "G", true), ("VS", "Sc", false)]);
+        let e = s.handle(&json!({ "cmd": "run" })).unwrap_err();
+        assert!(e.contains("nothing sets the voltage at VS.p"), "{e}");
+    }
+
     /// 0.9.2: the diagram's rates and sizes: a hold sampling every 1 ms reads "1 ms"; a three-input
     /// Mux's wire carries 3 values; a continuous block has no words.
     #[test]

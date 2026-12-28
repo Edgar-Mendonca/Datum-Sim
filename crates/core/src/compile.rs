@@ -1115,9 +1115,11 @@ impl Sim {
         let n = self.guess.len();
         let mut g = self.guess.clone();
         let mut r = self.tear_residual(c, x, &g);
-        let big = |v: &[f64]| v.iter().fold(0.0f64, |a, b| a.max(b.abs()));
+        // Each torn signal meets its own tolerance (0.9.3, audit SIM-06): a pressure of 1e7 Pa
+        // in the loop no longer lets a flow of 1e-4 m³/s beside it stay wrong.
+        let within = |r: &[f64], g: &[f64], tol: f64| r.iter().zip(g).all(|(ri, gi)| ri.abs() <= tol * (1.0 + gi.abs()));
         for _ in 0..60 {
-            if big(&r) <= 1e-11 * (1.0 + big(&g)) {
+            if within(&r, &g, 1e-11) {
                 break;
             }
             let mut j = vec![0.0; n * n];
@@ -1138,10 +1140,15 @@ impl Sim {
             }
             r = self.tear_residual(c, x, &g);
         }
-        if !(big(&r) <= 1e-8 * (1.0 + big(&g))) && self.alg_fail.is_none() {
+        let ok = within(&r, &g, 1e-8) && g.iter().all(|v| v.is_finite());
+        // Only an accepted step's failure counts: a trial step the solver rejects may fail and
+        // be retried smaller. A failed solve does not become the next starting guess.
+        if !ok && c.major && self.alg_fail.is_none() {
             self.alg_fail = Some(c.t);
         }
-        self.guess = g;
+        if ok {
+            self.guess = g;
+        }
     }
 
     fn zcs(&mut self, c: &Ctx, x: &[f64], z: &mut [f64]) {
