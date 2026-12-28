@@ -10,7 +10,7 @@ fn main() {
     let mut ml = m.clone();
     let pid = ml.root.blocks.iter().find(|b| b.kind == "PID").unwrap().id;
     ml.root.wires.iter_mut().filter(|w| w.from.0 == pid).for_each(|w| w.point = "open".into());
-    let lin = linearise::report(&linearise::linearise(&ml, None, &BTreeMap::new(), &linearise::At::Initial).unwrap(), 0, 0).unwrap();
+    let lin = linearise::report(&linearise::linearise(&ml, None, &BTreeMap::new(), &linearise::At::Initial).unwrap(), 0, 0, Some(0.01)).unwrap();
     let sim = compile::compile(&m, None, &BTreeMap::new()).unwrap();
     let chans = sim.chans.clone();
     let r = compile::run(sim, None, None).unwrap();

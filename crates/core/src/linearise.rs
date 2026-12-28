@@ -505,7 +505,16 @@ pub fn pid_report(plant: &Ss, cur: &lti::Pid, new: &lti::Pid) -> serde_json::Val
 /// Everything Analyze › Loop Analysis shows for one input–output pair of a linearised model: the Bode
 /// plot, poles, step and impulse; for a loop (the same loop opening as input and output) also the
 /// margins, Nyquist, sensitivity, root locus and the closed loop's step and impulse.
-pub fn report(l: &Linear, inp: usize, outp: usize) -> Result<serde_json::Value, String> {
+/// The model's fastest sample time, the default for the discrete view (0.9.5).
+pub fn fastest_rate(m: &Model, base: Option<&Path>) -> Option<f64> {
+    let sim = crate::compile::compile(m, base, &BTreeMap::new()).ok()?;
+    sim.rates.iter().filter_map(|(_, r)| if let crate::rt::Rate::Discrete(ts) = r { Some(*ts) } else { None }).fold(None, |a: Option<f64>, t| Some(a.map_or(t, |x| x.min(t))))
+}
+
+/// The analysis of one input–output pair; with `ts`, also its zero-order-hold discrete form at
+/// that sample time (0.9.5): poles in z, the frequency response to the Nyquist frequency and,
+/// for a loop, the discrete margins.
+pub fn report(l: &Linear, inp: usize, outp: usize, ts: Option<f64>) -> Result<serde_json::Value, String> {
     use crate::lti;
     use serde_json::json;
     if inp >= l.inputs.len() || outp >= l.outputs.len() {
@@ -548,6 +557,27 @@ pub fn report(l: &Linear, inp: usize, outp: usize) -> Result<serde_json::Value, 
         v["closed_poles"] = json!(cl.poles().iter().map(|p| [p.re, p.im]).collect::<Vec<_>>());
     } else {
         v["open"] = resp(&g);
+    }
+    if let Some(ts) = ts.filter(|t| t.is_finite() && *t > 0.0) {
+        let gd = lti::c2d(&g, ts);
+        let wz = lti::grid_z(ts, 600);
+        let bz = lti::bode_by(&|x| lti::at_z(&gd, ts, x), &wz, gd.n() > 0);
+        let pz: Vec<[f64; 2]> = lti::eig(&gd.a).iter().map(|p| [p.re, p.im]).collect();
+        let r = |p: &[f64; 2]| (p[0] * p[0] + p[1] * p[1]).sqrt();
+        let on = pz.iter().filter(|p| (r(p) - 1.0).abs() <= 1e-9).count();
+        let outside = pz.iter().filter(|p| r(p) > 1.0 + 1e-9).count();
+        let stable = outside == 0 && on == 0;
+        let opt = |x: f64| if x.is_finite() { json!(x) } else { serde_json::Value::Null };
+        let mut d = json!({ "ts": ts, "w": fin(&bz.w), "mag_db": fin(&bz.mag_db), "phase": fin(&bz.phase), "poles": pz, "stable": stable, "inside": pz.len() - on - outside, "on": on, "outside": outside, "wn": std::f64::consts::PI / ts });
+        if is_loop {
+            let m = lti::margins_z(&gd, ts);
+            d["margins"] = json!({ "gm": opt(m.gm), "gm_db": opt(m.gm_db), "wpc": opt(m.wpc), "pm": opt(m.pm), "wgc": opt(m.wgc) });
+            // The closed loop's poles in z: of the discrete loop under unit negative feedback.
+            let cl = gd.feedback()?;
+            d["closed_poles"] = json!(lti::eig(&cl.a).iter().map(|p| [p.re, p.im]).collect::<Vec<_>>());
+            d["closed_stable"] = json!(lti::eig(&cl.a).iter().all(|p| p.abs() < 1.0 - 1e-12));
+        }
+        v["discrete"] = d;
     }
     Ok(v)
 }
@@ -596,7 +626,7 @@ mod tests {
         let l = linearise(&m, None, &BTreeMap::new(), &At::Initial).unwrap();
         assert_eq!(l.basis, "continuous, discrete held");
         assert!(l.notes.iter().any(|n| n.contains("held at their values")));
-        assert_eq!(report(&l, 0, 0).unwrap()["basis"], "continuous, discrete held");
+        assert_eq!(report(&l, 0, 0, None).unwrap()["basis"], "continuous, discrete held");
     }
 
     /// The PMSM example's speed loop, opened at the speed PI: stable, crossing near the speed

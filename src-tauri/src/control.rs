@@ -84,12 +84,16 @@ pub async fn flight_trim(app: tauri::AppHandle, st: State<'_, St>, spec: datum_c
 
 /// Linearise at an operating point and analyse one input–output pair.
 #[tauri::command]
-pub async fn lin_analysis(app: tauri::AppHandle, st: State<'_, St>, at: At, inp: usize, outp: usize) -> R<Value> {
+pub async fn lin_analysis(app: tauri::AppHandle, st: State<'_, St>, at: At, inp: usize, outp: usize, ts: Option<f64>) -> R<Value> {
     let (m, base, trusted) = {
         let a = st.lock();
         (a.doc.m.clone(), base_dir(&a), a.trusted)
     };
     crate::py::ensure_for(&app, &m, trusted)?;
     let l = linearise::linearise(&m, base.as_deref(), &BTreeMap::new(), &at)?;
-    linearise::report(&l, inp, outp)
+    // The discrete view (0.9.5): the sample time asked for, else the model's fastest rate.
+    let ts = ts.filter(|t| *t > 0.0).or_else(|| linearise::fastest_rate(&m, base.as_deref()));
+    let mut v = linearise::report(&l, inp, outp, ts)?;
+    v["has_discrete"] = serde_json::json!(linearise::fastest_rate(&m, base.as_deref()).is_some());
+    Ok(v)
 }

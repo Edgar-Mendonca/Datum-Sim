@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.5 — 2026-12-28
+
+Discrete linearisation.
+
+- **Loop analysis › Discrete** shows the same input–output pair sampled with a zero-order hold, at the model's fastest sample time or one you type in Discrete Ts. You get its poles against the unit circle (counted inside, on and outside it), its frequency response up to the Nyquist frequency, and for a loop the discrete gain and phase margins and whether the closed loop is stable.
+- This shows what sampling costs a loop: on the DC motor speed loop, sampling at 10 ms takes the phase margin from 84.8° to 79.0°.
+- Fixed: a tab of the Loop analysis page now redraws when a new result arrives.
+
 ## 0.9.4 — 2026-12-28
 
 Events found reliably, and safer live tuning.

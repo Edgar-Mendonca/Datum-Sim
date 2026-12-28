@@ -370,10 +370,15 @@ pub struct Bode {
 
 /// Magnitude (dB) and unwrapped phase (degrees), starting within (−360°, 0°] where possible.
 pub fn bode(sys: &Ss, w: &[f64]) -> Bode {
+    bode_by(&|x| sys.at(Cx::new(0.0, x)), w, sys.n() > 0)
+}
+
+/// The same from any frequency response `eval(ω)` (continuous or discrete, 0.9.5).
+pub fn bode_by(eval: &dyn Fn(f64) -> Cx, w: &[f64], dynamic: bool) -> Bode {
     let mut b = Bode { w: w.to_vec(), ..Default::default() };
     let mut last = f64::NAN;
     for &wi in w {
-        let g = sys.at(Cx::new(0.0, wi));
+        let g = eval(wi);
         b.mag_db.push(20.0 * g.abs().log10());
         let mut ph = g.arg().to_degrees();
         if last.is_finite() {
@@ -383,7 +388,7 @@ pub fn bode(sys: &Ss, w: &[f64]) -> Bode {
             while ph - last < -180.0 {
                 ph += 360.0;
             }
-        } else if ph > 0.0 && sys.n() > 0 {
+        } else if ph > 0.0 && dynamic {
             // Most loops start with phase at or below 0°.
             ph -= 360.0 * (ph / 360.0).ceil();
             if ph <= -360.0 {
@@ -410,7 +415,12 @@ pub struct Margins {
 /// Gain and phase margins of a loop L: the smallest of each over the crossovers.
 pub fn margins(l: &Ss) -> Margins {
     let w = grid(l, 3000);
-    let b = bode(l, &w);
+    margins_by(&|x| l.at(Cx::new(0.0, x)), &w, l.n() > 0)
+}
+
+/// Margins from any frequency response `eval(ω)` over the grid `w` (0.9.5).
+pub fn margins_by(eval: &dyn Fn(f64) -> Cx, w: &[f64], dynamic: bool) -> Margins {
+    let b = bode_by(eval, w, dynamic);
     let mut m = Margins { gm: f64::INFINITY, gm_db: f64::INFINITY, wpc: f64::NAN, pm: f64::INFINITY, wgc: f64::NAN };
     let refine = |f: &dyn Fn(f64) -> f64, mut a: f64, mut c: f64| {
         let fa = f(a);
@@ -428,7 +438,7 @@ pub fn margins(l: &Ss) -> Margins {
         // Gain crossover: |L| through 0 dB.
         let (a, c) = (b.mag_db[i - 1], b.mag_db[i]);
         if a.is_finite() && c.is_finite() && (a > 0.0) != (c > 0.0) {
-            let wc = refine(&|x| 20.0 * l.at(Cx::new(0.0, x)).abs().log10(), w[i - 1], w[i]);
+            let wc = refine(&|x| 20.0 * eval(x).abs().log10(), w[i - 1], w[i]);
             let ph = b.phase[i - 1] + (b.phase[i] - b.phase[i - 1]) * ((wc / w[i - 1]).ln() / (w[i] / w[i - 1]).ln());
             let pm = 180.0 + ph - 360.0 * ((180.0 + ph) / 360.0 + 0.5).floor();
             if pm.abs() < m.pm.abs() || !m.pm.is_finite() {
@@ -442,7 +452,7 @@ pub fn margins(l: &Ss) -> Margins {
         let lvl = -180.0 + 360.0 * k;
         if (pa - lvl) * (pc - lvl) < 0.0 {
             let x = w[i - 1] * (w[i] / w[i - 1]).powf((lvl - pa) / (pc - pa));
-            let mag = l.at(Cx::new(0.0, x)).abs();
+            let mag = eval(x).abs();
             let gm = 1.0 / mag;
             if gm.ln().abs() < m.gm.ln().abs() || !m.gm.is_finite() {
                 m.gm = gm;
@@ -580,6 +590,50 @@ pub fn loop_analysis(l: &Ss, w: &[f64]) -> Loop {
         r.rl_poles.push(l.poles_at_gain(k).into_iter().map(|p| [p.re, p.im]).collect());
     }
     r
+}
+
+// ---------------------------------------------------------------- discrete (0.9.5)
+
+/// The zero-order-hold equivalent at sample time `ts`: x[k+1] = Ad·x[k] + Bd·u[k], with
+/// Ad = e^(A·ts) and Bd = ∫₀^ts e^(A·s) ds·B, both from one exponential of [A B; 0 0].
+pub fn c2d(sys: &Ss, ts: f64) -> Ss {
+    let (n, m) = (sys.n(), sys.b.first().map_or(0, |r| r.len()));
+    let mut big: M = vec![vec![0.0; n + m]; n + m];
+    for i in 0..n {
+        big[i][..n].copy_from_slice(&sys.a[i]);
+        big[i][n..].copy_from_slice(&sys.b[i]);
+    }
+    let e = expm(&big, ts);
+    Ss { a: (0..n).map(|i| e[i][..n].to_vec()).collect(), b: (0..n).map(|i| e[i][n..].to_vec()).collect(), c: sys.c.clone(), d: sys.d.clone() }
+}
+
+/// A discrete system's frequency response at ω: G(z) with z = e^(jωts).
+pub fn at_z(sd: &Ss, ts: f64, w: f64) -> Cx {
+    sd.at(Cx::new((w * ts).cos(), (w * ts).sin()))
+}
+
+/// Frequencies for a discrete system: from 1/10 000 of the Nyquist frequency π/ts up to just
+/// below it.
+pub fn grid_z(ts: f64, pts: usize) -> Vec<f64> {
+    let wn = std::f64::consts::PI / ts;
+    (0..pts).map(|i| wn * 10f64.powf(-4.0 + 4.0 * i as f64 / (pts - 1) as f64) * (1.0 - 1e-9)).collect()
+}
+
+/// Margins of a discrete loop: over the grid, and at the Nyquist frequency itself, where the
+/// response is real (a phase crossover a grid would only approach).
+pub fn margins_z(ld: &Ss, ts: f64) -> Margins {
+    let w = grid_z(ts, 3000);
+    let mut m = margins_by(&|x| at_z(ld, ts, x), &w, ld.n() > 0);
+    let ln = ld.at(Cx::new(-1.0, 0.0));
+    if ln.re < 0.0 && ln.im.abs() <= 1e-9 * ln.abs() {
+        let gm = 1.0 / ln.abs();
+        if !m.gm.is_finite() || gm.ln().abs() < m.gm.ln().abs() {
+            m.gm = gm;
+            m.gm_db = 20.0 * gm.log10();
+            m.wpc = std::f64::consts::PI / ts;
+        }
+    }
+    m
 }
 
 // ---------------------------------------------------------------- PID design
@@ -801,6 +855,30 @@ pub fn drive_tune(m: &DriveData, wc_i: f64, wc_s: f64, torque_out: bool) -> Resu
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Discrete (0.9.5) against closed forms. 1/(s+1) held every h: Ad = e^(−h), Bd = 1 − e^(−h).
+    /// The loop 1/s held every h = 0.1 s is h/(z − 1): its gain crosses 1 at θ = 2·asin(h/2), so
+    /// the phase margin is 90° − θ/2 = 87.134°; at the Nyquist frequency it is −h/2, a gain margin
+    /// of 2/h = 20 (26.02 dB).
+    #[test]
+    fn discrete_against_closed_forms() {
+        let h = 0.1;
+        let d = c2d(&tf(&[1.0], &[1.0, 1.0]), h);
+        assert!((d.a[0][0] - (-h).exp()).abs() < 1e-14 && (d.b[0][0] * d.c[0][0] - (1.0 - (-h).exp())).abs() < 1e-14, "{d:?}");
+        let p = eig(&d.a);
+        assert!((p[0].re - (-h).exp()).abs() < 1e-12 && p[0].im.abs() < 1e-12);
+        let li = c2d(&tf(&[1.0], &[1.0, 0.0]), h);
+        let m = margins_z(&li, h);
+        let theta = 2.0 * (h / 2.0).asin();
+        assert!((m.pm - (90.0 - theta.to_degrees() / 2.0)).abs() < 1e-4, "{m:?}");
+        assert!((m.wgc - theta / h).abs() < 1e-6 * theta / h, "{m:?}");
+        assert!((m.gm - 2.0 / h).abs() < 1e-9 && (m.wpc - std::f64::consts::PI / h).abs() < 1e-9, "{m:?}");
+        // A continuous loop's margins are unchanged by the refactoring: 1/(s(s+1)(s+2)) has a gain
+        // margin of 6 at √2 rad/s.
+        let l = tf(&[1.0], &[1.0, 3.0, 2.0, 0.0]);
+        let mc = margins(&l);
+        assert!((mc.gm - 6.0).abs() < 1e-6 && (mc.wpc - 2f64.sqrt()).abs() < 1e-6, "{mc:?}");
+    }
 
     fn close(a: f64, b: f64, tol: f64) -> bool {
         (a - b).abs() <= tol * (1.0 + b.abs())

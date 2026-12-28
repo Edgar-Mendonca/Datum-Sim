@@ -74,7 +74,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
                        { line: 5, name: "J", value: "0.01", formula: "0.01", unit: "kg*m^2", note: "", old: { value: "0.01", unit: "kg*m^2", note: "" }, change: "same" }],
                 skipped: [{ line: 7, text: "if x > 1", why: "a if block is not read" }, { line: 9, text: "load('data.mat')", why: "text or a transpose, not a number" }] }
             : { out: f.state, added: 1, changed: 1 };
-          if (c === "lin_analysis") return f.lin;
+          if (c === "lin_analysis") return window.__noDisc && !a.ts ? { ...f.lin, discrete: undefined } : f.lin;
           if (c === "trim_info") return [["Level"], 4];
           if (c === "flight_trim") { window.__ftspec = a.spec; return f.flighttrim; }
           if (c === "robot_frames") return f.frames6;
@@ -695,6 +695,23 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.dlg .dtabs button:has-text("Sensitivity")');
   await p.waitForTimeout(200);
   check("the Sensitivity tab plots S and T with Ms", (await p.$$(".dlg .uplot")).length === 1 && (await p.textContent(".dlg")).includes("Peak sensitivity Ms"));
+  // 0.9.5: the discrete view at one sample time.
+  await p.click('.dlg .dtabs button:has-text("Discrete")');
+  await p.waitForTimeout(250);
+  const dz = await p.textContent(".dlg");
+  check("the Discrete tab draws the sampled loop: Bode to Nyquist, poles and the unit circle, discrete margins", (await p.$$(".dlg .uplot")).length === 2 && (await p.$$(".dlg .xyplot path")).length >= 2 && dz.includes("Discrete (zero-order hold)") && dz.includes("Discrete margins"), dz.slice(0, 300));
+  await p.evaluate(() => { window.__noDisc = true; });
+  await p.fill(".dlg .lats", "none");
+  await p.press(".dlg .lats", "Tab");
+  await p.waitForTimeout(250);
+  check("with no sample time the Discrete tab says to set one", (await p.textContent(".dlg .anplot")).includes("Set a sample time"));
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await p.fill(".dlg .lats", "0.002");
+  await p.press(".dlg .lats", "Tab");
+  await p.waitForTimeout(250);
+  check("a sample time typed in Discrete Ts is asked for", await p.evaluate(() => window.__calls.some(c => c[0] === "lin_analysis" && c[1].ts === 0.002)));
+  check("the Discrete tab is redrawn when the new result arrives", (await p.$$(".dlg .uplot")).length === 2 && !(await p.textContent(".dlg .anplot")).includes("Set a sample time"));
+  await p.evaluate(() => { window.__noDisc = false; });
   await p.keyboard.press("Escape");
   await p.click('.tabs > button:text-is("Model")');
 

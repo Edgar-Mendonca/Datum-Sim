@@ -1,6 +1,6 @@
 // The Analyze tab's control-design dialogs (the Control tab until 0.6.1) (0.2.3 on): Loop analysis of the whole model between its analysis
 // points. The engine linearises and computes every number; this file only draws them.
-import { For, Show, createSignal, JSX } from "solid-js";
+import { For, Show, createSignal, createEffect, on, JSX } from "solid-js";
 import uPlot from "uplot";
 import { num, invoke } from "./api";
 import { openDialog, closeDialog, act, selWires, selBlocks, dview, toast, results, out } from "./store";
@@ -9,7 +9,7 @@ import { Dialog, Tabs } from "./ui";
 import { OKABE } from "./scope";
 
 /** Tabs of the Loop analysis dialog, in the order they arrived. */
-const ALL_TABS: [string, string][] = [["bode", "Bode"], ["nyquist", "Nyquist"], ["rlocus", "Root locus"], ["sens", "Sensitivity"], ["step", "Step and impulse"], ["poles", "Poles"]];
+const ALL_TABS: [string, string][] = [["bode", "Bode"], ["nyquist", "Nyquist"], ["rlocus", "Root locus"], ["sens", "Sensitivity"], ["step", "Step and impulse"], ["poles", "Poles"], ["discrete", "Discrete"]];
 export const LOOP_TABS = ALL_TABS;
 
 /** Put an analysis point on the selected wire's signal. */
@@ -56,14 +56,19 @@ export const loopAnalysis = (first = "bode", op?: number) => openDialog(() => {
   const [inp, setInp] = createSignal(0), [outp, setOutp] = createSignal(0);
   const [tab, setTab] = createSignal(first), [busy, setBusy] = createSignal(false);
   const [r, setR] = createSignal<any>(null);
+  // The discrete view's sample time (0.9.5): none = the model's fastest rate.
+  const [ts, setTs] = createSignal<number | null>(null);
   const go = async () => {
     setBusy(true);
-    try { setR(await invoke<any>("lin_analysis", { at: at() === "time" ? { kind: "time", t: t() } : at().startsWith("op") ? { kind: "op", i: +at().slice(2) } : { kind: "initial" }, inp: inp(), outp: outp() })); }
+    try { setR(await invoke<any>("lin_analysis", { at: at() === "time" ? { kind: "time", t: t() } : at().startsWith("op") ? { kind: "op", i: +at().slice(2) } : { kind: "initial" }, inp: inp(), outp: outp(), ts: ts() })); }
     catch (e) { setR({ error: String(e) }); }
     finally { setBusy(false); }
   };
   go();
   let host!: HTMLDivElement;
+  // Redraw when a new result arrives (a new operating point, pair or sample time), not only when
+  // the tab changes (0.9.5: the Discrete tab stayed blank after a sample time was typed).
+  createEffect(on(r, () => queueMicrotask(draw), { defer: true }));
   const draw = () => {
     const x = r();
     if (!host || !x || x.error) return;
@@ -78,6 +83,15 @@ export const loopAnalysis = (first = "bode", op?: number) => openDialog(() => {
       xy(host, [], [...marks, ...x.rlocus.open.map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "x" as const })), ...(x.closed_poles ?? []).map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "+" as const }))]);
     } else if (k === "sens" && x.sens) line(host, x.w, [["S (sensitivity)", x.sens.s_db], ["T (complementary)", x.sens.t_db]], { log: true, xl: "Frequency (rad/s)", yl: "dB", h: 260 });
     else if (k === "step") { const s = x.closed ?? x.open; line(host, s.t, [["Step", s.step]], { xl: "Time (s)", yl: "", h: 200 }); line(host, s.t, [["Impulse", s.impulse]], { xl: "Time (s)", yl: "", h: 160 }); }
+    else if (k === "discrete" && x.discrete) {
+      const d = x.discrete;
+      line(host, d.w, [["Magnitude (discrete)", d.mag_db]], { log: true, xl: `Frequency (rad/s), up to the Nyquist frequency ${num(d.wn, 4)}`, yl: "dB" });
+      line(host, d.w, [["Phase (discrete)", d.phase]], { log: true, xl: "Frequency (rad/s)", yl: "degrees" });
+      const circle: [number, number][] = Array.from({ length: 181 }, (_, i) => [Math.cos(i * Math.PI / 90), Math.sin(i * Math.PI / 90)]);
+      const pz = document.createElement("div"); host.appendChild(pz);
+      xy(pz, [circle], [...d.poles.map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "x" as const })), ...(d.closed_poles ?? []).map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "o" as const }))], 1.4);
+    }
+    else if (k === "discrete") host.innerHTML = `<p class="muted">Set a sample time above to see the discrete model.</p>`;
     else if (k === "poles") xy(host, [], [...x.poles.map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "x" as const })), ...(x.closed_poles ?? []).map((p: number[]) => ({ p: [p[0], p[1]] as [number, number], k: "o" as const }))]);
   };
   const facts = (): [string, string][] => {
@@ -91,6 +105,12 @@ export const loopAnalysis = (first = "bode", op?: number) => openDialog(() => {
       f.push(["Nyquist", `${x.nyquist.p} open-loop pole(s) in the right half-plane, ${x.nyquist.n} clockwise encirclement(s) of −1`]);
       f.push(["Peak sensitivity Ms", `${num(x.sens.ms, 4)}${rads(x.sens.w_ms)}`]);
     } else f.push(["Steady-state gain", num(x.dc, 5)]);
+    const d = x.discrete;
+    if (d) {
+      const where = [d.inside ? `${d.inside} inside` : "", d.on ? `${d.on} on it (an integrator)` : "", d.outside ? `${d.outside} outside` : ""].filter(Boolean).join(", ");
+      f.push(["Discrete (zero-order hold)", `Ts = ${num(d.ts, 4)} s: poles ${where || "none"} the unit circle${d.margins ? `; closed loop ${d.closed_stable ? "stable" : "unstable"}` : ""}`]);
+      if (d.margins) f.push(["Discrete margins", `gain ${d.margins.gm == null ? "∞" : `${num(d.margins.gm_db, 4)} dB${rads(d.margins.wpc)}`}, phase ${deg(d.margins.pm)}${rads(d.margins.wgc)}`]);
+    }
     const s = x.closed ?? x.open;
     if (s?.marks) f.push([x.loop ? "Closed-loop step" : "Step", `rise ${num(s.marks.rise, 3)} s, overshoot ${num(s.marks.overshoot, 3)} %, settles in ${num(s.marks.settle, 3)} s`]);
     else if (s?.unstable) f.push(["Step", "grows without bound (unstable)"]);
@@ -102,6 +122,9 @@ export const loopAnalysis = (first = "bode", op?: number) => openDialog(() => {
       <label>Operating point</label>
       <div class="larow"><select class="laat" value={at()} onChange={e => { setAt(e.currentTarget.value); go(); }}><option value="initial">Initial state</option><option value="time" disabled={!results()}>Time in the last run</option><For each={out()?.ops ?? []}>{(o, i) => <option value={`op${i()}`}>Operating point: {o.name}</option>}</For></select>
         <Show when={at() === "time"}><input class="mono latime" value={t()} onChange={e => { const v = +e.currentTarget.value; if (isFinite(v)) { setT(v); go(); } }} /> s</Show></div>
+      <label>Discrete Ts</label>
+      <div class="larow"><input class="mono lats" placeholder={r()?.has_discrete ? "the model's fastest rate" : "none"} value={ts() ?? ""} onChange={e => { const v = e.currentTarget.value.trim(); setTs(v === "" ? null : isFinite(+v) && +v > 0 ? +v : null); go(); }} /> s
+        <span class="muted small">{r()?.discrete ? `now ${num(r().discrete.ts, 4)} s` : "set one to see the zero-order-hold model"}</span></div>
       <Show when={r() && !r().error}>
         <label>From</label><div><select class="lain" value={inp()} onChange={e => { setInp(+e.currentTarget.value); go(); }}><For each={r().inputs}>{(n: string, i) => <option value={i()}>{n}</option>}</For></select></div>
         <label>To</label><div><select class="laout" value={outp()} onChange={e => { setOutp(+e.currentTarget.value); go(); }}><For each={r().outputs}>{(n: string, i) => <option value={i()}>{n}</option>}</For></select></div>
