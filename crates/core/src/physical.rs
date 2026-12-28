@@ -380,6 +380,8 @@ impl Network {
         // very different scales (pressures of 1e7 Pa beside flows of 1e-4 m³/s) each meet
         // their own tolerance (0.5.6 bug: one tolerance from the largest let flows stay wrong).
         let (mut r, _, _) = self.residual(t, x, &z, u, modes);
+        let norm = |r: &[f64]| r.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        let r0 = norm(&r);
         let mut ok = false;
         let mut last = f64::INFINITY;
         for it in 0..50 {
@@ -412,6 +414,12 @@ impl Network {
         }
         if !ok {
             ok = last <= 1e-8;
+        }
+        // A tiny step is not enough (0.8.8): the equations must also be met, the residual a
+        // millionth of where it started or near zero, and every unknown finite.
+        let rn = norm(&r);
+        if ok && (!(rn <= 1e-6 * r0 || rn <= 1e-8 * (1.0 + r0)) || z.iter().any(|v| !v.is_finite())) {
+            ok = false;
         }
         let e = self.potentials(x, &z);
         Sol { e, j: z[self.nz..].to_vec(), ok }
@@ -568,11 +576,16 @@ pub struct NetRt {
     pub net: Network,
     /// Whether an output depends directly on an input (found when built, see `feeds`).
     pub feed: bool,
+    /// The network could not be solved at an accepted step (0.8.8): the run stops with this.
+    pub fail: Option<String>,
 }
 
 impl Rt for NetRt {
     fn rate(&self) -> Rate {
         Rate::Continuous
+    }
+    fn fault(&self) -> Option<String> {
+        self.fail.clone()
     }
     fn nx(&self) -> usize {
         self.net.nx
@@ -595,6 +608,11 @@ impl Rt for NetRt {
     }
     fn update(&mut self, c: &Ctx, x: &mut [f64], u: &[f64]) {
         let (s, modes) = self.net.settle(c.t, x, u);
+        // An accepted step whose network has no solution: its outputs are not to be trusted, so
+        // the run stops here (0.8.8). A rejected trial step is the solver's business.
+        if !s.ok && self.fail.is_none() {
+            self.fail = Some(format!("the physical network has no solution at t = {} s (its equations could not be satisfied: a closed path with no way for the flow to go, or contradictory sources)", c.t));
+        }
         if s.ok {
             let mut z = vec![0.0; self.net.nz];
             for g in 0..self.net.gcap.len() {
@@ -1130,7 +1148,7 @@ pub fn build(plan: &Plan, kinds: &[&str], names: &[&str], pvs: &[&crate::rt::Pv]
     let net = Network::new(prims, links, nnodes, nx, nj, nm, nu, ny, xs).map_err(|e| (0, e))?;
     net.check(&vec![0.0; nu]).map_err(|e| (0, e))?;
     let feed = feeds(&net);
-    Ok((NetRt { net, feed }, vec![1; ny]))
+    Ok((NetRt { net, feed, fail: None }, vec![1; ny]))
 }
 
 /// Whether any output moves when the inputs change with the states held: a speed sensor on an

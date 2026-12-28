@@ -553,6 +553,53 @@ pub fn app_request(doc: &mut Doc, q: &Value) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    /// Build a model from (kind, name, params) and wires (from, to, physical?).
+    fn built(blocks: &[(&str, &str, Value)], wires: &[(&str, &str, bool)]) -> Session {
+        let mut s = Session::new();
+        for (k, n, p) in blocks {
+            s.handle(&json!({ "cmd": "add", "kind": k, "name": n, "params": p })).unwrap();
+        }
+        for (a, b, ph) in wires {
+            s.handle(&json!({ "cmd": if *ph { "link" } else { "connect" }, "from": a, "to": b })).unwrap();
+        }
+        s
+    }
+
+    /// 0.8.8 (audit SIM-02): a model with no states whose logged signal is not a finite number
+    /// ends with an error naming the signal and the time, never a good-looking run.
+    #[test]
+    fn non_finite_signals_end_the_run() {
+        for (expr, v, what) in [("1/u", 0.0, "infinite"), ("sqrt(u)", -1.0, "not a number")] {
+            let mut s = built(&[("Constant", "C", json!({ "value": v })), ("Fcn", "F", json!({ "expr": expr })), ("Scope", "S", json!({}))], &[("C", "F", false), ("F", "S", false)]);
+            let e = s.handle(&json!({ "cmd": "run", "stop": 1 })).unwrap_err();
+            assert!(e.contains("'F'") && e.contains(what) && e.contains("t = 0 s"), "{expr}: {e}");
+        }
+        // The same signal going bad only later: the time is named.
+        let mut s = built(&[("Clock", "T", json!({})), ("Fcn", "F", json!({ "expr": "sqrt(0.5 - u)" })), ("Scope", "S", json!({}))], &[("T", "F", false), ("F", "S", false)]);
+        let e = s.handle(&json!({ "cmd": "run", "stop": 1 })).unwrap_err();
+        assert!(e.contains("'F'") && e.contains("not a number") && e.contains("t = 0.5"), "{e}");
+        // A physical network with no states fed a bad value stops too (audit SIM-01's output path).
+        let mut s = built(&[("Clock", "T", json!({})), ("Fcn", "F", json!({ "expr": "sqrt(0.5 - u)" })), ("VoltageSource", "V", json!({})), ("Resistor", "R", json!({})),
+            ("Ground", "G", json!({})), ("CurrentSensor", "A", json!({})), ("Scope", "S", json!({}))],
+            &[("T", "F", false), ("F", "V", false), ("V:p", "A:p", true), ("A:n", "R:p", true), ("R:n", "G", true), ("V:n", "G", true), ("A", "S", false)]);
+        assert!(s.handle(&json!({ "cmd": "run", "stop": 1 })).is_err());
+    }
+
+    /// 0.8.8 (audit SIM-03): past the log's limit the run still reaches its stop time and says so;
+    /// checks on the cut-off log are not judged.
+    #[test]
+    fn a_full_log_is_not_judged() {
+        let m = crate::examples::get("msd").unwrap();
+        let mut sim = crate::compile::compile(&m, None, &BTreeMap::new()).unwrap();
+        sim.max_points = 10;
+        let stop = sim.settings.stop;
+        let (r, _) = crate::compile::run_x(sim, None, None).unwrap();
+        assert!(r.truncated && r.t.len() == 10 && (r.t_end - stop).abs() < 1e-9 && *r.t.last().unwrap() < stop, "{} points to {}", r.t.len(), r.t_end);
+        let c: crate::checks::Check = serde_json::from_value(json!({ "signal": r.chans[0].name, "kind": "peak", "max": 100 })).unwrap();
+        let k = &crate::checks::run_checks(&[c], &r)[0];
+        assert!(!k.pass && k.error.as_deref().unwrap().contains("not judged"), "{}", k.text);
+    }
+
     /// Building a model from requests (0.6.4): a first-order loop from nothing runs to its exact
     /// answer 1 − e^(−t); each add is one undo; ports by number or label; physical links; and the
     /// mistakes a script makes get plain errors naming what is there.

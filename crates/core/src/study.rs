@@ -420,7 +420,8 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
     })();
     match r {
         Ok((t0, res, x)) => {
-            let end = res.t.last().map(|t| (*t, x));
+            // The state goes with the time the run reached, not the last logged one (0.8.8).
+            let end = (!res.t.is_empty()).then_some((res.t_end, x));
             let checks = checks::run_checks(&c.checks, &res);
             let provenance = res.inputs.vars.iter().map(|v| {
                 let i = inputs.get(&v.name);

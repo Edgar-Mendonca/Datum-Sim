@@ -146,6 +146,15 @@ The depth study's first workflow (`docs/PLAN-0.8.md` §3), planned in `docs/PLAN
 
 0.9.0 comes after the user has checked 0.8.1–0.8.7; fixes found in the check ship as 0.8.x first.
 
+**Fixes before 0.9.0** (an outside review of 0.8.7, the user 2026-12-28: fixes first):
+
+| Release | What it fixes |
+| --- | --- |
+| 0.8.8 | **No invalid result looks good**: a logged signal that is not a finite number stops the run with its name and time; a physical network with no solution at an accepted step stops the run; the network solver also checks its equations are met; past the log's limit the run keeps its true end time and checks on the cut-off log are not judged |
+| 0.8.9 | **Trust and control**: a model from elsewhere runs no Python (setup script, Python blocks) until you trust it; Python blocks get a time limit and Stop ends them; To File writes only inside the model's folder |
+| 0.8.10 | **No silent repairs**: an unknown solver or a bad run setting is an error, not quietly replaced |
+
+
 ### Phase 2: diagnostics (0.9.1 → 0.10.0)
 | Release | What it adds |
 | --- | --- |

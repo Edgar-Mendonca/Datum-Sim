@@ -268,6 +268,8 @@
 | 0.8.5 | The Studies page (`ui/src/study.tsx`, `src-tauri/src/study.rs`): cases, checks, inputs with sources, Run all, the results grid; a row opens that case in the scopes with cursor A at the first failure and the baseline's band (`baseline::envelope`); Save Baseline, Make Bundle; a bundle opens read-only | ✅ |
 | 0.8.6 | The report (`report.rs`: `--report`, `run(report=)`, the request's `report`, Studies › Results › Report… with Print and Save as Web Page) and example studies (`studies/`, `example:ID` for the CLI, Python and Open; listed on the empty Studies page); new example `pmsmshaft` (PMSM drive, flexible shaft and load) | ✅ |
 | 0.8.7 | Phase 1 close: `docs/verification/2026-12-13-studies.md`; the smoke test's study step (the PMSM example study bundled with `study_run`'s `out` and rerun from the bundle to the recorded verdict, its report checked). 0.9.0 waits for the user's check | ✅ |
+| 0.8.8 | Audit fixes I: `Sim.bad` (a logged signal not finite stops the run, named with its time), `NetRt.fail` (a network with no solution at an accepted step stops the run), the network Newton also needs its residual down 1e6 or near zero, `Results.t_end` and `Sim.max_points` (checks on a truncated log are "not judged"; a study's next case starts from the true end time; progress from `t_end`) | ✅ |
+| 0.8.9–0.8.10 | Audit fixes II and III: trust before Python runs, Python time limits and Stop, To File inside the model's folder; strict solver and settings | ⬜ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -898,4 +900,11 @@
 - **The rest:** SIM-06…16 are plausible from the code but not checked. SCH-01…04 are in Datum Schema, which is not in this session.
 - **The audit proposes:** an S0 correctness-and-trust track first; a Schema↔Sim exchange contract (stable IDs, units with basis, provenance, hashes, review-only results); then a process track (liquid tank slice, gas, pumps, heat exchangers), operator screens, alarms and scenarios. That is offline only, never a plant connection.
 - **Pending:** the user's decisions on the order and scope (the next session's discussion).
+
+### 2026-12-28: 0.8.8 (audit fixes I)
+- The user chose fixes first (0.8.8–0.8.10), before any new phase.
+- **Non-finite signals:** `Runner::major` checks every logged channel after the outputs. The first one that is not finite stops the run: "The signal 'F' became infinite at t = 0 s: look for a division by zero…". All 37 examples and every test still pass, so no example logs a non-finite value.
+- **Physical networks:** `Network::solve` needs the step criterion and also a residual 1e6 below its start (or below 1e-8·(1 + start)) with every unknown finite. `NetRt::update` (accepted steps only) records a fault when the network has no solution; `run_x` reports it. A runtime-only unsolvable network was not built for the test (the model check refuses contradictory sources first); the test feeds a zero-state circuit a NaN source.
+- **The log limit:** `Results.t_end` is the time reached. `run_checks` on a truncated run gives an error ("not judged") per check. The study's `end` uses `t_end`, and the live progress bar too. `Sim.max_points` defaults to `MAX_POINTS` and the test sets 10.
+- Tests: `api::tests::non_finite_signals_end_the_run`, `api::tests::a_full_log_is_not_judged`.
 

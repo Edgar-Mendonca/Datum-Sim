@@ -325,6 +325,13 @@ pub fn run_checks(cs: &[Check], r: &Results) -> Vec<CheckResult> {
             format!("no logged signal '{n}' (logged: {}; set log_all in the case's \"sim\" to log every signal)", all.join(", "))
         })
     };
+    // A run whose log stopped early is not judged (0.8.8): a peak or a final value read from
+    // part of the run could pass when the whole would fail.
+    if r.truncated {
+        let last = r.t.last().cloned().unwrap_or(0.0);
+        let e = format!("not judged: the run reached {} s but its log stopped at {} s (the {}-point limit); log fewer signals or a shorter case", num(r.t_end), num(last), r.t.len());
+        return cs.iter().map(|c| CheckResult { signal: c.signal.clone(), kind: c.kind.clone(), limit: c.limit(), unit: c.unit(), text: format!("{} {}: {e}", c.signal, c.kind), error: Some(e.clone()), ..Default::default() }).collect();
+    }
     cs.iter().map(|c| measure(c, &r.t, &look)).collect()
 }
 

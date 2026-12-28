@@ -118,7 +118,11 @@ pub struct Results {
     /// One series per channel, sampled at `t`.
     pub y: Vec<Vec<f64>>,
     pub stats: RunStats,
+    /// The log stopped at `max_points` points while the run went on (0.8.8: checks on such a
+    /// run are not judged).
     pub truncated: bool,
+    /// The time the run reached, logged or not (0.8.8).
+    pub t_end: f64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
@@ -197,6 +201,10 @@ pub struct Sim {
     tears: Vec<usize>,
     guess: Vec<f64>,
     alg_fail: Option<f64>,
+    /// The most time points a run logs (`MAX_POINTS`; tests set it lower).
+    pub max_points: usize,
+    /// The first logged signal that was not a finite number, and when (0.8.8).
+    bad: Option<(String, f64, f64)>,
 }
 
 fn eval_vars(m: &Model, over: &BTreeMap<String, f64>) -> Result<BTreeMap<String, Mat>, Vec<Issue>> {
@@ -690,6 +698,8 @@ pub fn compile(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>) -> 
         tears,
         guess: vec![0.0; nguess],
         alg_fail: None,
+        max_points: MAX_POINTS,
+        bad: None,
         rates,
         nodes,
         order,
@@ -1034,8 +1044,15 @@ impl Hooks for Runner<'_> {
         if self.sim.nodes.iter().any(|n| n.rt.fault().is_some()) {
             return false;
         }
+        // A logged signal that is not a finite number ends the run with an error: never a
+        // result that looks good (0.8.8; NaN from 1/0 or sqrt(-1) in a model with no states).
+        if let Some(ch) = self.sim.chans.iter().find(|ch| !self.sim.sig[ch.slot].is_finite()) {
+            self.sim.bad = Some((ch.name.clone(), t, self.sim.sig[ch.slot]));
+            return false;
+        }
         self.sim.tseg = t;
-        if self.res.t.len() < MAX_POINTS {
+        self.res.t_end = t;
+        if self.res.t.len() < self.sim.max_points {
             self.res.t.push(t);
             for (k, ch) in self.sim.chans.iter().enumerate() {
                 self.res.y[k].push(self.sim.sig[ch.slot]);
@@ -1207,6 +1224,10 @@ pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dy
     // solver's complaint about the values it left behind.
     if let Some(e) = r.sim.nodes.iter().find_map(|n| n.rt.fault().map(|f| format!("{}: {f}", n.name))) {
         return Err(e);
+    }
+    if let Some((name, t, v)) = &r.sim.bad {
+        let what = if v.is_nan() { "not a number (NaN)" } else { "infinite" };
+        return Err(format!("The signal '{name}' became {what} at t = {t} s: look for a division by zero, the root or logarithm of a negative number, or a value that grows without bound."));
     }
     let st: Stats = st?;
     if let Some(t) = r.sim.alg_fail {

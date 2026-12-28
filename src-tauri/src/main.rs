@@ -524,7 +524,7 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
                 gen,
                 t: idx.iter().map(|i| r.t[*i]).collect(),
                 y: r.y.iter().map(|ys| idx.iter().map(|i| ys[*i]).collect()).collect(),
-                progress: ((r.t.last().cloned().unwrap_or(t0) - t0) / (t1 - t0)).clamp(0.0, 1.0),
+                progress: ((if r.t.is_empty() { t0 } else { r.t_end } - t0) / (t1 - t0)).clamp(0.0, 1.0),
             };
             sent = n;
             let _ = app2.emit("sim-live", live);

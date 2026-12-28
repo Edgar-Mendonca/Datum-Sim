@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.8 — 2026-12-28
+
+Fixes from an outside review: no invalid result looks good.
+
+- **A signal that is not a number now stops the run.** A division by zero or the root of a negative number used to give a run that finished normally, with NaN in its results, in models with no states. Now the run stops with the signal's name and the time it went wrong.
+- **A physical network with no solution stops the run.** Before, a circuit or mechanism whose equations could not be met at some point could still hand out its last guess. The solver now also checks that the equations are met, not only that its steps became small.
+- **Long runs past the log's limit (2 million points)** keep their true end time. Checks on a cut-off log are now marked "not judged" instead of being judged on part of the run, and a study case that starts where another ended starts at the right time.
+
 ## 0.8.7 — 2026-12-13
 
 The close of the first phase of drive studies (0.8.1–0.8.7).
