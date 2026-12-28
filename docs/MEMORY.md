@@ -984,4 +984,5 @@
 - **Why studies:** the cases reuse study files, so the CLI, Python, the Studies page and a test all run them with nothing new to maintain. `docs/reference/README.md` lists the cases with their closed forms, tolerances and the errors seen.
 - **Check wording:** a band narrower than 1e-4 of its centre reads "1.5266205993 ± 1.52662e-7 m", with the measured value at 10 significant figures. Before, it read "between 1.52662 and 1.52662".
 - **Phase 2 is built (0.9.1–0.9.7).** 0.10.0 closes it after the user's check (the verification record).
+- **Overnight run results:** 0.9.0 to 0.9.7 each published only after the previous one's CI was green. Each release had CI green (Linux checks, Windows, deny) and its installed Windows smoke test at 11 ok. The 0.9.6 smoke ran the new staged Python install for real. Next: the user's check of phase 2, then 0.10.0 (the verification record).
 
