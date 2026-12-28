@@ -433,7 +433,9 @@ impl Session {
             "run" => {
                 let r = self.run(&overrides(q.get("set"))?)?;
                 let names: Vec<String> = q.get("signals").and_then(Value::as_array).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
-                results_json(&r, &names, q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize)
+                let mut v = results_json(&r, &names, q.get("points").and_then(Value::as_u64).unwrap_or(0) as usize)?;
+                v["report"] = serde_json::to_value(compile::RunReport::of(&r)).unwrap_or_default();
+                Ok(v)
             }
             "sweep" => {
                 let var = s("var")?;

@@ -24,6 +24,9 @@ pub trait Hooks {
         0
     }
     fn zc(&mut self, _t: f64, _x: &[f64], _z: &mut [f64]) {}
+    /// An event located at `t` (0.9.1): the switching functions that crossed, each with its
+    /// direction (true: from below zero to above).
+    fn event(&mut self, _t: f64, _which: &[(usize, bool)]) {}
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -403,6 +406,10 @@ pub fn drive<S: Ode + Hooks>(sys: &mut S, x: &mut [f64], o: &Opts) -> Result<Sta
                 st.dense(hi, &mut xn);
                 tn = t + hi * hh;
                 stats.events += 1;
+                // Which functions crossed, for the run report's timeline (0.9.1).
+                sys.zc(tn, &xn, &mut z1);
+                let which: Vec<(usize, bool)> = (0..nz).filter(|i| sign_change(z0[*i], z1[*i]) || (z1[*i] == 0.0 && z0[*i] != 0.0)).map(|i| (i, z0[i] < 0.0)).collect();
+                sys.event(tn, &which);
             }
         }
         x.copy_from_slice(&xn);

@@ -272,6 +272,7 @@
 | 0.8.9 | Audit fixes II: trust (`src-tauri/src/trust.rs`, `App.trusted`, `Out.code`/`trusted`, `compile::code_in`, `compile_with(setup)`, `py::ensure_for(app, m, trusted)`; `trusted.json` of SHA-256s; the trust bar and Show Code; studies `[trust:SHA]` and `trust_hash`), Python block deadlines (`pyblock::CALL_MS` 10 s, `LOAD_MS` 60 s, `cancel()` on Stop), To File only inside the model's folder (`to_file_path`) | ✅ |
 | 0.8.10 | Audit fixes III: an unknown solver is a compile error (`compile_with`); `Model.repaired` (never saved) lists what reading a file repaired (ids, dropped wires, run times, step and tolerances), shown as warnings by every check and once when the window opens the file; ids above u32::MAX/2 refused | ✅ |
 | 0.9.0 | Phase 1 closed (0.8.1–0.8.10); `docs/PLAN-0.9.md` (phase 2 with defaults, built overnight on the user's word) | ✅ |
+| 0.9.1 | Run report: `solve::Hooks::event` (which switching functions crossed, and which way), `Results.events` (first `MAX_EVENTS` = 10 000, `events_dropped`), `Results.rates` (each block's rate in words), `compile::RunReport::of` (settings, stats, by-block counts, notes on rejected steps and chattering); CLI `run --run-report FILE.json`, the `run` request's `report`, Python `Results.report`; the window's `run_report` command and `ui/src/runreport.tsx` (Results › Run Report, the RUN chip) | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -933,4 +934,10 @@
 
 ### 2026-12-28: 0.9.0 and the overnight plan
 - The user (2026-12-28): "you can do a over night work you can start with 0.9.0 complete one by one and complete till 0.9.7; once one version is completed and CI is green you can go to next." So phase 1 is closed at 0.9.0, phase 2 is planned in `docs/PLAN-0.9.md` with defaults and no question round, and each release waits for green CI before the next.
+
+### 2026-12-28: 0.9.1 (the run report)
+- **Event timeline:** after the solver locates an event, it evaluates the switching functions at the event time and passes the crossed ones (with direction) to `Hooks::event`. `Runner` maps each index to its block (`zo..zo+nz`). Sample hits are not events (they are scheduled); a block's rate is in `rates`.
+- **RunReport:** `compile::RunReport::of(&Results)` is the one owner of the words. Notes: more than a quarter of the steps rejected (at least 100 tried); a block with at least 1000 events or more than 10⁴ per second ("chattering"); dropped events; a cut-off log; a stopped run. `time_words` and `rate_words` ("every 250 ms").
+- **Window:** Results › Run Report and the RUN chip open it. Events by block, with "Only these"; the timeline shows the first 500; clicking an event closes the page and opens the scopes with cursor A at its time (`scopeFocus`).
+- Tests: `verify::event_timeline` (a 1 Hz sine into a ±0.5 relay switches at 1/12, 7/12, 13/12 and 19/12 s, each to 1e-9), `cli::run_report_lists_the_events`, the Python `RunReport` test, UI check 13i. Real-app check: the thermostat's 11 relay events.
 

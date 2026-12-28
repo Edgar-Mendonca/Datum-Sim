@@ -15,6 +15,7 @@ import { loopAnalysis, setPoint, trimDialog, opsDialog, pidTuner, driveTuner, li
 import { TASKS, goTo } from "./where";
 import { flightTrimDialog } from "./flight";
 import { consoleOpen, setConsoleOpen, openScripts } from "./console";
+import { runReport } from "./runreport";
 import { studies } from "./study";
 
 const GH = "https://github.com/Edgar-Mendonca/Datum-Sim";
@@ -165,7 +166,8 @@ export const Ribbon = () => (
     <Show when={tab() === "results"}>
       <G l="Scopes" h="scopes"><B big i="scope" l="Scopes" run={() => C.view("scopes")} dd={e => openMenu(e, scopeMenu())} on={view() === "scopes"} />
         <S><label class="chk" title="Log every signal, so after a run you can read any wire by hovering it (the signal probe)"><input type="checkbox" class="logall" checked={!!out()?.sim.log_all} onChange={e => C.setSim("log_all", e.currentTarget.checked)} />Log all signals</label></S></G>
-      <G l="Results" h="exportres"><B big i="results" l="Results" run={() => C.view("results")} on={view() === "results"} title="Every logged signal as numbers" /></G>
+      <G l="Results" h="exportres"><B big i="results" l="Results" run={() => C.view("results")} on={view() === "results"} title="Every logged signal as numbers" />
+        <B big i="report" l="Run Report" run={runReport} title="What the solver did: steps, events and the blocks that caused them, rates" /></G>
       <G l="Export" h="exportres"><S><B i="csv" l="Save as CSV" run={() => C.exportCsv()} /><B i="plot" l="Send to Datum Plot" run={C.toPlot} /><B i="print" l="Print" run={C.print} title="Print the diagram and scopes (Ctrl+P)" /></S></G>
       <PlannedGroups tab="results" />
     </Show>

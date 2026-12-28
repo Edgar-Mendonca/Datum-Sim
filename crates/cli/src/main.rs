@@ -14,7 +14,9 @@ use std::process::ExitCode;
 const HELP: &str = "Datum Sim from the command line
 
 USAGE
-  datum-sim-cli run MODEL [options]       run a model; write results or print a summary
+  datum-sim-cli run MODEL [options]       run a model; write results or print a summary;
+                                          --run-report FILE.json writes what the solver
+                                          did: steps, events with their blocks, rates
   datum-sim-cli sweep MODEL --var NAME --values 1,2,3 [options]
                                           run once per value of a model variable
   datum-sim-cli check MODEL               report errors and warnings (exit 1 on errors)
@@ -77,10 +79,11 @@ struct Args {
     save_baseline: bool,
     bundle: Option<String>,
     report: Option<String>,
+    run_report: Option<String>,
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None, report: None };
+    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None, report: None, run_report: None };
     let mut i = 0;
     let val = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -121,6 +124,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--save-baseline" => a.save_baseline = true,
             "--bundle" => a.bundle = Some(val(&mut i, f)?),
             "--report" => a.report = Some(val(&mut i, f)?),
+            "--run-report" => a.run_report = Some(val(&mut i, f)?),
             "--values" => {
                 a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
@@ -256,6 +260,11 @@ fn real_main() -> Result<(), (u8, String)> {
         Some("run") => {
             let s = session(&a)?;
             let r = s.run(&Default::default()).map_err(|e| (1, e))?;
+            // The run report (0.9.1): what the solver did, the event timeline, the rates.
+            if let Some(f) = &a.run_report {
+                std::fs::write(f, serde_json::to_string_pretty(&datum_core::compile::RunReport::of(&r)).unwrap_or_default()).map_err(|e| (1, format!("Could not write {f}: {e}")))?;
+                eprintln!("Wrote the run report {f} ({} events)", r.events.len() as u64 + r.events_dropped);
+            }
             match &a.out {
                 Some(o) => {
                     write_results(&r, &a, Path::new(o)).map_err(|e| (1, e))?;

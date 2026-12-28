@@ -115,6 +115,19 @@ class Build(unittest.TestCase):
             self.assertIn("no torque table", str(e.exception))
 
 @unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+@unittest.skipIf(CLI is None, "datum-sim-cli is not built")
+class RunReport(unittest.TestCase):
+    def test_events_in_the_report(self):
+        """The run report (0.9.1): the thermostat's relay events, with times, in Python."""
+        with ds.example("thermostat") as m:
+            r = m.run()
+        ev = r.report["events"]
+        self.assertTrue(len(ev) > 0)
+        self.assertEqual(len(ev), r.report["stats"]["events"])
+        self.assertTrue(all(e["kind"] == "Relay" for e in ev))
+        self.assertEqual(r.report["solver"], "rk45")
+
+
 class Studies(unittest.TestCase):
     """A study file (0.8.1): the same numbers from Python as from the command line."""
 

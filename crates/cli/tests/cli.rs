@@ -225,3 +225,20 @@ fn study_bundle_reruns_elsewhere() {
     let (c, _, e) = cli(&["study", away.join("b.dbundle").to_str().unwrap(), "--save-baseline"]);
     assert!(c == 2 && e.contains("reruns as it was made"), "{e}");
 }
+
+/// The run report (0.9.1): the thermostat's relay switches; each event names the relay and its
+/// time, in order, and the counts agree with the solver's.
+#[test]
+fn run_report_lists_the_events() {
+    let dir = tmp("runreport");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("r.json");
+    let (c, _, e) = cli(&["run", "example:thermostat", "--run-report", f.to_str().unwrap()]);
+    assert_eq!(c, 0, "{e}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+    let ev = v["events"].as_array().unwrap();
+    assert!(!ev.is_empty() && ev.len() as u64 == v["stats"]["events"].as_u64().unwrap(), "{v}");
+    assert!(ev.iter().all(|x| x["kind"] == "Relay"), "{ev:?}");
+    assert!(ev.windows(2).all(|w| w[0]["t"].as_f64() < w[1]["t"].as_f64()));
+    assert!(e.contains("Wrote the run report") && v["solver"] == "rk45" && !v["rates"].as_array().unwrap().is_empty());
+}

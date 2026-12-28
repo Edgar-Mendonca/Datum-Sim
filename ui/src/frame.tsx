@@ -16,6 +16,7 @@ import { ConsolePane, ConsoleTools, consoleOpen } from "./console";
 import { IssuesPage } from "./dialogs";
 import { Help, helpCard } from "./help";
 import { Icon, Dialog } from "./ui";
+import { runReport } from "./runreport";
 
 const SCOPE_KINDS = ["Scope", "XY", "ArmView", "RobotView", "AircraftView"];
 const KIND_ICON: Record<string, string> = {
@@ -112,7 +113,7 @@ export const CtxBar = () => {
       </div>
       <div class="chips">
         <button class={`chip ${model()[0]}`} title="Check the model (Simulate › Check)" onClick={() => (errs() || warns() ? setBottom("messages") : C.check())}><b>MODEL</b>{model()[1]}</button>
-        <button class={`chip ${run()[0]}`} title="The last run" onClick={() => results() && setBottom("results")}><b>RUN</b>{run()[1]}</button>
+        <button class={`chip ${run()[0]}`} title="The last run: its report (steps, events, rates)" onClick={() => results() && runReport()}><b>RUN</b>{run()[1]}</button>
         <Show when={s()}><button class="chip" title="Run settings" onClick={() => { setSel([]); setInspModel(true); }}><b>SOLVER</b>{s()!.solver} · {num(s()!.start)}–{num(s()!.stop)} s</button></Show>
       </div>
       <span class="grow" />

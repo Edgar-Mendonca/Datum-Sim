@@ -1177,3 +1177,8 @@ iframe.report { width: 100%; height: min(70vh, 760px); border: 1px solid var(--l
 .trustbar .grow { flex: 1; }
 pre.trustcode { max-height: 300px; overflow: auto; background: var(--panel); border: 1px solid var(--line); padding: 8px; font-size: 12px; white-space: pre; }
 .trustbar .btn { white-space: nowrap; flex: none; }
+.runrep .rnotes { border-left: 3px solid var(--warn-line); background: var(--warn-bg); padding: 4px 10px; margin-bottom: 8px; }
+.runrep .rnotes p { margin: 4px 0; }
+.runrep table.rtl { max-height: 320px; }
+.runrep .rtl tbody tr { cursor: pointer; }
+.runrep .rby tr.sel td { background: var(--line2); }

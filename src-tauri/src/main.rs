@@ -369,6 +369,12 @@ fn find(st: State<St>, q: String) -> Vec<view::Hit> {
     view::find(&st.lock().doc.m, &q)
 }
 
+/// The last run's report (0.9.1): solver, steps, the event timeline, rates, notes.
+#[tauri::command]
+fn run_report(st: State<St>) -> Option<compile::RunReport> {
+    st.lock().run.results.as_ref().map(|r| compile::RunReport::of(r))
+}
+
 /// Each block's sample-time rate, for the sample-time colours (empty while the model has errors).
 #[tauri::command]
 fn rates(st: State<St>) -> Vec<compile::RateView> {
@@ -1130,6 +1136,7 @@ fn main() {
             study::study_report,
             study::study_examples,
             trust::trust_model,
+            run_report,
             trust::trust_hash,
             trust::trust_code,
             study::study_open,

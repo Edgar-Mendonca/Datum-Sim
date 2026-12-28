@@ -51,6 +51,8 @@ fn main() {
         "study": summary,
         "envelope": envelope,
         "report": report,
+        // The run report (0.9.1) of the thermostat: relay events with times.
+        "runreport": datum_core::compile::RunReport::of(&datum_core::compile::simulate(&datum_core::examples::get("thermostat").unwrap(), None, &Default::default()).unwrap()),
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
         "examples_list": examples::list(),

@@ -59,6 +59,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "study_examples") return [{ id: "pmsm-shaft", name: "PMSM drive: start, load step and stop", notes: "A 15 kW drive…" }, { id: "induction-start", name: "Induction motor: direct-on-line start", notes: "An 11 kW motor…" }];
           if (c === "study_open" && a.path === "example:induction-start") return { text: JSON.stringify({ study: "Induction motor: direct-on-line start", model: "example:imdol", inputs: {}, signals: [], cases: [{ name: "rated fan", stop: 0.6, checks: [] }, { name: "heavier fan", stop: 0.6, set: { Tn: 90 }, checks: [] }] }), path: null, bundle: null };
           if (c === "study_report") return a.save ? "C:/x/DC motor speed report.html" : f.report;
+          if (c === "run_report") return f.runreport;
           if (c === "study_signals") return ["DC motor/ω", "DC motor/i"];
           if (c === "automation") return { cli: "C:\\Users\\me\\AppData\\Local\\Datum Sim\\datum-sim-cli.exe", py: null, model: "C:\\models\\motor.dsim" };
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
@@ -1066,6 +1067,23 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("Tell Me finds the Studies page", (await p.textContent(".pal")).includes("Run cases with checks"));
   await p.keyboard.press("Escape");
   await p.click('.tabs > button:text-is("Model")');
+
+  // 13i. The run report (0.9.1): the engine's report of the last run; an event opens the scopes.
+  await p.click('.tabs > button:text-is("Results")');
+  await p.waitForTimeout(100);
+  await p.click('.ribbon button.rb.big:has-text("Run Report")');
+  await p.waitForTimeout(250);
+  const rr = await p.textContent(".dlg .runrep");
+  check("Run Report shows the solver, the steps and the events", rr.includes("rk45") && rr.includes("accepted") && rr.includes("Relay") && (await p.$$(".dlg .rtl tbody tr")).length > 0, rr.slice(0, 200));
+  const rows = (await p.$$(".dlg .rtl tbody tr")).length;
+  await p.click(".dlg .rby tbody tr:first-child button");
+  await p.waitForTimeout(100);
+  check("Only these keeps one block's events", (await p.$$(".dlg .rtl tbody tr")).length > 0 && (await p.$$(".dlg .rtl tbody tr")).length <= rows);
+  await p.click(".dlg .rtl tbody tr:first-child");
+  await p.waitForTimeout(300);
+  check("an event opens the scopes", !(await p.$(".dlg .runrep")) && !!(await p.$(".scope")));
+  await p.click('.tabs > button:text-is("Model")');
+  await p.waitForTimeout(100);
 
   // 13h. A damaged file says what was repaired when it opens (0.8.10), never silently.
   await p.evaluate(() => { window.__repaired = true; });

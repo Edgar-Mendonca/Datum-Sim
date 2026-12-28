@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 — 2026-12-28
+
+The run report: what the solver did and why.
+
+- **Results › Run Report** (or click the RUN chip above the diagram) shows the last run's solver and settings, accepted and rejected steps, function evaluations, and every event the solver located.
+- **The event timeline** lists each event with its time, the block that switched and which way. **Only these** shows one block's events. Click an event to see the scopes at that moment, with the cursors on it.
+- **Notes point at what is worth a look**, such as many rejected steps (perhaps a stiff model) or a block that switches thousands of times (perhaps chattering).
+- **Each block's rate** is listed in words ("every 1 ms", "continuous").
+- From the command line: `datum-sim-cli run MODEL --run-report report.json`. In Python: `Results.report`.
+
 ## 0.9.0 — 2026-12-28
 
 The close of the first phase, drive studies.

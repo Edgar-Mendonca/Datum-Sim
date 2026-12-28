@@ -123,6 +123,125 @@ pub struct Results {
     pub truncated: bool,
     /// The time the run reached, logged or not (0.8.8).
     pub t_end: f64,
+    /// The event timeline (0.9.1): the first `MAX_EVENTS` events, in order.
+    pub events: Vec<Event>,
+    /// Events after the first `MAX_EVENTS`, counted but not kept.
+    pub events_dropped: u64,
+    /// Each block's rate in words (0.9.1): (block, "every 1 ms" / "continuous" / …).
+    pub rates: Vec<(String, String)>,
+}
+
+/// A rate in words, for the run report and the diagram (0.9.1).
+pub fn rate_words(r: &Rate) -> String {
+    match r {
+        Rate::Continuous => "continuous".into(),
+        Rate::Constant => "constant".into(),
+        Rate::Inherit => "inherited".into(),
+        Rate::Mixed => "several rates".into(),
+        Rate::Discrete(ts) => format!("every {}", time_words(*ts)),
+    }
+}
+
+/// A time in words with a fitting unit: 1 ms, 50 µs, 0.25 s.
+pub fn time_words(t: f64) -> String {
+    let (v, u) = if t >= 1.0 || t == 0.0 { (t, "s") } else if t >= 1e-3 { (t * 1e3, "ms") } else if t >= 1e-6 { (t * 1e6, "µs") } else { (t * 1e9, "ns") };
+    format!("{} {u}", crate::checks::num(v))
+}
+
+/// One located event (0.9.1): when, which block, and what happened.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct Event {
+    pub t: f64,
+    /// The block's id and name (its path inside subsystems) and kind.
+    pub id: u32,
+    pub block: String,
+    pub kind: String,
+    /// "rising" or "falling": the direction its switching function crossed zero.
+    pub dir: &'static str,
+}
+
+/// How many events a run keeps for its timeline.
+pub const MAX_EVENTS: usize = 10_000;
+
+/// The run report (0.9.1): what the solver did and why, for the window, the command line and
+/// Python. Built from a run's results; one owner for the words.
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct RunReport {
+    pub solver: String,
+    pub what: String,
+    pub start: f64,
+    pub stop: f64,
+    pub t_end: f64,
+    pub rtol: f64,
+    pub atol: f64,
+    pub step: f64,
+    pub max_step: f64,
+    pub event_res: f64,
+    pub stats: RunStats,
+    pub points: usize,
+    pub truncated: bool,
+    /// Each block's rate in words, slowest last: (block, rate).
+    pub rates: Vec<(String, String)>,
+    /// Events per block: (block, kind, count), most first.
+    pub by_block: Vec<(String, String, u64)>,
+    pub events: Vec<Event>,
+    pub events_dropped: u64,
+    /// Plain sentences on what to look at (many rejected steps, a chattering switch…).
+    pub notes: Vec<String>,
+}
+
+impl RunReport {
+    pub fn of(r: &Results) -> RunReport {
+        let s = &r.inputs.settings;
+        let what = crate::model::SOLVERS.iter().find(|x| x.0 == s.solver).map(|x| x.1.to_string()).unwrap_or_default();
+        let mut by: BTreeMap<(String, String), u64> = BTreeMap::new();
+        for e in &r.events {
+            *by.entry((e.block.clone(), e.kind.clone())).or_default() += 1;
+        }
+        let mut by_block: Vec<(String, String, u64)> = by.into_iter().map(|((b, k), n)| (b, k, n)).collect();
+        by_block.sort_by(|a, b| b.2.cmp(&a.2).then(a.0.cmp(&b.0)));
+        let st = &r.stats;
+        let mut notes = vec![];
+        let tried = st.steps + st.rejected;
+        if tried > 100 && st.rejected * 4 > tried {
+            notes.push(format!("{} of {} steps were rejected ({} %): the model may be stiff (try the stiff solver) or switch often.", st.rejected, tried, st.rejected * 100 / tried));
+        }
+        let span = (r.t_end - s.start).max(1e-300);
+        if let Some((b, k, n)) = by_block.first() {
+            if *n >= 1000 || (*n as f64) / span > 1e4 {
+                notes.push(format!("{k} '{b}' switched {n} times ({:.3e} per second): it may be chattering; a hysteresis or a deadband would calm it.", *n as f64 / span));
+            }
+        }
+        if r.events_dropped > 0 {
+            notes.push(format!("The timeline keeps the first {} events; {} more were counted.", r.events.len(), r.events_dropped));
+        }
+        if r.truncated {
+            notes.push(format!("The log stopped at {} points while the run went on to {} s.", r.t.len(), r.t_end));
+        }
+        if st.stopped && r.t_end < s.stop - 1e-9 * s.stop.abs().max(1.0) {
+            notes.push(format!("The run was stopped at {} s, before its stop time {} s.", r.t_end, s.stop));
+        }
+        RunReport {
+            solver: s.solver.clone(),
+            what,
+            start: s.start,
+            stop: s.stop,
+            t_end: r.t_end,
+            rtol: s.rtol,
+            atol: s.atol,
+            step: s.step,
+            max_step: s.max_step,
+            event_res: s.event_res,
+            stats: st.clone(),
+            points: r.t.len(),
+            truncated: r.truncated,
+            rates: r.rates.clone(),
+            by_block,
+            events: r.events.clone(),
+            events_dropped: r.events_dropped,
+            notes,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, PartialEq)]
@@ -1147,6 +1266,17 @@ impl Hooks for Runner<'_> {
         let c = Ctx { t, tseg: self.sim.tseg, major: false };
         self.sim.zcs(&c, x, z);
     }
+    fn event(&mut self, t: f64, which: &[(usize, bool)]) {
+        for (i, up) in which {
+            if self.res.events.len() >= MAX_EVENTS {
+                self.res.events_dropped += 1;
+                continue;
+            }
+            if let Some(nd) = self.sim.nodes.iter().find(|n| *i >= n.zo && *i < n.zo + n.nz) {
+                self.res.events.push(Event { t, id: nd.id, block: nd.name.clone(), kind: nd.kind.clone(), dir: if *up { "rising" } else { "falling" } });
+            }
+        }
+    }
 }
 
 impl Ode for Runner<'_> {
@@ -1248,7 +1378,15 @@ pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dy
     let chans = sim.chans.clone();
     let k = chans.len();
     let inputs = sim.inputs.clone();
-    let mut r = Runner { sim, res: Results { chans, y: vec![vec![]; k], inputs, ..Default::default() }, ctl, on_major, anchor: None };
+    // Each block's rate in words, discrete ones fastest first (0.9.1).
+    let mut rates: Vec<(f64, String, String)> = sim.rates.iter().filter_map(|(id, r)| {
+        let n = sim.nodes.iter().find(|n| n.id == *id)?;
+        let key = match r { Rate::Discrete(ts) => *ts, Rate::Continuous => -1.0, _ => f64::INFINITY };
+        Some((key, n.name.clone(), rate_words(r)))
+    }).collect();
+    rates.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+    let rates = rates.into_iter().map(|(_, b, w)| (b, w)).collect();
+    let mut r = Runner { sim, res: Results { chans, y: vec![vec![]; k], inputs, rates, ..Default::default() }, ctl, on_major, anchor: None };
     let st = solve::drive(&mut r, &mut x, &opts);
     // A block's own error (a Python block's exception) says what went wrong better than the
     // solver's complaint about the values it left behind.

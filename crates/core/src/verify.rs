@@ -881,6 +881,33 @@ mod tests {
         assert!(msg.contains("stopped while waiting for Python") && t1.elapsed().as_secs_f64() < 2.0, "{msg} after {:?}", t1.elapsed());
     }
 
+    /// The event timeline (0.9.1) against known times: a 1 Hz sine into a relay that switches on
+    /// at 0.5 and off at −0.5 switches at t = 1/12 s (rising) and 7/12 s (falling), and at
+    /// 13/12 and 19/12 s in the second second. The run report names the block and counts it.
+    #[test]
+    fn event_timeline() {
+        let mut m = Mk::new(2.0, "rk45");
+        let s = m.add("Sine", &[("amp", "1"), ("freq", "1")]);
+        let r = m.add("Relay", &[("on", "0.5"), ("off", "-0.5")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(s, 0, r, 0);
+        m.wire(r, 0, sc, 0);
+        let res = m.run();
+        let want = [(1.0 / 12.0, "rising"), (7.0 / 12.0, "falling"), (13.0 / 12.0, "rising"), (19.0 / 12.0, "falling")];
+        assert_eq!(res.events.len(), want.len(), "{:?}", res.events);
+        for (e, (t, d)) in res.events.iter().zip(want) {
+            assert!((e.t - t).abs() < 1e-9 && e.dir == d && e.kind == "Relay" && e.id == r, "{e:?} against {t} {d}");
+        }
+        let rep = crate::compile::RunReport::of(&res);
+        assert_eq!(rep.by_block, vec![(res.events[0].block.clone(), "Relay".to_string(), 4)]);
+        assert_eq!((rep.stats.events, rep.solver.as_str(), rep.t_end), (4, "rk45", 2.0));
+        assert!(rep.rates.iter().any(|(_, w)| w == "continuous") && rep.notes.is_empty(), "{:?}", rep);
+        assert_eq!(crate::compile::time_words(1e-3), "1 ms");
+        assert_eq!(crate::compile::time_words(5e-5), "50 µs");
+        assert_eq!(crate::compile::rate_words(&crate::rt::Rate::Discrete(0.25)), "every 250 ms");
+        assert_eq!(crate::compile::rate_words(&crate::rt::Rate::Discrete(2.0)), "every 2 s");
+    }
+
     /// Pulse and square-wave edges at a high frequency with a variable-step solver (0.5.3 bug:
     /// an edge reached a rounding error early held the old level through the next step, and a
     /// 10 kHz pulse train lost about one pulse in three). The mean of a 50 % pulse over 300

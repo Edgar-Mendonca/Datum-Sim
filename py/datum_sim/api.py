@@ -108,6 +108,9 @@ class Results:
         # What the run used (0.6.11): engine version, every model variable's value and where it
         # came from ("model", "setup" or "run"), what the setup script set and printed, settings.
         self.inputs = d.get("inputs", {})
+        # The run report (0.9.1): solver, steps, rejected steps, events with their blocks and
+        # times ("events": [{"t", "block", "kind", "dir"}]), each block's rate, notes.
+        self.report = d.get("report", {})
 
     def __getitem__(self, name):
         try:

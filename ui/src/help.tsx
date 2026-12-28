@@ -51,6 +51,8 @@ export const HELP: Record<string, Topic> = {
   linear: { t: "Linear analysis", what: "For a linear block (transfer function, zero-pole-gain, state space, PID, gain, integrator or DC motor): the Bode plot, step response, poles and zeros, and the gain and phase margins.",
     how: ["Select the block, then click Bode, Step response or Poles and zeros.", "The analysis runs in the built-in Python engine (python-control); the first one starts the engine."] },
   specs: { t: "Step-response specifications", what: "Rise time, peak and overshoot, settling time and the final value of a signal from the last run.", how: ["Run the model, then pick the signal."] },
+  runreport: { t: "Run report", what: "What the solver did in the last run: its settings, accepted and rejected steps, and every event it located, with the time, the block that switched and which way. Notes point at things worth a look, such as many rejected steps or a block that switches thousands of times.",
+    how: ["Results › Run Report, or click the RUN chip above the diagram.", "Events by block: Only these shows one block's events. Click an event in the timeline to see the scopes at that time, with the cursors on it.", "From the command line: datum-sim-cli run MODEL --run-report report.json. In Python: Results.report."] },
   exportres: { t: "Results", what: "Save the results as CSV for a spreadsheet or Datum Plot, and see them as a table." },
   // View tab
   views: { t: "Views", what: "The model's pages: the diagram, the variables, the scopes, the results table, analyses and issues." },
