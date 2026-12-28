@@ -928,4 +928,5 @@
 - Test: `hardening::tests::no_silent_repairs`; UI check 13h.
 - **Left from the audit for later phases:** SIM-06 (loop tolerances), SIM-07 (conflicting initial conditions), SIM-08 (event edge cases), SIM-09 (live-tuning identity), SIM-10 (full snapshots for chained cases), SIM-13 (runtime install staging), SIM-14 (Python block cache), SIM-16 (run manifests). The SCH items need the Schema repository.
 - Release results: 0.8.9 and 0.8.10 published, each installed smoke test 11 ok. CI for 0.8.10: check, deny and Windows green. **macOS was cancelled twice (the run and one re-run) after 15 minutes with no runner assigned and no steps**: GitHub's macOS runner supply, not the code (the audit saw the same on Datum Schema). If it keeps happening, consider a timeout or a macOS job only on tags.
+- **Decision (the user, 2026-12-28): macOS is skipped in CI.** `ci.yml`'s platforms matrix is Windows only. Linux runs the full checks in `check`; the release build is Windows. macOS may come back with phase 16 (Linux and macOS builds).
 
