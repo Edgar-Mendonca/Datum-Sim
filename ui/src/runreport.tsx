@@ -10,7 +10,7 @@ type Ev = { t: number; id: number; block: string; kind: string; dir: string };
 export type RunReport = {
   solver: string; what: string; start: number; stop: number; t_end: number; rtol: number; atol: number; step: number; max_step: number; event_res: number;
   stats: { steps: number; rejected: number; fevals: number; zc_checks: number; events: number; stopped: boolean; ms: number };
-  points: number; truncated: boolean; rates: [string, string][]; by_block: [string, string, number][]; events: Ev[]; events_dropped: number; notes: string[];
+  points: number; truncated: boolean; rates: [string, string][]; by_block: [string, string, number][]; events: Ev[]; events_dropped: number; event_search: string; notes: string[];
 };
 
 const SHOWN = 500;
@@ -35,6 +35,7 @@ export const runReport = async () => {
           <tr><td>{fixed ? "Step" : "Tolerances"}</td><td>{fixed ? `${num(rep.step)} s` : `relative ${num(rep.rtol)}, absolute ${num(rep.atol)}${rep.max_step > 0 ? `, largest step ${num(rep.max_step)} s` : ""}`}{rep.event_res > 0 ? ` · event resolution ${num(rep.event_res)} s` : ""}</td></tr>
           <tr><td>Steps</td><td>{rep.stats.steps.toLocaleString()} accepted, {rep.stats.rejected.toLocaleString()} rejected · {rep.stats.fevals.toLocaleString()} evaluations · {Math.round(rep.stats.ms)} ms</td></tr>
           <tr><td>Events</td><td>{rep.stats.events.toLocaleString()} located{rep.stats.zc_checks ? ` · ${rep.stats.zc_checks.toLocaleString()} checks inside steps` : ""}</td></tr>
+          <tr><td>Event search</td><td class="small">{rep.event_search}</td></tr>
           <tr><td>Logged</td><td>{rep.points.toLocaleString()} time points{rep.truncated ? " (the log stopped early)" : ""}</td></tr>
         </tbody></table>
         <Show when={rep.by_block.length} fallback={<p class="muted">No events: no block switched during the run.</p>}>

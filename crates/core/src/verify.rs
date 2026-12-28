@@ -908,6 +908,80 @@ mod tests {
         assert_eq!(crate::compile::rate_words(&crate::rt::Rate::Discrete(2.0)), "every 2 s");
     }
 
+    /// Events, edge cases (0.9.4, audit SIM-08). Two relays on one signal switch at the same
+    /// instant and both are in the timeline, in block order. A narrow pulse, a Gaussian of width
+    /// 0.2 ms at 0.5007 s (off the step grid), passes unseen with no event resolution (the steps of a model with no
+    /// states grow long, and the report says what could be missed); with a resolution of 10 µs
+    /// the relay switches on where exp(−x²) = 0.5 (t = 0.5007 − 0.0002·√ln 2) and off where it falls
+    /// to 0.4 (t = 0.5007 + 0.0002·√ln 2.5).
+    #[test]
+    fn events_edge_cases() {
+        let mut m = Mk::new(1.0, "rk45");
+        let s = m.add("Sine", &[("amp", "1"), ("freq", "1")]);
+        let r1 = m.add("Relay", &[("on", "0.5"), ("off", "-0.5")]);
+        let r2 = m.add("Relay", &[("on", "0.5"), ("off", "-0.5")]);
+        let sc = m.add("Scope", &[("n", "2")]);
+        m.wire(s, 0, r1, 0);
+        m.wire(s, 0, r2, 0);
+        m.wire(r1, 0, sc, 0);
+        m.wire(r2, 0, sc, 1);
+        let res = m.run();
+        assert_eq!(res.events.len(), 4, "{:?}", res.events);
+        assert!(res.events[0].t == res.events[1].t && (res.events[0].t - 1.0 / 12.0).abs() < 1e-9 && res.events[0].id == r1 && res.events[1].id == r2, "{:?}", res.events);
+        let pulse = |res_s: f64| {
+            let mut m = Mk::new(1.0, "rk45");
+            let c = m.add("Clock", &[]);
+            let f = m.add("Fcn", &[("expr", "exp(-((u - 0.5007)/0.0002)^2)")]);
+            let r = m.add("Relay", &[("on", "0.5"), ("off", "0.4")]);
+            let sc = m.add("Scope", &[]);
+            m.wire(c, 0, f, 0);
+            m.wire(f, 0, r, 0);
+            m.wire(r, 0, sc, 0);
+            let mut st = m.d.m.sim.clone();
+            st.event_res = res_s;
+            m.d.apply(Op::SetSim { sim: st }).unwrap();
+            m.run()
+        };
+        let missed = pulse(0.0);
+        let rep = crate::compile::RunReport::of(&missed);
+        assert!(missed.events.is_empty() && rep.event_search.contains("could pass unseen") && missed.stats.max_h > 0.0004, "{:?} {}", missed.events, rep.event_search);
+        let found = pulse(1e-5);
+        let on = 0.5007 - 0.0002 * 2f64.ln().sqrt();
+        let off = 0.5007 + 0.0002 * 2.5f64.ln().sqrt();
+        assert_eq!(found.events.len(), 2, "{:?}", found.events);
+        assert!((found.events[0].t - on).abs() < 1e-9 && found.events[0].dir == "rising", "{:?} against {on}", found.events[0]);
+        assert!((found.events[1].t - off).abs() < 1e-9, "{:?} against {off}", found.events[1]);
+        assert!(crate::compile::RunReport::of(&found).event_search.contains("every 10 µs"));
+    }
+
+    /// Live tuning (0.9.4, audit SIM-09): a change that keeps a block's states and rate swaps in;
+    /// one that changes its rate is refused with a reason.
+    #[test]
+    fn live_changes_keep_meaning() {
+        let mut m = Mk::new(1.0, "rk45");
+        let s = m.add("Sine", &[]);
+        let g = m.add("Gain", &[("k", "K")]);
+        let h = m.add("ZOH", &[("ts", "Ts")]);
+        let sc = m.add("Scope", &[]);
+        m.wire(s, 0, g, 0);
+        m.wire(g, 0, h, 0);
+        m.wire(h, 0, sc, 0);
+        let mut vars = m.d.m.vars.clone();
+        vars.push(crate::model::Var { name: "K".into(), expr: "2".into(), ..Default::default() });
+        vars.push(crate::model::Var { name: "Ts".into(), expr: "0.1".into(), ..Default::default() });
+        m.d.apply(Op::SetVars { vars }).unwrap();
+        let old: BTreeMap<String, f64> = BTreeMap::new();
+        let before = compile(&m.d.m, None, &old).unwrap();
+        let k3 = BTreeMap::from([("K".to_string(), 3.0)]);
+        let ids = crate::compile::changed_blocks(&m.d.m, None, &old, &k3).unwrap();
+        assert_eq!(ids, vec![g]);
+        assert_eq!(compile(&m.d.m, None, &k3).unwrap().take_rts_checked(&ids, &before).unwrap().len(), 1);
+        let ts = BTreeMap::from([("Ts".to_string(), 0.2)]);
+        let ids = crate::compile::changed_blocks(&m.d.m, None, &old, &ts).unwrap();
+        let e = compile(&m.d.m, None, &ts).unwrap().take_rts_checked(&ids, &before).err().unwrap();
+        assert!(e.contains("its rate (every 100 ms → every 200 ms)") && e.contains("start it again"), "{e}");
+    }
+
     /// Pulse and square-wave edges at a high frequency with a variable-step solver (0.5.3 bug:
     /// an edge reached a rounding error early held the old level through the next step, and a
     /// 10 kHz pulse train lost about one pulse in three). The mean of a 50 % pulse over 300

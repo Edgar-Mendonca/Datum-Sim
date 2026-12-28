@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.4 — 2026-12-28
+
+Events found reliably, and safer live tuning.
+
+- **The run report says how events were looked for**, and what could be missed. Without an event resolution, a switching function is checked at each step's end, so the report names the longest step: a pulse shorter than that could pass unseen. With Event resolution set in the run settings, it says how often inside each step the functions are checked.
+- **Events at the same instant are all recorded**: two blocks switching together both appear in the timeline, in order.
+- **Live tuning refuses a change it cannot make safely.** If a new value would change a block's sample time, its number of states or the size of its outputs, the slider says so and asks you to run again, instead of quietly not changing anything.
+
 ## 0.9.3 — 2026-12-28
 
 Physical networks say what failed.

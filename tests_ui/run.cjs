@@ -1092,7 +1092,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.ribbon button.rb.big:has-text("Run Report")');
   await p.waitForTimeout(250);
   const rr = await p.textContent(".dlg .runrep");
-  check("Run Report shows the solver, the steps and the events", rr.includes("rk45") && rr.includes("accepted") && rr.includes("Relay") && (await p.$$(".dlg .rtl tbody tr")).length > 0, rr.slice(0, 200));
+  check("Run Report shows the solver, the steps and the events", rr.includes("rk45") && rr.includes("accepted") && rr.includes("Relay") && rr.includes("Event search") && rr.includes("switching function") && (await p.$$(".dlg .rtl tbody tr")).length > 0, rr.slice(0, 200));
   const rows = (await p.$$(".dlg .rtl tbody tr")).length;
   await p.click(".dlg .rby tbody tr:first-child button");
   await p.waitForTimeout(100);

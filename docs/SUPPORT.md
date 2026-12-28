@@ -12,7 +12,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-180 blocks in 18 groups: 136 verified, 13 in a verified example, 1 unit-tested, 30 shipped. 5 solvers, 37 worked examples, 100 verification tests.
+180 blocks in 18 groups: 136 verified, 13 in a verified example, 1 unit-tested, 30 shipped. 5 solvers, 37 worked examples, 102 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -44,9 +44,9 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Constant | `Constant` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::algebraic_loop_is_reported` and 47 more |
 | Step | `Step` | Verified | `verify::actuator_limits`, `verify::dc_motor_subsystem_matches_block`, `verify::discrete_pi_loop_difference_equations` and 15 more |
 | Ramp | `Ramp` | Verified | `verify::encoder_quantises`, `verify::sensors_sample_delay_bias_noise`, `verify::waypoint_guidance` |
-| Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::event_timeline`, `verify::python_block` and 2 more |
+| Sine wave | `Sine` | Verified | `verify::electrical_parts`, `verify::event_timeline`, `verify::events_edge_cases` and 4 more |
 | Pulse | `Pulse` | Verified | `verify::electrical_parts`, `verify::fast_pulse_edges`, `verify::integrator_reset` |
-| Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 2 more |
+| Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 3 more |
 | From table | `Table` | Shipped |  |
 | From file (CSV) | `FromFile` | Shipped |  |
 | Square wave | `Square` | Verified | `verify::fast_pulse_edges`, `verify::periodic_sources` |
@@ -60,7 +60,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Gain | `Gain` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_link_and_inverter_current` and 11 more |
+| Gain | `Gain` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_link_and_inverter_current` and 12 more |
 | Sum | `Sum` | Verified | `verify::algebraic_loop_is_reported`, `verify::algebraic_loops_solved`, `verify::dc_motor_subsystem_matches_block` and 6 more |
 | Product | `Product` | Verified | `verify::machines_on_ports` |
 | Divide | `Divide` | Shipped |  |
@@ -70,7 +70,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Python block | `PyBlock` | Verified | `verify::python_block` |
 | Cross product | `Cross` | Verified | `verify::cross_product` |
 | Matrix product | `MatMul` | Verified | `verify::matrix_product` |
-| Function | `Fcn` | Verified | `verify::algebraic_loops_solved`, `verify::narrow_pulse_events`, `verify::payload_grasp_and_release` and 2 more |
+| Function | `Fcn` | Verified | `verify::algebraic_loops_solved`, `verify::events_edge_cases`, `verify::narrow_pulse_events` and 3 more |
 | Saturation | `Saturation` | Verified | `verify::static_blocks` |
 
 ### Continuous
@@ -91,7 +91,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | --- | --- | --- | --- |
 | Dead zone | `DeadZone` | Verified | `verify::static_blocks` |
 | Rate limiter | `RateLimiter` | Shipped |  |
-| Relay | `Relay` | Verified | `verify::event_timeline`, `verify::narrow_pulse_events` |
+| Relay | `Relay` | Verified | `verify::event_timeline`, `verify::events_edge_cases`, `verify::narrow_pulse_events` |
 | Backlash | `Backlash` | Verified | `verify::block_kinds_unique`, `verify::old_rotational_backlash_opens`, `verify::signal_backlash` |
 | Quantiser | `Quantizer` | Shipped |  |
 
@@ -99,7 +99,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
-| Zero-order hold | `ZOH` | Verified | `verify::discrete`, `verify::sample_time_rates` |
+| Zero-order hold | `ZOH` | Verified | `verify::discrete`, `verify::live_changes_keep_meaning`, `verify::sample_time_rates` |
 | Unit delay | `UnitDelay` | Verified | `verify::discrete` |
 | Discrete transfer function | `DiscreteTF` | Verified | `verify::discrete_pi_loop_difference_equations`, `verify::discrete_tf_and_ss_step`, `verify::sample_time_rates` |
 | Discrete state space | `DiscreteSS` | Verified | `verify::discrete_tf_and_ss_step` |
@@ -125,7 +125,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Block | Kind | Status | Checked by |
 | --- | --- | --- | --- |
 | Terminator | `Terminator` | Shipped |  |
-| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 67 more |
+| Scope | `Scope` | Verified | `verify::actuator_limits`, `verify::aerodynamics_by_hand`, `verify::air_data` and 69 more |
 | XY graph | `XY` | In a verified example | `verify::mission_example` |
 | Display | `Display` | Shipped |  |
 | To file (CSV) | `ToFile` | Shipped |  |
@@ -311,7 +311,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 | Solver | Setting | Status | Checked by |
 | --- | --- | --- | --- |
-| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::aircraft_view_frames`, `verify::algebraic_loop_is_reported` and 59 more |
+| Dormand–Prince 4(5), variable step | `rk45` | Verified | `verify::actuator_limits`, `verify::aircraft_view_frames`, `verify::algebraic_loop_is_reported` and 61 more |
 | Rosenbrock 2(3), variable step, for stiff models | `stiff` | Verified | `verify::electrical_parts`, `verify::first_order_step_all_solvers`, `verify::hydraulic_parts` and 4 more |
 | Runge–Kutta 4, fixed step | `rk4` | Verified | `verify::aerodynamics_by_hand`, `verify::air_data`, `verify::band_limited_noise` and 16 more |
 | Heun, fixed step | `heun` | Verified | `verify::first_order_step_all_solvers` |

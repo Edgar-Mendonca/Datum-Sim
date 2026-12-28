@@ -89,6 +89,10 @@ pub struct Stats {
     pub stopped: bool,
     /// Zero-crossing checks inside steps (the event resolution's cost).
     pub zc_checks: u64,
+    /// The longest accepted step, and how many switching functions the model has (0.9.4): a
+    /// pulse shorter than that step can pass unseen unless an event resolution is set.
+    pub max_h: f64,
+    pub nzc: usize,
 }
 
 /// One-step methods with their stage storage and dense output.
@@ -328,6 +332,7 @@ pub fn drive<S: Ode + Hooks>(sys: &mut S, x: &mut [f64], o: &Opts) -> Result<Sta
         return Ok(stats);
     }
     let nz = sys.nzc();
+    stats.nzc = nz;
     let mut z0 = vec![0.0; nz];
     let mut z1 = vec![0.0; nz];
     sys.zc(t, x, &mut z0);
@@ -413,6 +418,7 @@ pub fn drive<S: Ode + Hooks>(sys: &mut S, x: &mut [f64], o: &Opts) -> Result<Sta
             }
         }
         x.copy_from_slice(&xn);
+        stats.max_h = stats.max_h.max(tn - t);
         t = tn;
         stats.steps += 1;
         if !sys.major(t, x) {

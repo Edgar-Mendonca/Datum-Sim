@@ -657,7 +657,9 @@ fn live_set(st: State<St>, name: String, value: f64) -> R<()> {
     new.insert(name, value);
     let ids = compile::changed_blocks(&a.doc.m, base.as_deref(), &old, &new)?;
     let mut sim = compile::compile(&a.doc.m, base.as_deref(), &new).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; "))?;
-    let rts = sim.take_rts(&ids);
+    // Only a change that keeps each block's states, rate and outputs meaning the same (0.9.4).
+    let before = compile::compile(&a.doc.m, base.as_deref(), &old).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; "))?;
+    let rts = sim.take_rts_checked(&ids, &before)?;
     a.run.ctl.swap.lock().unwrap_or_else(|e| e.into_inner()).extend(rts);
     a.run.live = new;
     Ok(())

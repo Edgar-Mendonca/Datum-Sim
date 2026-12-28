@@ -164,7 +164,7 @@ Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28
 | 0.9.1 ✅ | The **run report**: step, rejection and event counts; an **event timeline** with block paths and times |
 | 0.9.2 ✅ | **Rates and sizes on the diagram**; Issues that select the block |
 | 0.9.3 ✅ | **Physical networks**: named, scaled residuals and the failing equation; conflicting initial conditions reported; per-signal loop tolerances |
-| 0.9.4 | **Events**: tangent, simultaneous and short events found; safer live tuning |
+| 0.9.4 ✅ | **Events**: tangent, simultaneous and short events found; safer live tuning |
 | 0.9.5 | **Discrete linearisation** at one sample rate (z-domain), next to the continuous one |
 | 0.9.6 | **Python reliability**: a staged runtime install; a Python block cache keyed by its inputs |
 | 0.9.7 | **Reference cases** published with data and scripts |

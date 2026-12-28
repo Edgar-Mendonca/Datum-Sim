@@ -186,6 +186,8 @@ pub struct RunReport {
     pub by_block: Vec<(String, String, u64)>,
     pub events: Vec<Event>,
     pub events_dropped: u64,
+    /// How events were searched for and what could be missed (0.9.4).
+    pub event_search: String,
     /// Plain sentences on what to look at (many rejected steps, a chattering switch…).
     pub notes: Vec<String>,
 }
@@ -212,6 +214,16 @@ impl RunReport {
                 notes.push(format!("{k} '{b}' switched {n} times ({:.3e} per second): it may be chattering; a hysteresis or a deadband would calm it.", *n as f64 / span));
             }
         }
+        // What the event search can miss (0.9.4, audit SIM-08): a switching function is checked
+        // at each step's end (and inside it with an event resolution), so a pulse shorter than a
+        // step passes unseen; a function that only touches zero and turns back is no crossing.
+        let event_search = if st.nzc == 0 {
+            "No block has a switching function: there are no events to find.".to_string()
+        } else if s.event_res > 0.0 {
+            format!("{} switching function(s), checked at least every {} inside steps: a pulse longer than that is found, and each event is placed to about 1e-12 of the run's length.", st.nzc, time_words(s.event_res))
+        } else {
+            format!("{} switching function(s), checked at each step's end; the longest step was {}, so a pulse shorter than that could pass unseen (set Event resolution in the run settings to look inside steps). A function that only touches zero and turns back is not an event.", st.nzc, time_words(st.max_h))
+        };
         if r.events_dropped > 0 {
             notes.push(format!("The timeline keeps the first {} events; {} more were counted.", r.events.len(), r.events_dropped));
         }
@@ -239,6 +251,7 @@ impl RunReport {
             by_block,
             events: r.events.clone(),
             events_dropped: r.events_dropped,
+            event_search,
             notes,
         }
     }
@@ -254,6 +267,9 @@ pub struct RunStats {
     pub events: u64,
     pub stopped: bool,
     pub ms: f64,
+    /// The longest accepted step and the number of switching functions (0.9.4).
+    pub max_h: f64,
+    pub nzc: usize,
 }
 
 /// Run control shared with the window: stop, pause, single step, live parameter changes and
@@ -1239,7 +1255,7 @@ impl Hooks for Runner<'_> {
             // Live tuning: rebuilt blocks take over from the next step; states are kept.
             if let Ok(mut sw) = ctl.swap.try_lock() {
                 for (id, rt) in sw.drain(..) {
-                    if let Some(nd) = self.sim.nodes.iter_mut().find(|n| n.id == id && n.nx == rt.nx() && n.nz == rt.nzc()) {
+                    if let Some(nd) = self.sim.nodes.iter_mut().find(|n| n.id == id && n.nx == rt.nx() && n.nz == rt.nzc() && n.rt.rate() == rt.rate()) {
                         nd.rt = rt;
                     }
                 }
@@ -1337,6 +1353,34 @@ impl Sim {
     pub fn take_rts(&mut self, ids: &[u32]) -> Vec<(u32, Box<dyn Rt>)> {
         self.nodes.iter().filter(|n| ids.contains(&n.id)).map(|n| (n.id, n.rt.clone_box())).collect()
     }
+
+    /// The same, refusing a change that alters what a block's states, switching functions,
+    /// outputs or rate mean (0.9.4, audit SIM-09): a live swap must keep the running states'
+    /// meaning. `before` is the model compiled with the values in use now.
+    pub fn take_rts_checked(&mut self, ids: &[u32], before: &Sim) -> Result<Vec<(u32, Box<dyn Rt>)>, String> {
+        for n in self.nodes.iter().filter(|n| ids.contains(&n.id)) {
+            let Some(o) = before.nodes.iter().find(|o| o.id == n.id) else {
+                return Err(format!("'{}' would be a new block: stop the run and start it again to use this value.", n.name));
+            };
+            let why = if n.kind != o.kind {
+                Some("its kind".to_string())
+            } else if n.nx != o.nx {
+                Some(format!("its number of states ({} → {})", o.nx, n.nx))
+            } else if n.nz != o.nz {
+                Some(format!("its switching functions ({} → {})", o.nz, n.nz))
+            } else if n.out_w != o.out_w {
+                Some("the size of its outputs".to_string())
+            } else if n.rt.rate() != o.rt.rate() {
+                Some(format!("its rate ({} → {})", rate_words(&o.rt.rate()), rate_words(&n.rt.rate())))
+            } else {
+                None
+            };
+            if let Some(w) = why {
+                return Err(format!("Changing this value live would change {w} of '{}': stop the run and start it again to use it.", n.name));
+            }
+        }
+        Ok(self.take_rts(ids))
+    }
     /// Where node `i`'s continuous states sit in the state vector: (offset, count).
     pub fn states(&self, i: usize) -> (usize, usize) {
         (self.nodes[i].xo, self.nodes[i].nx)
@@ -1421,7 +1465,7 @@ pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dy
         return Err(format!("The algebraic loop through {} has no solution near t = {t:.6} s (Newton's method did not converge).", names.join(", ")));
     }
     let mut res = r.res;
-    res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, zc_checks: st.zc_checks, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3 };
+    res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, zc_checks: st.zc_checks, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3, max_h: st.max_h, nzc: st.nzc };
     Ok((res, x))
 }
 
