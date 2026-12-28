@@ -140,9 +140,9 @@
       ]
     },
     {
-      "v": "Phase 1: 0.8.1 → 0.8.7",
+      "v": "Phase 1: 0.8.1 → 0.9.0",
       "title": "Drive studies",
-      "when": "Done (0.8.1–0.8.7)",
+      "when": "Done (0.8.1–0.9.0)",
       "items": [
         "A study file of cases (overrides, initial conditions, input files) that runs the same from the command line, Python and the window",
         "Checks on signals (peak, RMS, settling time, overshoot, event order), each failure with its signal, time, limit and value",
@@ -154,12 +154,14 @@
     {
       "v": "Phase 2: 0.9.x → 0.10",
       "title": "Diagnostics",
-      "when": "Then",
+      "when": "In progress",
       "items": [
-        "A timeline of solver events with the blocks involved",
+        "A run report with a timeline of solver events and the blocks involved",
         "Sample rates drawn on the diagram, signal sizes on wires, and Issues that take you to the block",
-        "Physical networks that say which constraint failed, and by how much",
+        "Physical networks that say which equation failed, and by how much, and conflicting starting values",
+        "Events found reliably: signals that touch zero, events at the same instant, very short pulses",
         "Discrete linearisation next to the continuous one",
+        "A sturdier Python runtime and Python block",
         "Published reference cases with their data and scripts"
       ]
     },

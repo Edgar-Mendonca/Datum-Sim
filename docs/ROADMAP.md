@@ -43,8 +43,8 @@ First written 2026-11-07 (coverage: `docs/COVERAGE.md`); **rewritten 2026-11-15 
 | S | 0.6.2 → 0.7.0 | Scripting, the Datum way | ✅ |
 | U2 | 0.6.6 → 0.6.7 | **A professional look**: coloured icons, the window's frame, the home page (asked for between 0.6.5 and 0.6.6) | ✅ |
 | **FL** | 0.7.1 → 0.8.0 | **Flight**: a light aircraft in six degrees of freedom, built from reusable blocks; trim, flight modes, autopilot, a mission, a 3D view | ✅ |
-| **1** | 0.8.1 → 0.8.7 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report, three example studies | ✅ (0.9.0 after the user's check) |
-| 2 | 0.9.1 → 0.10.0 | **Diagnostics**: event timeline, rate overlay, network residuals, discrete linearisation, reference cases | then |
+| **1** | 0.8.1 → 0.9.0 | **Drive studies**: study files, checks, baselines, provenance and a bundle, the Studies page, a report, three example studies; fixes from an outside review (0.8.8–0.8.10) | ✅ |
+| **2** | 0.9.1 → 0.10.0 | **Diagnostics**: event timeline, rate overlay, network residuals, events, discrete linearisation, Python reliability, reference cases | **in progress** |
 | 3 | 0.10.1 → 0.11.0 | **The bridge**: FMU import, physical ports across subsystems | then |
 | 4 | 0.11.1 → 0.12.0 | **Easy to find your way** | then |
 | 5 | 0.12.1 → 0.13.0 | **Core blocks**: logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls | then |
@@ -156,14 +156,19 @@ The depth study's first workflow (`docs/PLAN-0.8.md` §3), planned in `docs/PLAN
 
 
 ### Phase 2: diagnostics (0.9.1 → 0.10.0)
+Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28).
+
 | Release | What it adds |
 | --- | --- |
-| 0.9.1 | The run report: step, rejection and event counts; an **event timeline** with block paths and times |
-| 0.9.2 | A **rate overlay** on the diagram (actual execution intervals), signal sizes on wires, Issues that select the block or wire |
-| 0.9.3 | **Physical networks**: named, scaled residuals and the first failing constraint; initial conditions reported |
-| 0.9.4 | **Discrete linearisation** at one sample rate (z-domain), next to the continuous one |
-| 0.9.5 | **Reference cases** published with data and scripts (the benchmark suite of PLAN-0.8 §3: closed forms and open-source tools) |
-| **0.10.0** | **Milestone** |
+| 0.9.0 | Phase 1 closed; the phase 2 plan |
+| 0.9.1 | The **run report**: step, rejection and event counts; an **event timeline** with block paths and times |
+| 0.9.2 | **Rates and sizes on the diagram**; Issues that select the block |
+| 0.9.3 | **Physical networks**: named, scaled residuals and the failing equation; conflicting initial conditions reported; per-signal loop tolerances |
+| 0.9.4 | **Events**: tangent, simultaneous and short events found; safer live tuning |
+| 0.9.5 | **Discrete linearisation** at one sample rate (z-domain), next to the continuous one |
+| 0.9.6 | **Python reliability**: a staged runtime install; a Python block cache keyed by its inputs |
+| 0.9.7 | **Reference cases** published with data and scripts |
+| **0.10.0** | Close of the phase after the user's check |
 
 ### Phase 3: the bridge (0.10.1 → 0.11.0)
 | Release | What it adds |

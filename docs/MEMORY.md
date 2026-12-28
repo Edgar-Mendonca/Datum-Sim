@@ -271,6 +271,7 @@
 | 0.8.8 | Audit fixes I: `Sim.bad` (a logged signal not finite stops the run, named with its time), `NetRt.fail` (a network with no solution at an accepted step stops the run), the network Newton also needs its residual down 1e6 or near zero, `Results.t_end` and `Sim.max_points` (checks on a truncated log are "not judged"; a study's next case starts from the true end time; progress from `t_end`) | ✅ |
 | 0.8.9 | Audit fixes II: trust (`src-tauri/src/trust.rs`, `App.trusted`, `Out.code`/`trusted`, `compile::code_in`, `compile_with(setup)`, `py::ensure_for(app, m, trusted)`; `trusted.json` of SHA-256s; the trust bar and Show Code; studies `[trust:SHA]` and `trust_hash`), Python block deadlines (`pyblock::CALL_MS` 10 s, `LOAD_MS` 60 s, `cancel()` on Stop), To File only inside the model's folder (`to_file_path`) | ✅ |
 | 0.8.10 | Audit fixes III: an unknown solver is a compile error (`compile_with`); `Model.repaired` (never saved) lists what reading a file repaired (ids, dropped wires, run times, step and tolerances), shown as warnings by every check and once when the window opens the file; ids above u32::MAX/2 refused | ✅ |
+| 0.9.0 | Phase 1 closed (0.8.1–0.8.10); `docs/PLAN-0.9.md` (phase 2 with defaults, built overnight on the user's word) | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -929,4 +930,7 @@
 - **Left from the audit for later phases:** SIM-06 (loop tolerances), SIM-07 (conflicting initial conditions), SIM-08 (event edge cases), SIM-09 (live-tuning identity), SIM-10 (full snapshots for chained cases), SIM-13 (runtime install staging), SIM-14 (Python block cache), SIM-16 (run manifests). The SCH items need the Schema repository.
 - Release results: 0.8.9 and 0.8.10 published, each installed smoke test 11 ok. CI for 0.8.10: check, deny and Windows green. **macOS was cancelled twice (the run and one re-run) after 15 minutes with no runner assigned and no steps**: GitHub's macOS runner supply, not the code (the audit saw the same on Datum Schema). If it keeps happening, consider a timeout or a macOS job only on tags.
 - **Decision (the user, 2026-12-28): macOS is skipped in CI.** `ci.yml`'s platforms matrix is Windows only. Linux runs the full checks in `check`; the release build is Windows. macOS may come back with phase 16 (Linux and macOS builds).
+
+### 2026-12-28: 0.9.0 and the overnight plan
+- The user (2026-12-28): "you can do a over night work you can start with 0.9.0 complete one by one and complete till 0.9.7; once one version is completed and CI is green you can go to next." So phase 1 is closed at 0.9.0, phase 2 is planned in `docs/PLAN-0.9.md` with defaults and no question round, and each release waits for green CI before the next.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 — 2026-12-28
+
+The close of the first phase, drive studies.
+
+- **Phase 1 is done (0.8.1–0.9.0).** It brought study files with cases and checks, baselines, provenance and bundles, the Studies page, the report and three example studies. It also brought the fixes from an outside review: invalid results stop the run, Python runs only in trusted models, and nothing is repaired silently.
+- **Next, phase 2: diagnostics.** When a run goes wrong or looks odd, the app will say where and why: a run report with an event timeline, sample rates on the diagram, physical networks that name the equation that failed, events found reliably, discrete linearisation, a sturdier Python runtime, and published reference cases.
+
 ## 0.8.10 — 2026-12-28
 
 Fixes from an outside review: nothing is repaired silently.
