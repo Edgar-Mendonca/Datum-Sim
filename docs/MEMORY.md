@@ -885,3 +885,17 @@
 - **Verification record** `docs/verification/2026-12-13-studies.md`: what each test checks, the example studies' numbers against closed forms, where the results hold, and what was not verified (Print and Save in the real app, the band in the real app's scopes, the Open dialog for a bundle; this session on Linux only).
 - **Phase 1 is done (0.8.1–0.8.7).** Per the user (2026-12-13): stop at 0.8.7; the user checks the app and the version; fixes ship as 0.8.x before 0.9.0.
 
+### 2026-12-28: An outside audit of 0.8.7 (under discussion, nothing built yet)
+- The user ran an outside audit of 0.8.7 (with Datum Schema 0.11.28) and shared the report and its evidence. The report names commercial tools: keep every name and comparison out of the repo (FAMILY §13).
+- **Checked here against the code:**
+  - **SIM-02 reproduced:** a model with no states logs NaN (1/0, sqrt(−1)) and the run still reports success.
+  - **SIM-03:** past `MAX_POINTS` (2 000 000) the run carries on unlogged; checks then run on the cut-off series without saying so.
+  - **SIM-04:** Check and the sample-time colours (`rates`) run the model's setup script (Python), and there is no trust step for a model from someone else. SECURITY.md does not say so.
+  - **SIM-05:** a Python block waits for its answer with no time limit, so Stop cannot end a hung function.
+  - **SIM-12:** an unknown solver name silently becomes Dopri5.
+  - **SIM-15:** To File writes wherever the model says, absolute paths included.
+  - **SIM-01** (the network Newton accepts a small step without a residual check) is visible in `physical.rs` but was not reproduced with a failing model.
+- **The rest:** SIM-06…16 are plausible from the code but not checked. SCH-01…04 are in Datum Schema, which is not in this session.
+- **The audit proposes:** an S0 correctness-and-trust track first; a Schema↔Sim exchange contract (stable IDs, units with basis, provenance, hashes, review-only results); then a process track (liquid tank slice, gas, pumps, heat exchangers), operator screens, alarms and scenarios. That is offline only, never a plant connection.
+- **Pending:** the user's decisions on the order and scope (the next session's discussion).
+
