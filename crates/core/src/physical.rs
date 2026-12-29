@@ -703,6 +703,19 @@ pub struct NetRt {
 }
 
 impl Rt for NetRt {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().bs(&self.net.modes).v(&self.net.z0).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            let m = r.bs()?;
+            let z = r.v()?;
+            (m.len() == self.net.modes.len() && z.len() == self.net.z0.len()).then_some(())?;
+            self.net.modes = m;
+            self.net.z0 = z;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Continuous
     }

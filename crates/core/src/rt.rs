@@ -67,7 +67,86 @@ pub trait Rt: Send + Sync {
     fn fault(&self) -> Option<String> {
         None
     }
+    /// The block's own state besides its continuous states (0.9.8, audit SIM-10): discrete
+    /// states, held outputs, switch modes, buffers, generators. A case that starts where another
+    /// ended carries it over.
+    fn save(&self) -> Vec<f64> {
+        vec![]
+    }
+    /// Take back what `save` gave; false when it does not fit (the block changed).
+    fn load(&mut self, s: &[f64]) -> bool {
+        s.is_empty()
+    }
     fn clone_box(&self) -> Box<dyn Rt>;
+}
+
+/// Writes a block's state as numbers (0.9.8).
+#[derive(Default)]
+pub struct Pack(pub Vec<f64>);
+impl Pack {
+    pub fn f(mut self, v: f64) -> Self {
+        self.0.push(v);
+        self
+    }
+    pub fn b(self, v: bool) -> Self {
+        self.f(if v { 1.0 } else { 0.0 })
+    }
+    pub fn u(self, v: u64) -> Self {
+        self.f(f64::from_bits(v))
+    }
+    pub fn v(mut self, v: &[f64]) -> Self {
+        self.0.push(v.len() as f64);
+        self.0.extend_from_slice(v);
+        self
+    }
+    pub fn bs(self, v: &[bool]) -> Self {
+        let n: Vec<f64> = v.iter().map(|b| if *b { 1.0 } else { 0.0 }).collect();
+        self.v(&n)
+    }
+    pub fn opt(self, v: &Option<(f64, Vec<f64>)>) -> Self {
+        match v {
+            Some((t, y)) => self.b(true).f(*t).v(y),
+            None => self.b(false),
+        }
+    }
+}
+
+/// Reads them back; every read fails (None) past the end.
+pub struct Unpack<'a>(pub &'a [f64], pub usize);
+impl Unpack<'_> {
+    pub fn f(&mut self) -> Option<f64> {
+        let v = *self.0.get(self.1)?;
+        self.1 += 1;
+        Some(v)
+    }
+    pub fn b(&mut self) -> Option<bool> {
+        self.f().map(|v| v != 0.0)
+    }
+    pub fn u(&mut self) -> Option<u64> {
+        self.f().map(f64::to_bits)
+    }
+    pub fn v(&mut self) -> Option<Vec<f64>> {
+        let n = self.f()? as usize;
+        let v = self.0.get(self.1..self.1 + n)?.to_vec();
+        self.1 += n;
+        Some(v)
+    }
+    pub fn bs(&mut self) -> Option<Vec<bool>> {
+        self.v().map(|v| v.into_iter().map(|x| x != 0.0).collect())
+    }
+    pub fn opt(&mut self) -> Option<Option<(f64, Vec<f64>)>> {
+        Some(if self.b()? { Some((self.f()?, self.v()?)) } else { None })
+    }
+    /// Every number read, none left over.
+    pub fn done(&self) -> bool {
+        self.1 == self.0.len()
+    }
+}
+
+/// Restore helper: run `f` on a reader, true only if it read everything it should.
+pub fn unpack(s: &[f64], f: impl FnOnce(&mut Unpack) -> Option<()>) -> bool {
+    let mut r = Unpack(s, 0);
+    f(&mut r).is_some() && r.done()
 }
 
 /// A held value: the test input of an analysis point while the engine linearises.
@@ -391,6 +470,16 @@ impl Noise {
     }
 }
 impl Rt for Noise {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().u(self.state).f(self.val).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.state = r.u()?;
+            self.val = r.f()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }
@@ -419,6 +508,18 @@ impl Rt for Noise {
 #[derive(Clone)]
 struct BandNoise(Vec<Noise>);
 impl Rt for BandNoise {
+    fn save(&self) -> Vec<f64> {
+        self.0.iter().fold(Pack::default(), |p, n| p.u(n.state).f(n.val)).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            for n in self.0.iter_mut() {
+                n.state = r.u()?;
+                n.val = r.f()?;
+            }
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         self.0[0].rate()
     }
@@ -598,6 +699,15 @@ impl Integrator {
     }
 }
 impl Rt for Integrator {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().f(self.last_r).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.last_r = r.f()?;
+            Some(())
+        })
+    }
     fn nx(&self) -> usize {
         self.ic.len()
     }
@@ -657,6 +767,16 @@ struct Derivative {
     prev_y: Vec<f64>,
 }
 impl Rt for Derivative {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().opt(&self.last).v(&self.prev_y).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.last = r.opt()?;
+            self.prev_y = r.v()?;
+            Some(())
+        })
+    }
     fn out(&self, c: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
         match &self.last {
             Some((tl, ul)) if c.t > *tl => {
@@ -860,6 +980,24 @@ struct Delay {
     hist: VecDeque<(f64, Vec<f64>)>,
 }
 impl Rt for Delay {
+    fn save(&self) -> Vec<f64> {
+        let mut p = Pack::default().f(self.hist.len() as f64);
+        for (t, y) in &self.hist {
+            p = p.f(*t).v(y);
+        }
+        p.0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            let n = r.f()? as usize;
+            let mut h = VecDeque::with_capacity(n);
+            for _ in 0..n {
+                h.push_back((r.f()?, r.v()?));
+            }
+            self.hist = h;
+            Some(())
+        })
+    }
     fn feed(&self) -> bool {
         self.delay <= 0.0
     }
@@ -911,6 +1049,15 @@ struct RateLimiter {
     last: Option<(f64, Vec<f64>)>,
 }
 impl Rt for RateLimiter {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().opt(&self.last).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.last = r.opt()?;
+            Some(())
+        })
+    }
     fn out(&self, c: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
         match &self.last {
             Some((tl, yl)) if c.t > *tl => {
@@ -940,6 +1087,17 @@ struct Relay {
     mode: Vec<bool>,
 }
 impl Rt for Relay {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().bs(&self.mode).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            let m = r.bs()?;
+            (m.len() == self.mode.len()).then_some(())?;
+            self.mode = m;
+            Some(())
+        })
+    }
     fn out(&self, _: &Ctx, _: &[f64], _: &[f64], y: &mut [f64]) {
         for (yj, m) in y.iter_mut().zip(&self.mode) {
             *yj = if *m { self.onv } else { self.offv };
@@ -978,6 +1136,15 @@ struct Backlash {
     y0: f64,
 }
 impl Rt for Backlash {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().v(&self.y).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.y = r.v()?;
+            Some(())
+        })
+    }
     fn out(&self, _: &Ctx, _: &[f64], u: &[f64], y: &mut [f64]) {
         for j in 0..y.len() {
             let mut v = self.y[j];
@@ -1008,6 +1175,15 @@ struct Zoh {
     held: Vec<f64>,
 }
 impl Rt for Zoh {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().v(&self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.held = r.v()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }
@@ -1038,6 +1214,16 @@ struct UnitDelay {
     held: Vec<f64>,
 }
 impl Rt for UnitDelay {
+    fn save(&self) -> Vec<f64> {
+        Pack::default().v(&self.s).v(&self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        unpack(s, |r| {
+            self.s = r.v()?;
+            self.held = r.v()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }

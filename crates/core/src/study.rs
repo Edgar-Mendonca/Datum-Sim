@@ -130,7 +130,7 @@ pub struct CaseRun {
     pub provenance: Vec<Prov>,
     /// The input files it read, hashed.
     pub files: Vec<UsedFile>,
-    end: Option<(f64, Vec<f64>)>,
+    end: Option<(f64, Vec<f64>, Option<compile::Snapshot>)>,
 }
 
 /// A study's verdict: how many checks passed and failed, and how many things could not be done
@@ -340,7 +340,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
     let mut notes = vec![];
     let mut used = vec![];
     let mut units: BTreeMap<String, String> = BTreeMap::new();
-    let r = (|| -> Result<(f64, Results, Vec<f64>), String> {
+    let r = (|| -> Result<(f64, Results, Vec<f64>, compile::Snapshot), String> {
         let mut s = Session::with(base.doc.m.clone(), base.path());
         let mut over = BTreeMap::new();
         for (k, v) in &c.set {
@@ -382,7 +382,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
         }
         // Where it starts.
         let from = c.from.trim();
-        let mut start: Option<(f64, Vec<f64>)> = None;
+        let mut start: Option<(f64, Vec<f64>, Option<compile::Snapshot>)> = None;
         if let Some(op) = from.strip_prefix("op:") {
             let op = op.trim();
             let p = s.doc.m.ops.iter().find(|o| o.name == op).ok_or_else(|| {
@@ -392,7 +392,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
             for (k, v) in &p.vars {
                 over.entry(k.clone()).or_insert(*v);
             }
-            start = Some((p.t, p.x.clone()));
+            start = Some((p.t, p.x.clone(), None));
             notes.push(format!("Started at the operating point '{op}' (t = {} s).", p.t));
         } else if !from.is_empty() {
             let prev = before.iter().find(|b| b.name == from).ok_or_else(|| format!("Case '{from}' has not run."))?;
@@ -401,7 +401,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
             start = Some(end);
         }
         let mut sim = compile::compile(&s.doc.m, s.base().as_deref(), &over).map_err(|e| e.iter().filter(|i| !i.warn).map(|i| i.msg.clone()).collect::<Vec<_>>().join("\n"))?;
-        if let Some((t0, x)) = start {
+        if let Some((t0, x, snap)) = start {
             if x.len() != sim.x0.len() {
                 return Err(format!("The start has {} states but this case's model has {}: the cases must share one structure.", x.len(), sim.x0.len()));
             }
@@ -410,18 +410,27 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
             }
             sim.x0 = x;
             sim.settings.start = t0;
-            if sim.has_discrete() {
-                notes.push("Continuous states carry over; discrete blocks start again from their initial values.".into());
+            // Every block's own state carries over too (0.9.8, audit SIM-10): discrete states,
+            // held outputs, delays, PID memory, switch modes. If it cannot, the case says why.
+            match snap.map(|s| sim.restore(&s)) {
+                Some(Ok(())) => {
+                    for b in sim.python_sampled() {
+                        notes.push(format!("The Python block '{b}' keeps its output, but its own variables start again (they live in Python)."));
+                    }
+                }
+                Some(Err(why)) => notes.push(format!("Continuous states carry over; discrete blocks start again from their initial values, because {why}.")),
+                None if sim.has_discrete() => notes.push("Continuous states carry over; discrete blocks start again from their initial values (an operating point holds only the continuous states).".into()),
+                None => {}
             }
         }
         let t0 = sim.settings.start;
-        let (res, x) = compile::run_x(sim, None, None)?;
-        Ok((t0, res, x))
+        let (res, x, snap) = compile::run_xs(sim, None, None)?;
+        Ok((t0, res, x, snap))
     })();
     match r {
-        Ok((t0, res, x)) => {
+        Ok((t0, res, x, snap)) => {
             // The state goes with the time the run reached, not the last logged one (0.8.8).
-            let end = (!res.t.is_empty()).then_some((res.t_end, x));
+            let end = (!res.t.is_empty()).then_some((res.t_end, x, Some(snap)));
             let checks = checks::run_checks(&c.checks, &res);
             let provenance = res.inputs.vars.iter().map(|v| {
                 let i = inputs.get(&v.name);
@@ -483,6 +492,30 @@ pub fn slug(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Whole-state snapshots (0.9.8, audit SIM-10): the digital DC motor (a discrete PID every
+    /// 5 ms) run to 1.3 s and continued to 2.6 s gives exactly what one run to 2.6 s gives, the
+    /// PID's integrator and filter carried over; changing the PID's sample time in the second case
+    /// cannot carry its state, and the case says why.
+    #[test]
+    fn snapshots_carry_every_state() {
+        let mk = |second: &str| Study::parse(&format!(r#"{{ "model": "example:dcdigital", "cases": [
+            {{ "name": "first", "stop": 1.3, "sim": {{ "solver": "rk4", "step": 0.0005 }} }},
+            {{ "name": "rest", "stop": 2.6, "from": "first", "sim": {{ "solver": "rk4", "step": 0.0005 }} {second} }},
+            {{ "name": "whole", "stop": 2.6, "sim": {{ "solver": "rk4", "step": 0.0005 }} }} ] }}"#)).unwrap();
+        let runs = run(&mk(""), Path::new("."), None).unwrap();
+        let (rest, whole) = (runs[1].results.as_ref().unwrap(), runs[2].results.as_ref().unwrap());
+        let k = rest.chans.iter().position(|c| c.name == "Motor (digital).ω").unwrap();
+        let (a, b) = (*rest.y[k].last().unwrap(), *whole.y[k].last().unwrap());
+        assert!((a - b).abs() <= 1e-9 * b.abs(), "split {a} against whole {b}");
+        let pid = rest.chans.iter().position(|c| c.name == "Discrete PID").unwrap();
+        let at = |r: &crate::compile::Results, t: f64| r.y[pid][r.t.iter().position(|x| (*x - t).abs() < 1e-9).unwrap()];
+        assert!((at(rest, 2.0) - at(whole, 2.0)).abs() <= 1e-9 * at(whole, 2.0).abs().max(1.0), "the PID at 2 s: split {} against whole {}", at(rest, 2.0), at(whole, 2.0));
+        assert!(!runs[1].notes.iter().any(|n| n.contains("start again")), "{:?}", runs[1].notes);
+        // Before 0.9.8 the discrete PID restarted from zero, and the split run differed.
+        let runs = run(&mk(r#", "set": { "Ts": 0.01 }"#), Path::new("."), None).unwrap();
+        assert!(runs[1].notes.iter().any(|n| n.contains("discrete blocks start again") && n.contains("sample time changed")), "{:?}", runs[1].notes);
+    }
 
     /// The published reference cases (0.9.7, docs/reference): each case's checks are closed-form
     /// answers with their tolerances, and every one passes.

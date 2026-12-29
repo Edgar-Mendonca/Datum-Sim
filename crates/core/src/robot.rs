@@ -236,6 +236,19 @@ impl Tasks {
     }
 }
 impl Rt for Tasks {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().f(self.k as f64).f(self.t0).b(self.wait).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            let k = r.f()? as usize;
+            (k < self.rows.len()).then_some(())?;
+            self.k = k;
+            self.t0 = r.f()?;
+            self.wait = r.b()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Continuous
     }
@@ -301,6 +314,15 @@ impl Payload {
     }
 }
 impl Rt for Payload {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().b(self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.held = r.b()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Continuous
     }
@@ -467,6 +489,15 @@ impl IkN {
     }
 }
 impl Rt for IkN {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().v(&self.last).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.last = r.v()?;
+            Some(())
+        })
+    }
     fn init(&mut self, _: &mut [f64]) {
         self.last = self.seed.clone();
         self.last.resize(self.c.n, 0.0);

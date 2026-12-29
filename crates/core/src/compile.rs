@@ -340,6 +340,9 @@ pub struct Sim {
     pub max_points: usize,
     /// The first logged signal that was not a finite number, and when (0.8.8).
     bad: Option<(String, f64, f64)>,
+    /// Restored from a snapshot (0.9.8): the start instant's discrete updates were done in the
+    /// run it came from, so the first accepted step does not do them again.
+    resumed: bool,
 }
 
 fn eval_vars(m: &Model, over: &BTreeMap<String, f64>) -> Result<BTreeMap<String, Mat>, Vec<Issue>> {
@@ -865,6 +868,7 @@ pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>
         alg_fail: None,
         max_points: MAX_POINTS,
         bad: None,
+        resumed: false,
         rates,
         nodes,
         order,
@@ -1243,8 +1247,9 @@ impl Hooks for Runner<'_> {
         } else {
             self.res.truncated = true;
         }
+        let resumed = std::mem::take(&mut self.sim.resumed);
         let Sim { nodes, sig, ubuf, .. } = &mut self.sim;
-        for nd in nodes.iter_mut() {
+        for nd in nodes.iter_mut().filter(|_| !resumed) {
             Sim::gather(sig, &nd.ins, ubuf);
             nd.rt.update(&c, &mut x[nd.xo..nd.xo + nd.nx], ubuf);
         }
@@ -1406,6 +1411,44 @@ impl Sim {
     pub fn has_discrete(&self) -> bool {
         self.rates.iter().any(|(_, r)| matches!(r, Rate::Discrete(_)))
     }
+
+    /// The model's structure as text (0.9.8): each block's id, kind, states, switching functions,
+    /// output sizes and rate. A snapshot fits only a model of the same structure.
+    pub fn shape(&self) -> String {
+        self.nodes.iter().map(|n| format!("{}:{}:{}:{}:{:?}:{:?};", n.id, n.kind, n.nx, n.nz, n.out_w, n.rt.rate())).collect()
+    }
+
+    /// Every block's own state (0.9.8, audit SIM-10), with the structure it belongs to.
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot { shape: self.shape(), blocks: self.nodes.iter().map(|n| (n.id, n.rt.save())).filter(|(_, s)| !s.is_empty()).collect() }
+    }
+
+    /// Put a snapshot back, before the run. An error says why it does not fit; nothing is half
+    /// restored (each block takes its state or the whole restore is refused first).
+    pub fn restore(&mut self, s: &Snapshot) -> Result<(), String> {
+        if s.shape != self.shape() {
+            return Err("the model's structure is not the same as where it ended (a block's states, outputs or sample time changed)".into());
+        }
+        let mut trial: Vec<(usize, Box<dyn Rt>)> = vec![];
+        for (id, st) in &s.blocks {
+            let i = self.nodes.iter().position(|n| n.id == *id).ok_or("a block is missing")?;
+            let mut rt = self.nodes[i].rt.clone_box();
+            if !rt.load(st) {
+                return Err(format!("the state of '{}' does not fit it", self.nodes[i].name));
+            }
+            trial.push((i, rt));
+        }
+        for (i, rt) in trial {
+            self.nodes[i].rt = rt;
+        }
+        self.resumed = true;
+        Ok(())
+    }
+
+    /// Sampled Python blocks: their own variables cannot be carried over (0.9.8).
+    pub fn python_sampled(&self) -> Vec<String> {
+        self.nodes.iter().filter(|n| n.kind == "PyBlock" && matches!(n.rt.rate(), Rate::Discrete(_))).map(|n| n.name.clone()).collect()
+    }
 }
 
 /// Run a compiled system to time `t` and return it with its states there (discrete states and
@@ -1423,6 +1466,13 @@ pub fn run_to(mut sim: Sim, t: f64) -> Result<(Sim, Vec<f64>), String> {
     Ok((r.sim, x))
 }
 
+/// Every block's own state at a moment of a run (0.9.8), for a case that starts where another ended.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Snapshot {
+    pub shape: String,
+    pub blocks: Vec<(u32, Vec<f64>)>,
+}
+
 /// Run a compiled system to the stop time.
 pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn FnMut(&Results)>) -> Result<Results, String> {
     run_x(sim, ctl, on_major).map(|r| r.0)
@@ -1431,6 +1481,11 @@ pub fn run<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn 
 /// Run to the stop time and also give the continuous state there (a study's next case can start
 /// from it, 0.8.1).
 pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn FnMut(&Results)>) -> Result<(Results, Vec<f64>), String> {
+    run_xs(sim, ctl, on_major).map(|(r, x, _)| (r, x))
+}
+
+/// The same, with every block's own state at the end (0.9.8).
+pub fn run_xs<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dyn FnMut(&Results)>) -> Result<(Results, Vec<f64>, Snapshot), String> {
     let started = std::time::Instant::now();
     let opts = sim.opts();
     if !opts.method.adaptive() && !(opts.h > 0.0) {
@@ -1466,7 +1521,8 @@ pub fn run_x<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut dy
     }
     let mut res = r.res;
     res.stats = RunStats { steps: st.steps, rejected: st.rejected, fevals: st.fevals, zc_checks: st.zc_checks, events: st.events, stopped: st.stopped, ms: started.elapsed().as_secs_f64() * 1e3, max_h: st.max_h, nzc: st.nzc };
-    Ok((res, x))
+    let snap = r.sim.snapshot();
+    Ok((res, x, snap))
 }
 
 /// Compile and run in one go (tests, sweeps, the command line).

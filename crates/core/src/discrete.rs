@@ -47,6 +47,16 @@ impl DLin {
     }
 }
 impl Rt for DLin {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().v(&self.x).v(&self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.x = r.v()?;
+            self.held = r.v()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }
@@ -164,6 +174,17 @@ impl DInt {
     }
 }
 impl Rt for DInt {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().v(&self.x).v(&self.held).f(self.last_r).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.x = r.v()?;
+            self.held = r.v()?;
+            self.last_r = r.f()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }
@@ -246,6 +267,18 @@ impl DPid {
     }
 }
 impl Rt for DPid {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().f(self.xi).f(self.df).f(self.e1).f(self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.xi = r.f()?;
+            self.df = r.f()?;
+            self.e1 = r.f()?;
+            self.held = r.f()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }

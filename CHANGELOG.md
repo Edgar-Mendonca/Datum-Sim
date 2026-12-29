@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.8 — 2026-12-29
+
+Whole-state snapshots for chained study cases.
+
+- **A study case that starts where another ended now carries every block's state**, not only the continuous ones: discrete states, held outputs, delays, PID memory, switch positions, noise generators and the modes of physical networks. Splitting a run into two chained cases now gives the same answer as one run. On the digital DC motor they agree to nine digits; before, the discrete PID restarted from zero.
+- **If the state cannot carry over**, because a block's sample time or size changed between the cases, the discrete blocks start again and the case's notes say why.
+- A Python block's own variables live in Python and still start again; the case says so.
+
 ## 0.9.7 — 2026-12-28
 
 Published reference cases.

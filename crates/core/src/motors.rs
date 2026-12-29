@@ -616,6 +616,15 @@ fn phases(pole: [f64; 3], vdc: f64, dt: f64, iband: f64, i: Option<&[f64]>, y: &
     }
 }
 impl Rt for Pwm {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().bs(&self.on).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.on = r.bs()?;
+            Some(())
+        })
+    }
     fn init(&mut self, _: &mut [f64]) {
         self.on.iter_mut().for_each(|v| *v = false);
     }
@@ -754,6 +763,16 @@ impl Encoder {
     }
 }
 impl Rt for Encoder {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().f(self.last).f(self.w).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.last = r.f()?;
+            self.w = r.f()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         Rate::Discrete(self.ts)
     }
@@ -922,6 +941,16 @@ impl Sensor {
     }
 }
 impl Rt for Sensor {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().u(self.state).v(&self.noise).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.state = r.u()?;
+            self.noise = r.v()?;
+            Some(())
+        })
+    }
     fn nx(&self) -> usize {
         if self.wc > 0.0 { self.noise.len() } else { 0 }
     }

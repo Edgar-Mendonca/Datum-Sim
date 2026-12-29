@@ -462,6 +462,30 @@ impl Sensor {
     }
 }
 impl Rt for Sensor {
+    fn save(&self) -> Vec<f64> {
+        let mut p = self.gens.iter().fold(crate::rt::Pack::default(), |p, g| p.u(g.state).f(g.val)).v(&self.nz).v(&self.held).f(self.q.len() as f64);
+        for v in &self.q {
+            p = p.v(v);
+        }
+        p.0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            for g in self.gens.iter_mut() {
+                g.state = r.u()?;
+                g.val = r.f()?;
+            }
+            self.nz = r.v()?;
+            self.held = r.v()?;
+            let n = r.f()? as usize;
+            let mut q = std::collections::VecDeque::with_capacity(n);
+            for _ in 0..n {
+                q.push_back(r.v()?);
+            }
+            self.q = q;
+            Some(())
+        })
+    }
     fn rate(&self) -> crate::rt::Rate {
         crate::rt::Rate::Discrete(self.ts)
     }
@@ -561,6 +585,19 @@ impl Waypoints {
     }
 }
 impl Rt for Waypoints {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().f(self.k as f64).b(self.done).f(self.last).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            let k = r.f()? as usize;
+            (k < self.wp.len()).then_some(())?;
+            self.k = k;
+            self.done = r.b()?;
+            self.last = r.f()?;
+            Some(())
+        })
+    }
     fn init(&mut self, _: &mut [f64]) {
         self.k = 0;
         self.done = false;

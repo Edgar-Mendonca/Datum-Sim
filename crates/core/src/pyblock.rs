@@ -175,6 +175,15 @@ impl PyFn {
 }
 
 impl Rt for PyFn {
+    fn save(&self) -> Vec<f64> {
+        crate::rt::Pack::default().v(&self.held).0
+    }
+    fn load(&mut self, s: &[f64]) -> bool {
+        crate::rt::unpack(s, |r| {
+            self.held = r.v()?;
+            Some(())
+        })
+    }
     fn rate(&self) -> Rate {
         if self.ts > 0.0 { Rate::Discrete(self.ts) } else { Rate::Continuous }
     }
