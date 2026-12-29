@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.12 — 2026-12-29
+
+The verification record for the review's fixes and diagnostics (0.8.8–0.9.11).
+
+- **`docs/verification/2026-12-29-diagnostics.md`** lists every check behind these releases, the test that makes it and its result, the bugs found while checking (all fixed), and what was not verified.
+
 ## 0.9.11 — 2026-12-29
 
 Loose ends, and a live tuning fix.
