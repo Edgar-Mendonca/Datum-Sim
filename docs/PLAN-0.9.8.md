@@ -28,11 +28,12 @@ Also left from the overnight phase (0.9.1–0.9.7), not verified: the live-tunin
 | 0.9.10 | **Licences beyond Rust**: CI lists and checks the licences of the bundled Python packages and the npm packages against the family's allowed list; NOTICE generated from it | §7 |
 | 0.9.11 | **Loose ends of phase 2**: a test of a physical network failing during a run; the live-tuning refusal checked in the real app; Model Check reports variables used with clashing units where the model's units say so | overnight leftovers |
 | 0.9.12 | **The phase 2 verification record** (what 0.10.0 was to bring), ready for the user's check | |
-| later 0.9.x | **Schema exchange** (contract, plant snapshot preview in Sim, review-only results back) and the **first process slice** (a liquid tank, valve, pipe, pump and transmitter) — only if the user chooses to include them before 0.10.0 (questions below) | SCH-01 … 04, contract, process |
+| 0.9.13 → | **Schema ↔ Sim exchange** (the user, 2026-12-29: part of 0.9.x): the shared contract (stable ids, units with their basis, provenance, hashes), a plant snapshot opened in Sim as a preview that never runs on its own, results sent back to Schema only as proposals for review; Datum Schema's four findings fixed in that repository. Its own short plan and questions first | SCH-01 … 04, contract |
+| then 0.9.x | **The first process slice** (the user: part of 0.9.x): a liquid tank, valve, pipe, pump and level transmitter with mass conservation and the existing PID, checked against the review's closed-form cases; its own plan and questions first | process |
 
 ## Questions
 
-1. **Schema exchange and the process track:** include them in this 0.9.x series, or keep 0.9.x to Datum Sim's own fixes (0.9.8–0.9.12) and plan them as their own phases after 0.10.0? The exchange needs a session with Datum Schema added (its four findings are fixed there).
+1. ~~Schema exchange and the process track~~ **answered 2026-12-29: both are part of 0.9.x**, after 0.9.12, each with its own short plan and questions first.
 2. **Snapshots (0.9.8):** a Python block's own state (its globals) cannot be captured; the default is that a case starting from another with a sampled Python block says so in its notes. Agreed?
 3. **Manifests (0.9.9):** the default is to show them in the run report and write `NAME.manifest.json` beside every CSV the app exports. Or only on request?
 4. **Licences (0.9.10):** if a bundled Python or npm package turns out to be outside MIT/BSD/Apache/MPL (CPython itself is PSF), the default is to list it in NOTICE as an exception for you to decide, not to remove it. Agreed?

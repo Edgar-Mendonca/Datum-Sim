@@ -988,4 +988,5 @@
 
 ### 2026-12-29: plan for 0.9.8 onward
 - The user: the review's fixes and features continue as 0.9.8, 0.9.9, … ; **0.10.0 only when the user says so**. Plan: `docs/PLAN-0.9.8.md` (0.9.8 snapshots SIM-10, 0.9.9 manifests SIM-16, 0.9.10 licences beyond Rust, 0.9.11 loose ends, 0.9.12 phase record; Schema exchange and process track pending the user's choice). Four questions asked; nothing built yet.
+- Answer 1 (2026-12-29): the Schema exchange and the process track are part of 0.9.x, after 0.9.12, each with its own plan and questions. Questions 2–4 still being discussed.
 
