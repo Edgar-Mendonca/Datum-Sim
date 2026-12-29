@@ -342,23 +342,34 @@ export const glossary = () => openDialog(() => {
 /** Recover unsaved work after a crash. */
 /** Model › Plant Loop (0.9.14): a plant snapshot's loops, what is known and unknown, and a draft of
  * the chosen loop. A refused snapshot shows every reason. */
-export type PlantPreview = { path: string; file: string; source: { app: string; app_version: string; project_uid: string; project_name: string; revision: number }; loops: { key: string; measured: string; tags: string[]; action: string | null; unknown: string[] }[] };
+export type PlantPreview = { path: string; file: string; source: { app: string; app_version: string; project_uid: string; project_name: string; revision: number }; loops: { key: string; measured: string; tags: string[]; action: string | null; unknown: string[] }[];
+  draft?: string | null; diff?: { from: number; to: number; same: boolean; older: boolean; gone: boolean; changes: string[] } | null };
 export const plantRefused = (e: string) => openDialog(() => (
   <Dialog title="Plant Loop" help="plantloop">
     <div class="plantprev"><p>This snapshot was not opened:</p><ul class="refused"><For each={e.split("\n")}>{x => <li>{x}</li>}</For></ul>
       <p class="muted small">Write the snapshot again from Datum Schema. A snapshot is never opened in part.</p></div>
   </Dialog>
 ));
-export const plantPreview = (r: PlantPreview, draft: (key: string) => Promise<boolean | void>) => {
+export const plantPreview = (r: PlantPreview, draft: (key: string) => Promise<boolean | void>, update: () => Promise<boolean | void>) => {
   const [pick, setPick] = createSignal(r.loops[0]?.key ?? "");
+  const d = r.diff;
+  // A later snapshot of the open draft's plant (0.9.15): its changes first, applied with Update Draft.
+  const canUpdate = !!d && !d.same && !d.older && !d.gone;
   openDialog(() => (
-    <Dialog title="Plant Loop" wide help="plantloop" okText="Create Draft" ok={r.loops.length ? () => draft(pick()) : undefined}>
+    <Dialog title="Plant Loop" wide help="plantloop" okText={canUpdate ? "Update Draft" : "Create Draft"} ok={canUpdate ? update : r.loops.length ? () => draft(pick()) : undefined}>
       <div class="plantprev">
-        <p>From <b>{r.file}</b>: {r.source.project_name || r.source.project_uid}, revision {r.source.revision}, written by {r.source.app} {r.source.app_version}. The draft replaces the open model, unsaved.</p>
-        <table class="plantloops"><thead><tr><th /><th>Loop</th><th>Measures</th><th>Instruments</th><th>Not on the P&amp;ID</th></tr></thead><tbody><For each={r.loops}>{l =>
+        <Show when={d}>{dd => <div class="plantdiff">
+          <h4>The open draft ({r.draft}) is of this plant: revision {dd().from} → {dd().to}</h4>
+          <Show when={dd().same} fallback={<Show when={dd().older} fallback={<Show when={dd().changes.length} fallback={<p>Nothing in this loop changed.</p>}>
+            <ul class="changes"><For each={dd().changes}>{c => <li>{c}</li>}</For></ul>
+            <Show when={canUpdate}><p class="muted small">Update Draft takes these into the open model as one edit (Undo reverses it). Values you set, such as gains and lags, are kept.</p></Show>
+          </Show>}><p>This snapshot is older than the draft's; the draft is not changed.</p></Show>}><p>This is the snapshot the draft was made from.</p></Show>
+        </div>}</Show>
+        <p>From <b>{r.file}</b>: {r.source.project_name || r.source.project_uid}, revision {r.source.revision}, written by {r.source.app} {r.source.app_version}.{canUpdate ? " To draft another loop of it instead, start a new model (File › New) and open the snapshot again." : " The draft replaces the open model, unsaved."}</p>
+        <Show when={!canUpdate}><table class="plantloops"><thead><tr><th /><th>Loop</th><th>Measures</th><th>Instruments</th><th>Not on the P&amp;ID</th></tr></thead><tbody><For each={r.loops}>{l =>
           <tr classList={{ on: pick() === l.key }} onClick={() => setPick(l.key)}>
             <td><input type="radio" name="plantloop" checked={pick() === l.key} /></td><td><b>{l.key}</b></td><td>{l.measured}</td><td>{l.tags.join(", ")}</td>
-            <td>{l.unknown.length ? <ul class="unk"><For each={l.unknown}>{u => <li>{u}</li>}</For></ul> : <span class="ok">nothing a draft needs</span>}</td></tr>}</For></tbody></table>
+            <td>{l.unknown.length ? <ul class="unk"><For each={l.unknown}>{u => <li>{u}</li>}</For></ul> : <span class="ok">nothing a draft needs</span>}</td></tr>}</For></tbody></table></Show>
         <p class="muted small">The draft uses typical dynamics, each marked as assumed in Model Check until you change it. A loop whose controller action is unknown opens, but does not run until you set it (the variable Act).</p>
       </div>
     </Dialog>

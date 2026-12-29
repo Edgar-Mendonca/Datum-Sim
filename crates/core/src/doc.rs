@@ -103,6 +103,21 @@ impl Doc {
         Ok(created)
     }
 
+    /// Replace the whole model as one edit that Undo reverses (a draft brought up to a later
+    /// plant snapshot, 0.9.15).
+    pub fn replace(&mut self, m: Model) {
+        if m == self.m {
+            return;
+        }
+        let old = std::mem::replace(&mut self.m, m);
+        self.undo.push(old);
+        if self.undo.len() > UNDO_LIMIT {
+            self.undo.remove(0);
+        }
+        self.redo.clear();
+        self.dirty = true;
+    }
+
     pub fn undo(&mut self) -> bool {
         match self.undo.pop() {
             Some(m) => {

@@ -421,14 +421,28 @@ async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Opti
 /// and answer a preview (its source and loops, each with what is known and unknown); with `key`,
 /// replace the model by a draft of that loop (unsaved, so Save asks where).
 #[tauri::command]
-async fn plant_open(app: AppHandle, st: State<'_, St>, path: Option<String>, key: Option<String>) -> R<Option<Value>> {
+async fn plant_open(app: AppHandle, st: State<'_, St>, path: Option<String>, key: Option<String>, update: Option<bool>) -> R<Option<Value>> {
     let Some(path) = path.map(PathBuf::from).or_else(|| pick(&app, "Plant snapshot", &["dplant"])) else { return Ok(None) };
     let text = std::fs::read_to_string(&path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
     let p = datum_core::plant::read(&text).map_err(|e| e.join("\n"))?;
     let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    // A later snapshot of the open draft's plant (0.9.15): the changes, applied as one edit.
+    if update == Some(true) {
+        let mut a = st.lock();
+        if a.run.running {
+            return Err("Stop the running simulation first.".into());
+        }
+        let mut m = a.doc.m.clone();
+        let done = datum_core::plant::update(&mut m, &p)?;
+        a.doc.replace(m);
+        return Ok(Some(json!({ "out": out(&a), "notes": done })));
+    }
     let Some(key) = key else {
         let loops: Vec<Value> = p.loops.iter().map(|l| json!({ "key": l.key, "measured": l.measured, "tags": l.instruments.iter().map(|i| &i.tag).collect::<Vec<_>>(), "action": l.action, "unknown": l.unknown() })).collect();
-        return Ok(Some(json!({ "path": path.display().to_string(), "file": file, "source": p.source, "loops": loops })));
+        let a = st.lock();
+        let diff = a.doc.m.plant.as_ref().filter(|k| k.project_uid == p.source.project_uid).and_then(|_| datum_core::plant::compare(&a.doc.m, &p).ok());
+        let draft = a.doc.m.plant.as_ref().map(|k| k.key.clone());
+        return Ok(Some(json!({ "path": path.display().to_string(), "file": file, "source": p.source, "loops": loops, "diff": diff, "draft": draft })));
     };
     let (m, notes) = datum_core::plant::draft(&p, &key)?;
     let mut a = st.lock();

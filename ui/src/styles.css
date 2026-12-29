@@ -1197,3 +1197,6 @@ pre.trustcode { max-height: 300px; overflow: auto; background: var(--panel); bor
 .plantprev ul.unk, .plantprev ul.refused { margin: 0; padding-left: 16px; }
 .plantprev ul.unk li { color: var(--warn, #b45309); }
 .plantprev .ok { color: var(--muted); }
+.plantprev .plantdiff { border: 1px solid var(--line); padding: 8px 10px; margin-bottom: 10px; }
+.plantprev .plantdiff h4 { margin: 0 0 6px; }
+.plantprev ul.changes { margin: 0; padding-left: 16px; }

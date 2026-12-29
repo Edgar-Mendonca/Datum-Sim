@@ -151,6 +151,11 @@ export const C = {
       if (!a) return false;
       setOut(a.out); setView("model"); refreshView(); setTimeout(fit, 60);
       toast(`Draft of ${key}: check the assumed values in Model Check before trusting a result.`, true);
+    }, async () => {
+      const a = await invoke<{ out: Out; notes: string[] } | null>("plant_open", { path: r.path, key: null, update: true }).catch(e => { toast(String(e)); return null; });
+      if (!a) return false;
+      setOut(a.out); refreshView();
+      toast(a.notes.join(" "), true);
     });
   },
   view: (v: View) => setView(v),

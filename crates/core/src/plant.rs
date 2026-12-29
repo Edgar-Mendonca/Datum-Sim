@@ -295,6 +295,7 @@ mod tests {
         assert_eq!((l.key.as_str(), l.of(Role::Transmitter).unwrap().tag.as_str(), l.of(Role::Controller).unwrap().letters.as_str()), ("730-L-0101", "730-LT-0101", "LIC"));
         assert_eq!(l.valve.as_ref().unwrap().position, Some(Position::Outlet));
         assert_eq!(p.loops[1].key, "740-L-0101");
+        assert_eq!(read(&fixture("level-prefixed-r4.dplant")).unwrap().source.revision, 4);
         let p = read(&fixture("unknowns.dplant")).unwrap();
         let u = p.loops[0].unknown();
         assert!(u.iter().any(|x| x.contains("action")) && u.iter().any(|x| x.contains("inlet or the outlet")) && u.iter().any(|x| x.contains("transmitter's range")) && u.iter().any(|x| x.contains("final element")), "{u:?}");
@@ -323,6 +324,13 @@ pub struct Link {
     pub key: String,
     /// (variable, value as drafted, why): reported while the variable still has that value.
     pub assumed: Vec<(String, String, String)>,
+    /// The loop as the snapshot gave it (0.9.15), to compare a later snapshot with.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seen: Option<Loop>,
+    /// Which block stands for what (0.9.15): "controller", "final_element", "transmitter",
+    /// "balance" (a level loop's In − out) and "other_flow".
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub blocks: std::collections::BTreeMap<String, u32>,
 }
 
 /// A draft model of one loop: set point, error, action, PID, valve, process, transmitter, and a
@@ -450,7 +458,12 @@ pub fn draft(p: &Plant, key: &str) -> Result<(crate::model::Model, Vec<String>),
         "next": 25,
     });
     let mut m: crate::model::Model = serde_json::from_value(m).map_err(|e| format!("The draft could not be built: {e}"))?;
-    m.plant = Some(Link { project_uid: p.source.project_uid.clone(), project_name: p.source.project_name.clone(), revision: p.source.revision, hash: p.hash.clone(), loop_uid: l.uid.clone(), key: l.key.clone(), assumed });
+    let mut ids: std::collections::BTreeMap<String, u32> = [("controller", 3), ("final_element", 4), ("transmitter", 6)].into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+    if level {
+        ids.insert("balance".into(), 18);
+        ids.insert("other_flow".into(), 19);
+    }
+    m.plant = Some(Link { project_uid: p.source.project_uid.clone(), project_name: p.source.project_name.clone(), revision: p.source.revision, hash: p.hash.clone(), loop_uid: l.uid.clone(), key: l.key.clone(), assumed, seen: Some(l.clone()), blocks: ids });
     Ok((m, all))
 }
 
@@ -512,6 +525,215 @@ mod draft_tests {
         // Saved and read back, the link stays.
         let back: crate::model::Model = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
         assert_eq!(back.plant, m.plant);
+    }
+}
+
+/// What a later snapshot changes in a drafted loop (0.9.15).
+#[derive(Clone, Debug, Default, Serialize, PartialEq)]
+pub struct Diff {
+    /// The draft's revision and the snapshot's.
+    pub from: u64,
+    pub to: u64,
+    /// The snapshot is the one the draft was made from.
+    pub same: bool,
+    /// The snapshot is older than the draft's.
+    pub older: bool,
+    /// The loop is no longer in the snapshot.
+    pub gone: bool,
+    /// Each change, in words.
+    pub changes: Vec<String>,
+}
+
+fn role_word(r: Role) -> &'static str {
+    match r {
+        Role::Transmitter => "transmitter",
+        Role::Controller => "controller",
+        Role::FinalElement => "final element",
+        Role::Indicator => "indicator",
+        Role::Switch => "switch",
+        Role::Other => "instrument",
+    }
+}
+
+fn range_words(r: &Option<Range>) -> String {
+    match r {
+        Some(r) => format!("{} to {} {}{}", crate::checks::num(r.lo), crate::checks::num(r.hi), r.unit, r.basis.as_ref().map(|b| format!(" ({b})")).unwrap_or_default()),
+        None => "not known".into(),
+    }
+}
+
+/// Compare a drafted model with a snapshot of the same plant. Refused for another plant, or for a
+/// model not drafted from a snapshot.
+pub fn compare(m: &crate::model::Model, p: &Plant) -> Result<Diff, String> {
+    let k = m.plant.as_ref().ok_or("This model was not drafted from a plant snapshot.")?;
+    if k.project_uid != p.source.project_uid {
+        return Err(format!("This snapshot is of another plant ({}); the draft is of {}.", p.source.project_uid, if k.project_name.is_empty() { &k.project_uid } else { &k.project_name }));
+    }
+    let mut d = Diff { from: k.revision, to: p.source.revision, same: k.hash == p.hash, older: p.source.revision < k.revision, ..Default::default() };
+    let Some(l) = p.loops.iter().find(|l| l.uid == k.loop_uid) else {
+        d.gone = true;
+        d.changes.push(format!("Loop {} is no longer in the plant.", k.key));
+        return Ok(d);
+    };
+    let Some(o) = &k.seen else {
+        d.changes.push("The draft does not record the loop as it was (it was made before 0.9.15): only the ids can be compared.".into());
+        return Ok(d);
+    };
+    if o.key != l.key {
+        d.changes.push(format!("The loop is now called {} (was {}).", l.key, o.key));
+    }
+    let act = |a: Option<Action>| match a { Some(Action::Direct) => "direct", Some(Action::Reverse) => "reverse", None => "not known" };
+    if o.action != l.action {
+        d.changes.push(format!("The controller's action is now {} (was {}).", act(l.action), act(o.action)));
+    }
+    let pos = |v: &Option<Valve>| match v.as_ref().and_then(|v| v.position) { Some(Position::Inlet) => "the inlet", Some(Position::Outlet) => "the outlet", None => "not known" };
+    if pos(&o.valve) != pos(&l.valve) {
+        d.changes.push(format!("The valve is now on {} (was {}).", pos(&l.valve), pos(&o.valve)));
+    }
+    let fail = |v: &Option<Valve>| match v.as_ref().and_then(|v| v.fail) { Some(Fail::Open) => "open", Some(Fail::Closed) => "closed", Some(Fail::Last) => "in its last position", None => "not known" };
+    if fail(&o.valve) != fail(&l.valve) {
+        d.changes.push(format!("The valve now fails {} (was {}).", fail(&l.valve), fail(&o.valve)));
+    }
+    for i in &l.instruments {
+        match o.instruments.iter().find(|x| x.uid == i.uid) {
+            None => d.changes.push(format!("A new {} is in the loop: {}.", role_word(i.role), i.tag)),
+            Some(x) => {
+                if x.tag != i.tag {
+                    d.changes.push(format!("{} is now tagged {}.", x.tag, i.tag));
+                }
+                if x.role != i.role {
+                    d.changes.push(format!("{} is now the {} (was the {}).", i.tag, role_word(i.role), role_word(x.role)));
+                }
+                if x.range != i.range {
+                    d.changes.push(format!("{} reads {} (was {}).", i.tag, range_words(&i.range), range_words(&x.range)));
+                }
+            }
+        }
+    }
+    for x in &o.instruments {
+        if !l.instruments.iter().any(|i| i.uid == x.uid) {
+            d.changes.push(format!("{} is no longer in the loop.", x.tag));
+        }
+    }
+    Ok(d)
+}
+
+/// Bring a draft up to a later snapshot (0.9.15): the controller's action, the valve's side, the
+/// blocks' tags and the link. Values you set (gains, lags, the set point) are kept. Returns what
+/// was done, and what could not be.
+pub fn update(m: &mut crate::model::Model, p: &Plant) -> Result<Vec<String>, String> {
+    let d = compare(m, p)?;
+    if d.gone {
+        return Err(d.changes.join(" "));
+    }
+    if d.older {
+        return Err(format!("This snapshot (revision {}) is older than the draft's (revision {}).", d.to, d.from));
+    }
+    let k = m.plant.clone().ok_or("no link")?;
+    let l = p.loops.iter().find(|l| l.uid == k.loop_uid).ok_or("no loop")?.clone();
+    let mut done = vec![];
+    let old_act = k.seen.as_ref().and_then(|o| o.action);
+    if l.action != old_act {
+        if let Some(v) = m.vars.iter_mut().find(|v| v.name == "Act") {
+            match l.action {
+                Some(a) => {
+                    v.expr = if a == Action::Reverse { "1" } else { "-1" }.into();
+                    v.note = "controller action from the P&ID: 1 reverse, −1 direct".into();
+                    done.push(format!("Act = {} (the controller's action from the P&ID).", v.expr));
+                }
+                None => done.push("The P&ID no longer gives the controller's action: Act keeps its value; check it.".into()),
+            }
+        }
+    }
+    let new_pos = l.valve.as_ref().and_then(|v| v.position);
+    let old_pos = k.seen.as_ref().and_then(|o| o.valve.as_ref()).and_then(|v| v.position);
+    if new_pos != old_pos && l.measured == Measured::Level {
+        let outlet = new_pos == Some(Position::Outlet);
+        match k.blocks.get("balance").and_then(|id| m.root.blocks.iter_mut().find(|b| b.id == *id)) {
+            Some(b) => {
+                b.params.insert("signs".into(), if outlet { "-+" } else { "+-" }.into());
+                done.push(format!("The tank balance has the valve on the {}.", if outlet { "outlet" } else { "inlet" }));
+            }
+            None => done.push("The tank balance block is no longer in the model: the valve's side was not changed.".into()),
+        }
+        if let Some(b) = k.blocks.get("other_flow").and_then(|id| m.root.blocks.iter_mut().find(|b| b.id == *id)) {
+            b.name = if outlet { "Inflow" } else { "Outflow" }.into();
+        }
+    }
+    for (role, key) in [(Role::Controller, "controller"), (Role::FinalElement, "final_element"), (Role::Transmitter, "transmitter")] {
+        let (Some(id), Some(i)) = (k.blocks.get(key), l.of(role)) else { continue };
+        if let Some(b) = m.root.blocks.iter_mut().find(|b| b.id == *id) {
+            if b.name != i.tag {
+                done.push(format!("{} is now named {}.", b.name, i.tag));
+                b.name = i.tag.clone();
+            }
+        }
+    }
+    let link = m.plant.as_mut().ok_or("no link")?;
+    link.revision = p.source.revision;
+    link.hash = p.hash.clone();
+    link.key = l.key.clone();
+    link.seen = Some(l);
+    if done.is_empty() {
+        done.push(format!("Nothing in the model needed changing; the draft now follows revision {}.", p.source.revision));
+    }
+    Ok(done)
+}
+
+#[cfg(test)]
+mod update_tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn seal(mut p: Plant) -> Plant {
+        p.hash = hash_of(&serde_json::to_value(&p).unwrap());
+        p
+    }
+
+    /// A later snapshot of the same plant: every change is listed in words before anything is
+    /// changed; updating keeps the values you tuned and takes the plant's action, valve side and
+    /// tags, so the loop still settles; an older snapshot, another plant and a removed loop are
+    /// refused; the same snapshot changes nothing.
+    #[test]
+    fn a_later_snapshot_updates_the_draft() {
+        let p = read(&std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/exchange/fixtures/level-prefixed.dplant")).unwrap()).unwrap();
+        let (mut m, _) = draft(&p, "730-L-0101").unwrap();
+        m.vars.iter_mut().find(|v| v.name == "Kp").unwrap().expr = "3".into();
+        assert!(compare(&m, &p).unwrap().same && compare(&m, &p).unwrap().changes.is_empty());
+        // Revision 4: the valve moved to the inlet with reverse action, the controller re-tagged,
+        // the transmitter re-ranged, an indicator added.
+        let mut q = p.clone();
+        q.source.revision = 4;
+        let l = &mut q.loops[0];
+        l.action = Some(Action::Reverse);
+        l.valve.as_mut().unwrap().position = Some(Position::Inlet);
+        l.instruments[1].tag = "730-LIC-0101A".into();
+        l.instruments[0].range.as_mut().unwrap().hi = 3.0;
+        l.instruments.push(Instrument { uid: "ob-29".into(), tag: "730-LI-0102".into(), letters: "LI".into(), role: Role::Indicator, range: None });
+        let q = seal(q);
+        assert!(read(&serde_json::to_string(&q).unwrap()).is_ok());
+        let d = compare(&m, &q).unwrap();
+        let all = d.changes.join(" | ");
+        for w in ["action is now reverse (was direct)", "valve is now on the inlet (was the outlet)", "730-LIC-0101 is now tagged 730-LIC-0101A", "730-LT-0101 reads 0 to 3 m (was 0 to 2.5 m)", "A new indicator is in the loop: 730-LI-0102"] {
+            assert!(all.contains(w), "{w}: {all}");
+        }
+        assert_eq!((d.from, d.to, d.same, d.older), (3, 4, false, false));
+        let done = update(&mut m, &q).unwrap();
+        assert!(done.iter().any(|x| x.contains("Act = 1")) && done.iter().any(|x| x.contains("now named 730-LIC-0101A")), "{done:?}");
+        assert_eq!(m.vars.iter().find(|v| v.name == "Kp").unwrap().expr, "3", "a tuned value is kept");
+        let r = crate::compile::simulate(&m, None, &BTreeMap::new()).unwrap();
+        let c = r.chans.iter().position(|c| c.name.contains("PV")).unwrap();
+        assert!((r.y[c].last().unwrap() - 60.0).abs() < 0.5, "{}", r.y[c].last().unwrap());
+        assert!(compare(&m, &q).unwrap().changes.is_empty() && m.plant.as_ref().unwrap().revision == 4);
+        // Refusals.
+        assert!(update(&mut m, &p).unwrap_err().contains("older"));
+        let mut other = q.clone();
+        other.source.project_uid = "prj-other".into();
+        assert!(compare(&m, &seal(other)).unwrap_err().contains("another plant"));
+        let mut gone = q.clone();
+        gone.source.revision = 5;
+        gone.loops.remove(0);
+        assert!(update(&mut m, &seal(gone)).unwrap_err().contains("no longer in the plant"));
     }
 }
 

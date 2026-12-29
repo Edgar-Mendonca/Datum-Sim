@@ -41,6 +41,6 @@ For Datum Schema's own chat. Decided with the owner on 2026-12-29: Schema's chan
 | Version | What Datum Sim does |
 | --- | --- |
 | 0.9.13 | Reads and checks snapshots (done) |
-| 0.9.14 | Opens a snapshot as a preview, and builds a draft model that marks every assumed value. A loop whose action is unknown cannot run until the user sets the action |
-| 0.9.15 | Shows what changed when a newer snapshot of the same project arrives |
+| 0.9.14 | Opens a snapshot as a preview, and builds a draft model that marks every assumed value. A loop whose action is unknown cannot run until the user sets the action (done) |
+| 0.9.15 | Shows what changed when a newer snapshot of the same project arrives (done). Loops and instruments are matched by `uid`, so a re-tag must keep the ids; `level-prefixed-r4.dplant` is revision 4 of the same plant |
 | 0.9.16 | Writes results back to Schema as a `.dproposal` for review (Schema shows it, never applies it by itself) |

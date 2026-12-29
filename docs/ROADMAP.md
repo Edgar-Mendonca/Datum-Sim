@@ -175,7 +175,8 @@ Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28
 | 0.9.12 ✅ | The phase's verification record (docs/verification/2026-12-29-diagnostics.md) |
 | 0.9.13 ✅ | The plant snapshot contract (docs/exchange): Sim reads and checks `.dplant` files; the hand-over to Datum Schema |
 | 0.9.14 ✅ | Model › Plant Loop: a snapshot's preview and a draft model of one loop, signs from the plant, assumptions listed, an unknown action holds the run |
-| 0.9.15 → | Changes between snapshots; then proposals back to Schema (0.9.16), then the first process slice (`docs/PLAN-0.9.8.md`): whole-state snapshots, run manifests, licences beyond Rust, loose ends, the phase record; numbered 0.9.x until the user moves on (the user, 2026-12-29) |
+| 0.9.15 ✅ | A later snapshot of the same plant: its changes listed, and Update Draft keeps tuned values |
+| 0.9.16 → | Proposals back to Schema; then the first process slice (`docs/PLAN-0.9.8.md`): whole-state snapshots, run manifests, licences beyond Rust, loose ends, the phase record; numbered 0.9.x until the user moves on (the user, 2026-12-29) |
 | **0.10.0** | When the user says so |
 
 ### Phase 3: the bridge (0.10.1 → 0.11.0)

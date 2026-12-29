@@ -286,6 +286,7 @@
 | 0.9.12 | The verification record `docs/verification/2026-12-29-diagnostics.md` (0.8.8–0.9.11: every check with its test and result, the bugs found while checking, what was not verified) | ✅ |
 | 0.9.13 | Plant snapshot contract: `docs/exchange/dplant.md` (owned here), `fixtures/` (7 files from `make.py`: 3 good, 4 refused), `plant.rs` (strict serde with `deny_unknown_fields`, own canonical form with sorted keys because the shell's serde_json keeps key order, hash, ids, ranges, units through `units::dim`, `Loop::unknown`), CLI `plant FILE`; `HANDOFF-SCHEMA.md` for Schema's chat | ✅ |
 | 0.9.14 | Draft models from snapshots: `plant::draft` (SP step, Error, Action gain `Act`, PID named by the controller's tag, valve lag, process (TF, or for level In − out → Kproc → integrator with the valve on the inlet or outlet side), transmitter lag, Trend); `plant::Link` kept as `Model.plant` (project, revision, hash, loop uid, assumed values); `still_assumed` → "Not from the plant" warnings; an empty variable with a note says "has no value yet: note"; API `new` with `plant` + `loop`; shell `plant_open(path, key)`; Model › Plant Loop with the preview dialog (`.plantprev`) and a refusal dialog | ✅ |
+| 0.9.15 | Changes between snapshots: `Link.seen` (the loop as drafted) and `Link.blocks` (role → block id); `plant::compare` (`Diff`: from/to revision, same, older, gone, changes in words) and `plant::update` (Act, the tank balance's signs and the other flow's name, blocks renamed to the new tags; tuned values kept; older, other-plant and removed loops refused); `Doc::replace` (a whole-model edit with undo); shell `plant_open(.., update)`; the preview's `.plantdiff` with Update Draft; fixture `level-prefixed-r4.dplant` | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -1047,4 +1048,10 @@
 - **Assumed values** (Kp, Ti, Kproc, the lags, Qother) are listed as warnings while they keep their drafted value; changing one drops its warning. SP and Act are not listed as assumed.
 - Tests: `plant::draft_tests::drafts_follow_the_plant`, `api::tests::a_plant_loop_opens_as_a_draft`, UI checks 13d2 (preview, Create Draft with the same file, refusal list).
 - Not yet: a new snapshot of the same plant compared with the draft (0.9.15).
+
+### 2026-12-29: 0.9.15 (a later snapshot of the same plant)
+- **Shown before anything changes:** with a draft open, Plant Loop on a snapshot of the same project lists that loop's changes (action, valve side, fail position, tags, roles, ranges, instruments added or removed). The loop is matched by `uid`, so a re-tagged loop is still recognised. Update Draft applies them as one edit that Undo reverses.
+- **Kept:** every variable except Act; Act changes only when the plant's action changes. If the plant stops giving an action, Act keeps its value and the note says to check it.
+- Seen in the real app: revision 3 → 4 of `level-prefixed` listed five changes, and the update renamed the controller, set Act = 1 and moved the valve to the inlet.
+- Tests: `plant::update_tests::a_later_snapshot_updates_the_draft` (the updated loop still settles at its set point, and a tuned Kp is kept), UI checks for the change list and Update Draft.
 

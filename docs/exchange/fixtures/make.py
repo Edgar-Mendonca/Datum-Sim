@@ -64,6 +64,15 @@ files = {
     "level-prefixed.dplant": seal(plant([level, level2])),
     "unknowns.dplant": seal(plant([unknowns])),
 }
+# Revision 4 of the same plant: the same ids, with the valve moved to the inlet (reverse action),
+# the controller re-tagged, the transmitter re-ranged and an indicator added (Sim 0.9.15 compares).
+r4 = copy.deepcopy(level)
+r4["action"] = "reverse"
+r4["valve"]["position"] = "inlet"
+r4["instruments"][1]["tag"] = "730-LIC-0101A"
+r4["instruments"][0]["range"]["hi"] = 3
+r4["instruments"].append(inst("ob-29", "730-LI-0102", "LI", "indicator"))
+files["level-prefixed-r4.dplant"] = seal(plant([r4, level2], rev=4))
 bad = copy.deepcopy(files["flow-loop.dplant"])
 bad["loops"][0]["instruments"][0]["range"]["hi"] = 60
 files["bad-hash.dplant"] = bad

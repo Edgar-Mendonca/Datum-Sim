@@ -68,6 +68,10 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "save_myblock" || c === "add_myblock") return c === "save_myblock" ? "/blocks/x.dsimblock" : { ...f.state, created: [998] };
           if (c === "new_model") return f.state;
           if (c === "plant_open" && window.__plantBad) throw "The snapshot's hash does not match its contents (written a, contents give b): it was changed after it was written, or cut short.\nLoop FIC-101: the id of FV-101 is empty or used twice.";
+          if (c === "plant_open" && window.__plantDiff && !a.key && !a.update) return { path: "C:\\plant\\area730-r4.dplant", file: "area730-r4.dplant", source: { app: "Datum Schema", app_version: "0.12.4", project_uid: "prj-7c1e2a90", project_name: "Test plant", revision: 4 },
+            loops: [{ key: "730-L-0101", measured: "level", tags: ["730-LT-0101", "730-LIC-0101A"], action: "reverse", unknown: [] }], draft: "730-L-0101",
+            diff: { from: 3, to: 4, same: false, older: false, gone: false, changes: ["The controller's action is now reverse (was direct).", "730-LIC-0101 is now tagged 730-LIC-0101A."] } };
+          if (c === "plant_open" && a.update) return { out: f.state, notes: ["Act = 1 (the controller's action from the P&ID)."] };
           if (c === "plant_open" && !a.key) return { path: "C:\\plant\\area730.dplant", file: "area730.dplant", source: { app: "Datum Schema", app_version: "0.12.4", project_uid: "prj-7c1e2a90", project_name: "Test plant", revision: 3 },
             loops: [{ key: "730-L-0101", measured: "level", tags: ["730-LT-0101", "730-LIC-0101", "730-LV-0101"], action: "direct", unknown: [] },
                     { key: "LIC-201", measured: "level", tags: ["LT-201", "LIC-201"], action: null, unknown: ["the final element (valve) is not on the drawing", "the controller's action (direct or reverse)"] }] };
@@ -1028,6 +1032,17 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   check("a refused snapshot lists every reason", (await p.$$(".dlg ul.refused li")).length === 2 && (await p.textContent(".dlg ul.refused")).includes("hash does not match"));
   await p.click(".dlg header .x");
   await p.evaluate(() => { window.__plantBad = false; });
+  // 0.9.15: a later snapshot of the open draft's plant lists its changes and updates the draft.
+  await p.evaluate(() => { window.__plantDiff = true; window.__calls.length = 0; });
+  await p.click('.ribbon button:has-text("Plant Loop")');
+  await p.waitForTimeout(250);
+  const pdf = await p.textContent(".dlg .plantdiff").catch(() => "");
+  check("a later snapshot of the draft's plant lists what changed", pdf.includes("revision 3 → 4") && (await p.$$(".dlg ul.changes li")).length === 2 && pdf.includes("now reverse") && (await p.textContent(".dlg footer .btn.pri")).includes("Update Draft"), pdf);
+  await p.click(".dlg footer .btn.pri");
+  await p.waitForTimeout(200);
+  const pup = await p.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "plant_open").map(c => c[1])));
+  check("Update Draft applies the same snapshot to the open model", pup === JSON.stringify([{ path: null, key: null }, { path: "C:\\plant\\area730-r4.dplant", key: null, update: true }]), pup);
+  await p.evaluate(() => { window.__plantDiff = false; });
 
   // 13e. The Results page lists the inputs of the run (0.6.11): every model variable, its value and where it came from.
   await p.evaluate(() => { window.__inSetup = true; });

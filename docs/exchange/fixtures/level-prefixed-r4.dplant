@@ -1,0 +1,102 @@
+{
+  "format": "datum-plant",
+  "version": 1,
+  "hash": "346718c744ff10701c99d52e34a2af511c27b6600e5dedc492338f404785d446",
+  "source": {
+    "app": "Datum Schema",
+    "app_version": "0.12.4",
+    "project_uid": "prj-7c1e2a90",
+    "project_name": "Test plant",
+    "revision": 4,
+    "written": "2026-12-29T12:00:00Z"
+  },
+  "loops": [
+    {
+      "uid": "lp-730",
+      "key": "730-L-0101",
+      "measured": "level",
+      "action": "reverse",
+      "valve": {
+        "fail": "open",
+        "position": "inlet",
+        "from": "drawing"
+      },
+      "instruments": [
+        {
+          "uid": "ob-21",
+          "tag": "730-LT-0101",
+          "letters": "LT",
+          "role": "transmitter",
+          "range": {
+            "lo": 0,
+            "hi": 3,
+            "unit": "m",
+            "basis": null,
+            "from": "datasheet"
+          }
+        },
+        {
+          "uid": "ob-22",
+          "tag": "730-LIC-0101A",
+          "letters": "LIC",
+          "role": "controller",
+          "range": null
+        },
+        {
+          "uid": "ob-23",
+          "tag": "730-LV-0101",
+          "letters": "LV",
+          "role": "final_element",
+          "range": null
+        },
+        {
+          "uid": "ob-29",
+          "tag": "730-LI-0102",
+          "letters": "LI",
+          "role": "indicator",
+          "range": null
+        }
+      ]
+    },
+    {
+      "uid": "lp-740",
+      "key": "740-L-0101",
+      "measured": "level",
+      "action": "reverse",
+      "valve": {
+        "fail": "closed",
+        "position": "inlet",
+        "from": "drawing"
+      },
+      "instruments": [
+        {
+          "uid": "ob-31",
+          "tag": "740-LT-0101",
+          "letters": "LT",
+          "role": "transmitter",
+          "range": {
+            "lo": 0,
+            "hi": 100,
+            "unit": "%",
+            "basis": null,
+            "from": "datasheet"
+          }
+        },
+        {
+          "uid": "ob-32",
+          "tag": "740-LIC-0101",
+          "letters": "LIC",
+          "role": "controller",
+          "range": null
+        },
+        {
+          "uid": "ob-33",
+          "tag": "740-LV-0101",
+          "letters": "LV",
+          "role": "final_element",
+          "range": null
+        }
+      ]
+    }
+  ]
+}

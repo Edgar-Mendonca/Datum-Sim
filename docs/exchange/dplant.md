@@ -67,6 +67,7 @@ This prints the loops, with what is known and unknown for each, or why the snaps
 | --- | --- |
 | `flow-loop.dplant` | One flow loop with everything known |
 | `level-prefixed.dplant` | Unit-prefixed tags with a leading zero (730-LT-0101), and the same number in unit 740 as a separate loop; an outlet valve and an inlet valve |
+| `level-prefixed-r4.dplant` | Revision 4 of the same plant, with the same ids: the 730 valve moved to the inlet with reverse action, the controller re-tagged 730-LIC-0101A, the transmitter re-ranged to 0–3 m, and an indicator added |
 | `unknowns.dplant` | No action, no range, no valve: read, with every unknown listed |
 | `bad-hash.dplant` | A value changed after writing: refused |
 | `bad-field.dplant` | A field the format does not have (`gain`): refused |

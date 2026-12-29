@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.15 — 2026-12-29
+
+A later snapshot of the same plant updates the draft.
+
+- **With a draft open, Plant Loop on a later snapshot of the same plant lists what changed in that loop:** the controller's action, the valve's side and fail position, tags, ranges, and instruments added or removed. Nothing changes until you click Update Draft.
+- **Update Draft keeps your work.** It takes the action, the valve's side and the new tags into the model as one edit, which Undo reverses. Gains, lags and the set point you changed stay as they are.
+- An older snapshot, a snapshot of another plant, or one where the loop was removed does not change the draft, and says why.
+
 ## 0.9.14 — 2026-12-29
 
 Control loops from a P&ID open as draft models.
