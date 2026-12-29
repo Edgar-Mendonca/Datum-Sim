@@ -14,7 +14,7 @@ User preferences:
 - The UI is SolidJS + Vite in `ui/src/*.tsx` (built to `ui/dist`). State lives in `ui/src/store.ts`.
 - Big asks get a `docs/PLAN-x.y.md` and questions first; build after the answers.
 - Public words (README, CHANGELOG, site.json, help): never name, compare with, or say the app copies or replaces a commercial product (FAMILY §13).
-- Licences: check every dependency (MIT/BSD/Apache/MPL only in the app; no GPL, LGPL or AGPL linked in). Record each one in `NOTICE`. Note `evalexpr` ≥ 12 is AGPL: do not add it.
+- Licences: check every dependency (MIT/BSD/Apache/MPL only in the app; no GPL, LGPL or AGPL linked in). Record each one in `NOTICE`. Note `evalexpr` ≥ 12 is AGPL: do not add it. One accepted exception (the user, 2026-12-29): the bundled Python runtime (CPython under the PSF licence; NumPy, SciPy and the compiled libraries inside them, such as GCC runtime parts under the GPL runtime exception), listed in `NOTICE`.
 
 How we build (see PLAN-0.1 §2):
 - Layers point inward: `crates/core` ← `src-tauri` ← `ui`. One owner per meaning (block registry, units, sizes). Expected failures are typed errors, never panics.

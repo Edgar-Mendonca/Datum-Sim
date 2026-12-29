@@ -34,6 +34,6 @@ Also left from the overnight phase (0.9.1–0.9.7), not verified: the live-tunin
 ## Questions
 
 1. ~~Schema exchange and the process track~~ **answered 2026-12-29: both are part of 0.9.x**, after 0.9.12, each with its own short plan and questions first.
-2. **Snapshots (0.9.8):** a Python block's own state (its globals) cannot be captured; the default is that a case starting from another with a sampled Python block says so in its notes. Agreed?
-3. **Manifests (0.9.9):** the default is to show them in the run report and write `NAME.manifest.json` beside every CSV the app exports. Or only on request?
-4. **Licences (0.9.10):** if a bundled Python or npm package turns out to be outside MIT/BSD/Apache/MPL (CPython itself is PSF), the default is to list it in NOTICE as an exception for you to decide, not to remove it. Agreed?
+2. ~~Snapshots~~ **answered 2026-12-29 (the recommendation):** a case that starts from another with a sampled Python block says in its notes that the block's own state starts again.
+3. ~~Manifests~~ **answered (the recommendation):** every run records its manifest and the Run Report shows it; a Save Manifest button and `--manifest FILE` write it when asked; study bundles and reports include it. No file is written beside every CSV.
+4. ~~Licences~~ **answered:** the bundled Python runtime (CPython, NumPy, SciPy and what they carry inside) is an accepted exception to the family's licence rule, recorded in NOTICE and CLAUDE.md now; 0.9.10 lists each piece with its licence.
