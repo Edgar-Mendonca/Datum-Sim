@@ -381,6 +381,16 @@ impl Session {
                 self.open(Path::new(s("path")?))?;
                 Ok(json!({ "name": self.doc.m.name }))
             }
+            "new" if q.get("plant").is_some() => {
+                // A draft of one loop of a plant snapshot (0.9.14).
+                let text = q["plant"].as_str().ok_or("plant: the snapshot's text")?;
+                let key = q.get("loop").and_then(Value::as_str).ok_or("loop: which loop of the snapshot")?;
+                let p = crate::plant::read(text).map_err(|e| e.join(" "))?;
+                let (m, notes) = crate::plant::draft(&p, key)?;
+                self.doc = Doc::new(m);
+                self.path = None;
+                Ok(json!({ "name": self.doc.m.name, "notes": notes }))
+            }
             "new" => {
                 let m = match q.get("example").and_then(Value::as_str) {
                     Some(id) => examples::get(id).ok_or_else(|| format!("No example '{id}'. Examples: {}", examples::list().iter().map(|e| e.id).collect::<Vec<_>>().join(", ")))?,
@@ -616,6 +626,23 @@ mod tests {
             &[("T", "F", false), ("F", "V", false), ("V:p", "R:p", true), ("R:n", "C:p", true), ("C:n", "G", true), ("V:n", "G", true), ("T", "S", false)]);
         let e = s.handle(&json!({ "cmd": "run", "stop": 1 })).unwrap_err();
         assert!(e.contains("physical network at V") && e.contains("no solution at t = 0.5 s") && e.contains("the equation of 'C'") && e.contains("not a number"), "{e}");
+    }
+
+    /// 0.9.14: a draft from a plant snapshot through the request API, as Python and the
+    /// command line use it; a refused snapshot says why.
+    #[test]
+    fn a_plant_loop_opens_as_a_draft() {
+        let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/exchange/fixtures");
+        let text = std::fs::read_to_string(fx.join("unknowns.dplant")).unwrap();
+        let mut s = Session::new();
+        let v = s.handle(&json!({ "cmd": "new", "plant": text, "loop": "LIC-201" })).unwrap();
+        assert_eq!(v["name"], "LIC-201 (draft)");
+        let c = s.handle(&json!({ "cmd": "check" })).unwrap();
+        assert_eq!(c["ok"], false);
+        assert!(c.to_string().contains("Variable Act has no value yet"), "{c}");
+        let bad = std::fs::read_to_string(fx.join("bad-hash.dplant")).unwrap();
+        let e = s.handle(&json!({ "cmd": "new", "plant": bad, "loop": "FIC-101" })).unwrap_err();
+        assert!(e.contains("hash does not match"), "{e}");
     }
 
     /// 0.9.2: the diagram's rates and sizes: a hold sampling every 1 ms reads "1 ms"; a three-input

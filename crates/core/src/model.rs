@@ -32,6 +32,9 @@ pub struct Model {
     /// every run in the app.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub scripts: Vec<Script>,
+    /// The plant loop this model was drafted from (0.9.14), with the values assumed.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plant: Option<crate::plant::Link>,
 }
 
 /// A Python script kept with the model (0.6.3).

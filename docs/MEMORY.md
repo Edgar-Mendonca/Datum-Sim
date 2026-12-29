@@ -285,6 +285,7 @@
 | 0.9.11 | Loose ends: **Live tuning sent nothing while running** (the panel read `out().running`, never refreshed by a run; now `running()`), found by the real-app check and covered by UI check 13k; `Rt::hint` and `NetRt.trial`, so a network failing on trial steps says why when the solver gives up (`no_solution`: the equation and by how much, or that a value feeding it is not a number); `units.rs` (unit strings to SI dimensions, each variable's formula checked against its unit, sums of unlike quantities) as warnings in Check and Model Check; clearer live-change refusal ("would change the rate of 'X' (a → b)") | ✅ |
 | 0.9.12 | The verification record `docs/verification/2026-12-29-diagnostics.md` (0.8.8–0.9.11: every check with its test and result, the bugs found while checking, what was not verified) | ✅ |
 | 0.9.13 | Plant snapshot contract: `docs/exchange/dplant.md` (owned here), `fixtures/` (7 files from `make.py`: 3 good, 4 refused), `plant.rs` (strict serde with `deny_unknown_fields`, own canonical form with sorted keys because the shell's serde_json keeps key order, hash, ids, ranges, units through `units::dim`, `Loop::unknown`), CLI `plant FILE`; `HANDOFF-SCHEMA.md` for Schema's chat | ✅ |
+| 0.9.14 | Draft models from snapshots: `plant::draft` (SP step, Error, Action gain `Act`, PID named by the controller's tag, valve lag, process (TF, or for level In − out → Kproc → integrator with the valve on the inlet or outlet side), transmitter lag, Trend); `plant::Link` kept as `Model.plant` (project, revision, hash, loop uid, assumed values); `still_assumed` → "Not from the plant" warnings; an empty variable with a note says "has no value yet: note"; API `new` with `plant` + `loop`; shell `plant_open(path, key)`; Model › Plant Loop with the preview dialog (`.plantprev`) and a refusal dialog | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -1036,4 +1037,14 @@
   - Python's `json.dumps(sort_keys)` gives the same bytes for the fixtures: integers stay integers, and the fixtures avoid exponents.
   - Unknown means `null` or absent; `Loop::unknown` lists what a model would need.
 - Tests: `plant::tests::the_shared_files_read_as_described`, `cli::plant_snapshots_are_checked`.
+
+### 2026-12-29: 0.9.14 (snapshots open as draft models)
+- **Signs from the plant, never guessed.** `Act` is 1 (reverse) or −1 (direct) and multiplies the error. A level loop's valve sits on the inlet (+) or the outlet (−) side of the tank balance.
+  - Drafts of every fixture loop settle at the set point: 730 (direct, outlet) and 740 (reverse, inlet) both do.
+  - A combination that would run away (outlet with reverse, or inlet with direct) is said in the notes.
+  - An unknown position is assumed to be the inlet, and the notes say so.
+- **An unknown action leaves `Act` empty.** Check then says "Variable Act has no value yet: controller action, not on the P&ID: set 1 (reverse) or −1 (direct)". Seen in the real app, along with the preview of `unknowns.dplant` and the draft's diagram.
+- **Assumed values** (Kp, Ti, Kproc, the lags, Qother) are listed as warnings while they keep their drafted value; changing one drops its warning. SP and Act are not listed as assumed.
+- Tests: `plant::draft_tests::drafts_follow_the_plant`, `api::tests::a_plant_loop_opens_as_a_draft`, UI checks 13d2 (preview, Create Draft with the same file, refusal list).
+- Not yet: a new snapshot of the same plant compared with the draft (0.9.15).
 

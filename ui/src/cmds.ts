@@ -142,6 +142,17 @@ export const C = {
       toast(`Imported ${r.file}: ${a.added} added, ${a.changed} changed.`);
     });
   },
+  plantLoop: async () => {
+    if (running()) return toast("Stop the run first.");
+    const r = await invoke<D.PlantPreview | null>("plant_open", { path: null, key: null }).catch(e => { D.plantRefused(String(e)); return null; });
+    if (!r) return;
+    D.plantPreview(r, async (key: string) => {
+      const a = await invoke<{ out: Out; notes: string[] } | null>("plant_open", { path: r.path, key }).catch(e => { toast(String(e)); return null; });
+      if (!a) return false;
+      setOut(a.out); setView("model"); refreshView(); setTimeout(fit, 60);
+      toast(`Draft of ${key}: check the assumed values in Model Check before trusting a result.`, true);
+    });
+  },
   view: (v: View) => setView(v),
   zoomIn: () => zoomBy(1.2), zoomOut: () => zoomBy(1 / 1.2), fit,
 

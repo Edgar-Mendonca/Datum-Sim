@@ -417,6 +417,32 @@ async fn open(app: AppHandle, st: State<'_, St>, path: Option<String>) -> R<Opti
     Ok(Some(o))
 }
 
+/// Model › Plant Loop (0.9.14): a plant snapshot from Datum Schema. Without `key`, pick the file
+/// and answer a preview (its source and loops, each with what is known and unknown); with `key`,
+/// replace the model by a draft of that loop (unsaved, so Save asks where).
+#[tauri::command]
+async fn plant_open(app: AppHandle, st: State<'_, St>, path: Option<String>, key: Option<String>) -> R<Option<Value>> {
+    let Some(path) = path.map(PathBuf::from).or_else(|| pick(&app, "Plant snapshot", &["dplant"])) else { return Ok(None) };
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("Could not open {}: {e}", path.display()))?;
+    let p = datum_core::plant::read(&text).map_err(|e| e.join("\n"))?;
+    let file = path.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default();
+    let Some(key) = key else {
+        let loops: Vec<Value> = p.loops.iter().map(|l| json!({ "key": l.key, "measured": l.measured, "tags": l.instruments.iter().map(|i| &i.tag).collect::<Vec<_>>(), "action": l.action, "unknown": l.unknown() })).collect();
+        return Ok(Some(json!({ "path": path.display().to_string(), "file": file, "source": p.source, "loops": loops })));
+    };
+    let (m, notes) = datum_core::plant::draft(&p, &key)?;
+    let mut a = st.lock();
+    if a.run.running {
+        return Err("Stop the running simulation first.".into());
+    }
+    let m = fresh(&a, m);
+    a.doc = Doc::new(m);
+    a.trusted = true;
+    a.run.results = None;
+    a.run.sweep = None;
+    Ok(Some(json!({ "out": out(&a), "notes": notes })))
+}
+
 /// Model › Import Parameters (0.6.9): a parameter file's plain assignments into the model's
 /// variables, as one edit. The file is read, never run. With `preview` (0.6.10) nothing changes and
 /// the answer is what would be imported; then the window applies it with the same path.
@@ -1170,7 +1196,8 @@ fn main() {
             run_pace,
             control::trim,
             control::flight_trim,
-            state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params, save, save_file,
+            state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params,
+            plant_open, save, save_file,
             run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update,
             smoke::smoke_target, smoke::smoke_done

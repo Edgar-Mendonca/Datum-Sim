@@ -67,6 +67,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "myblocks") return [{ file: "/blocks/Motor.dsimblock", name: "Motor (saved)", what: "A saved motor." }];
           if (c === "save_myblock" || c === "add_myblock") return c === "save_myblock" ? "/blocks/x.dsimblock" : { ...f.state, created: [998] };
           if (c === "new_model") return f.state;
+          if (c === "plant_open" && window.__plantBad) throw "The snapshot's hash does not match its contents (written a, contents give b): it was changed after it was written, or cut short.\nLoop FIC-101: the id of FV-101 is empty or used twice.";
+          if (c === "plant_open" && !a.key) return { path: "C:\\plant\\area730.dplant", file: "area730.dplant", source: { app: "Datum Schema", app_version: "0.12.4", project_uid: "prj-7c1e2a90", project_name: "Test plant", revision: 3 },
+            loops: [{ key: "730-L-0101", measured: "level", tags: ["730-LT-0101", "730-LIC-0101", "730-LV-0101"], action: "direct", unknown: [] },
+                    { key: "LIC-201", measured: "level", tags: ["LT-201", "LIC-201"], action: null, unknown: ["the final element (valve) is not on the drawing", "the controller's action (direct or reverse)"] }] };
+          if (c === "plant_open") return { out: f.state, notes: ["A draft of loop " + a.key] };
           if (c === "import_params") return a.preview
             ? { path: "C:\\models\\motor_params.m", file: "motor_params.m", added: 1, changed: 1, read: ["Kp", "wn", "J"],
                 vars: [{ line: 3, name: "Kp", value: "4", formula: "4", unit: "", note: "", old: { value: "2", unit: "", note: "" }, change: "changed" },
@@ -1003,6 +1008,26 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.waitForTimeout(200);
   const ipDone = await ipCalls();
   check("Import applies the same file", ipDone === JSON.stringify([{ path: null, preview: true }, { path: "C:\\models\\motor_params.m", preview: false }]) && (await p.$$(".dlg .imprep")).length === 0, ipDone);
+
+  // 13d2. Model › Plant Loop (0.9.14): a snapshot's loops with what is unknown, then a draft of the
+  // chosen loop with the same file; a refused snapshot lists every reason and opens nothing.
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await p.click('.ribbon button:has-text("Plant Loop")');
+  await p.waitForTimeout(250);
+  const plp = await p.textContent(".dlg .plantprev").catch(() => "");
+  check("Plant Loop previews the snapshot's loops and what the P&ID does not say", plp.includes("area730.dplant") && plp.includes("revision 3") && (await p.$$(".dlg table.plantloops tbody tr")).length === 2 && plp.includes("nothing a draft needs") && plp.includes("controller's action"), plp);
+  await p.click(".dlg table.plantloops tbody tr:nth-child(2)");
+  await p.click(".dlg footer .btn.pri");
+  await p.waitForTimeout(200);
+  const plc = await p.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "plant_open").map(c => c[1])));
+  check("Create Draft builds the chosen loop from the same file", plc === JSON.stringify([{ path: null, key: null }, { path: "C:\\plant\\area730.dplant", key: "LIC-201" }]) && (await p.$$(".dlg .plantprev")).length === 0, plc);
+  await p.evaluate(() => { window.__plantBad = true; });
+  await p.click('.tabs > button:text-is("Model")');
+  await p.click('.ribbon button:has-text("Plant Loop")');
+  await p.waitForTimeout(250);
+  check("a refused snapshot lists every reason", (await p.$$(".dlg ul.refused li")).length === 2 && (await p.textContent(".dlg ul.refused")).includes("hash does not match"));
+  await p.click(".dlg header .x");
+  await p.evaluate(() => { window.__plantBad = false; });
 
   // 13e. The Results page lists the inputs of the run (0.6.11): every model variable, its value and where it came from.
   await p.evaluate(() => { window.__inSetup = true; });

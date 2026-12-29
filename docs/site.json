@@ -154,7 +154,7 @@
     {
       "v": "Phase 2: 0.9.x → 0.10",
       "title": "Diagnostics",
-      "when": "Built (0.9.1–0.9.13); closes at 0.10.0",
+      "when": "Built (0.9.1–0.9.14); closes at 0.10.0",
       "items": [
         "A run report with a timeline of solver events and the blocks involved",
         "Sample rates drawn on the diagram, signal sizes on wires, and Issues that take you to the block",
@@ -165,7 +165,7 @@
         "Published reference cases with their data and scripts",
         "Whole-state snapshots between study cases, and a record of what each run used (0.9.8–0.9.9)",
         "Licences of every shipped package checked (0.9.10)",
-        "A plant snapshot shared with Datum Schema: the control loops of a P&ID with stable ids, and every unknown marked (0.9.13); opening it as a draft model next"
+        "A plant snapshot shared with Datum Schema (0.9.13), opened as a draft model of a control loop with the P&ID's tags, its signs from the plant and every assumed value listed (0.9.14)"
       ]
     },
     {

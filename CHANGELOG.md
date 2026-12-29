@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.14 — 2026-12-29
+
+Control loops from a P&ID open as draft models.
+
+- **Model › Plant Loop** opens a plant snapshot written by Datum Schema. It lists the snapshot's control loops, and for each one what the P&ID does not say. Choose a loop and click Create Draft: the draft has the set point, controller, valve, process and transmitter, named with the P&ID's tags.
+- **The draft corrects the right way.** The controller's action and the valve's side (inlet or outlet of a tank) come from the P&ID. A combination that would run away is pointed out.
+- **Nothing is hidden.** The gains and lags are typical values for the kind of loop, and Model Check lists each one as "not from the plant" until you change it. If the controller's action is not on the P&ID, the draft opens but cannot run until you set it.
+- A snapshot that was changed after it was written, or does not follow the format, is refused with every reason.
+- The same works from Python and the command line (`new` with a snapshot and a loop).
+
 ## 0.9.13 — 2026-12-29
 
 The plant snapshot: the first step of the link with Datum Schema.

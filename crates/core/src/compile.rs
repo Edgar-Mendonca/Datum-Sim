@@ -369,6 +369,8 @@ fn eval_vars(m: &Model, over: &BTreeMap<String, f64>) -> Result<BTreeMap<String,
             Ok(x) => {
                 vars.insert(name.to_string(), x);
             }
+            // An empty variable with a note says what it is for (a draft's unknown action, 0.9.14).
+            Err(_) if v.expr.trim().is_empty() && !v.note.trim().is_empty() => issues.push(err(0, format!("Variable {name} has no value yet: {}.", v.note.trim()))),
             Err(e) => issues.push(err(0, format!("Variable {name}: {e}"))),
         }
     }
@@ -884,7 +886,9 @@ pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>
         settings: m.sim.clone(),
         warnings: issues.into_iter().chain(m.repaired.iter().map(|r| Issue { id: 0, msg: format!("When the file was read, {r}. Save the model to keep the repair."), warn: true }))
             // Variables whose formulas and units disagree (0.9.11).
-            .chain(crate::units::clashes(m).into_iter().map(|(_, msg)| Issue { id: 0, msg: format!("Units: {msg}."), warn: true })).collect(),
+            .chain(crate::units::clashes(m).into_iter().map(|(_, msg)| Issue { id: 0, msg: format!("Units: {msg}."), warn: true }))
+            // A draft from a plant snapshot (0.9.14): values the plant did not give.
+            .chain(crate::plant::still_assumed(m).into_iter().map(|msg| Issue { id: 0, msg: format!("Not from the plant: {msg}."), warn: true })).collect(),
         files,
         tseg: m.sim.start,
     })

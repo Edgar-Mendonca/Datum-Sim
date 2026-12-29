@@ -1187,3 +1187,13 @@ pre.trustcode { max-height: 300px; overflow: auto; background: var(--panel); bor
 .wsize text { font: 600 9.5px var(--mono); fill: var(--muted); }
 .page h2.ih { font-size: 13px; margin: 18px 0 6px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .page .ratesum { max-width: 360px; }
+
+/* Model › Plant Loop (0.9.14) */
+.plantprev table.plantloops { border-collapse: collapse; width: 100%; font-size: 12px; margin: 8px 0; }
+.plantprev .plantloops th { text-align: left; color: var(--muted); font-weight: 500; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.plantprev .plantloops td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.plantprev .plantloops tr { cursor: pointer; }
+.plantprev .plantloops tr.on td { background: var(--sel, rgba(127, 127, 127, 0.1)); }
+.plantprev ul.unk, .plantprev ul.refused { margin: 0; padding-left: 16px; }
+.plantprev ul.unk li { color: var(--warn, #b45309); }
+.plantprev .ok { color: var(--muted); }
