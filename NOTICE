@@ -14,9 +14,18 @@ Accepted exception (the owner's decision, 2026-12-29): the bundled Python runtim
 outside the family's MIT/BSD/Apache/MPL rule, because the app needs it. That covers CPython
 under the PSF licence (permissive), and the compiled libraries NumPy and SciPy carry inside them,
 which may include pieces under other licences, such as compiler runtime libraries under the GPL
-with the GCC Runtime Library Exception, which allows shipping them in other programs. Each such
-piece is listed with its licence once the runtime's contents are checked (0.9.10). The rule still
-holds for everything else in the app.
+with the GCC Runtime Library Exception, which allows shipping them in other programs. The rule still holds for everything else in the
+app.
+
+What the runtime carries (checked by scripts/licences.py in CI and in the release job, 0.9.10;
+the full list is docs/THIRD-PARTY.md): python-control needs matplotlib, which it loads on import,
+under a PSF-style licence (part of the exception), and matplotlib needs Pillow (MIT-CMU),
+contourpy, kiwisolver, cycler, python-dateutil (BSD), fonttools, pyparsing (MIT), packaging
+(Apache-2.0 or BSD-2-Clause) and tzdata (Apache-2.0). NumPy and SciPy carry an OpenBLAS build
+(BSD-3-Clause) and the GNU Fortran runtime libraries libgfortran and libquadmath (GPL-3.0 with
+the GCC Runtime Library Exception); Pillow carries image and font libraries under their own
+permissive licences (FreeType, libjpeg, libpng, libtiff, LittleCMS, HarfBuzz, libwebp, zstd,
+brotli, xz), listed in its licence file.
 
 The family workflow, ribbon, File page, updater and printing are taken from Datum Plan and the
 Python runtime pack from Datum Plot (both MIT, same author). The engineering practices in

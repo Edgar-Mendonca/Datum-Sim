@@ -54,6 +54,8 @@ jobs:
           find rt/Lib/site-packages -type d \( -name tests -o -name __pycache__ \) -prune -exec rm -rf {} +
           rm -rf rt/Lib/site-packages/bin
           rt/python.exe -m compileall -q -j 0 rt/Lib/site-packages
+          # Licences of what the runtime really carries on Windows (0.9.10), with the npm packages.
+          python -I scripts/licences.py all rt/Lib/site-packages
           # The whole Python test suite on the embedded runtime, not just a ping.
           rt/python.exe -X utf8 -m unittest discover -s py/tests -v
           du -sh rt

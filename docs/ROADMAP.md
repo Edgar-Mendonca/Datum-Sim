@@ -170,7 +170,8 @@ Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28
 | 0.9.7 ✅ | **Reference cases** published with data and scripts |
 | 0.9.8 ✅ | Whole-state snapshots for chained study cases (SIM-10) |
 | 0.9.9 ✅ | Run manifests (SIM-16) |
-| 0.9.10 → | The rest of the outside review (`docs/PLAN-0.9.8.md`): whole-state snapshots, run manifests, licences beyond Rust, loose ends, the phase record; numbered 0.9.x until the user moves on (the user, 2026-12-29) |
+| 0.9.10 ✅ | Licences beyond Rust: npm and the bundled Python checked in CI and the release job |
+| 0.9.11 → | The rest of the outside review (`docs/PLAN-0.9.8.md`): whole-state snapshots, run manifests, licences beyond Rust, loose ends, the phase record; numbered 0.9.x until the user moves on (the user, 2026-12-29) |
 | **0.10.0** | When the user says so |
 
 ### Phase 3: the bridge (0.10.1 → 0.11.0)

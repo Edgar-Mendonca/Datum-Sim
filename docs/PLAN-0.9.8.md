@@ -10,9 +10,9 @@ Written 2026-12-29 at 0.9.7. The user: "renumber the versions from 0.9.8 and so 
 | SIM-06 … SIM-09 | loop tolerances, starting values, events, live tuning | done (0.9.3, 0.9.4) |
 | SIM-11, SIM-12, SIM-15 | ids, strict settings, To File | done (0.8.9, 0.8.10) |
 | SIM-13, SIM-14 | runtime install, Python block cache | done (0.9.6) |
-| **SIM-10** | a case that starts where another ended restarts discrete blocks, modes and delays | **open** |
-| **SIM-16** | an ordinary run does not record the model's hash, its files' hashes, Python's versions or live changes | **open** |
-| §7 licences | `cargo deny` checks Rust only; the Python wheels and npm packages are not checked in CI | **open** |
+| **SIM-10** | a case that starts where another ended restarts discrete blocks, modes and delays | done (0.9.8) |
+| **SIM-16** | an ordinary run does not record the model's hash, its files' hashes, Python's versions or live changes | done (0.9.9) |
+| §7 licences | `cargo deny` checks Rust only; the Python wheels and npm packages are not checked in CI | done (0.9.10) |
 | SCH-01 … SCH-04 | Datum Schema's loop export: tag parsing, invented values, ids | **open, in Datum Schema** |
 | Exchange contract | Schema → Sim plant snapshot, Sim → Schema review-only results | **open, needs both repositories** |
 | Process track | tanks, valves, pipes, pumps, then gas, screens, alarms | **open, a direction to decide** |

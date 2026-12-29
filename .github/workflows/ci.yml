@@ -25,6 +25,12 @@ jobs:
       - name: Python engine (numpy, SciPy, python-control)
         run: python -m pip install -r py/requirements.txt
       - run: npm ci
+      # Licences beyond Rust (0.9.10): the window's npm packages and the bundled Python's packages
+      # (installed apart, as the runtime is), each allowed or an accepted exception (NOTICE).
+      - name: Licences of the npm and Python packages
+        run: |
+          python -m pip install -q --target "$RUNNER_TEMP/rt" --only-binary=:all: --no-compile -r py/requirements.txt
+          python -I scripts/licences.py all "$RUNNER_TEMP/rt"
       - run: npm run check:ui
       - run: npm run build:ui
       - run: cargo clippy --workspace --all-targets -- -D warnings

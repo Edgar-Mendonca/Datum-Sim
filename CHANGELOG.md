@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.10 — 2026-12-29
+
+Licences checked beyond Rust.
+
+- **Every package the app ships is now checked for its licence**, not only the Rust ones: the window's npm packages, and every package in the bundled Python, with the compiled libraries inside them. CI checks them on every change, and the release job checks the Windows runtime itself before an installer is published. The full list is in `docs/THIRD-PARTY.md`.
+- **The bundled Python is an accepted exception** to the family's MIT/BSD/Apache/MPL rule, because the app needs it: CPython (PSF licence); NumPy and SciPy, which carry the GNU Fortran runtime libraries (GPL with the GCC Runtime Library Exception, which allows shipping them); and matplotlib, which python-control loads on import. NOTICE lists everything the runtime carries.
+
 ## 0.9.9 — 2026-12-29
 
 Run manifests: what each run used.
