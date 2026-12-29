@@ -150,10 +150,16 @@ class Results:
 class Model:
     """A model held by the engine. Changes stay in memory until `save`."""
 
-    def __init__(self, path=None, example=None, cli=None):
+    def __init__(self, path=None, example=None, cli=None, plant=None, loop=None):
+        """Open a .dsim file, start from an example, or (0.9.14) draft one `loop` of a plant
+        snapshot (`plant`, a .dplant file written by Datum Schema)."""
         self._e = _Engine(cli)
         if path is not None:
             self._e.ask("open", path=str(Path(path).resolve()))
+        elif plant is not None:
+            if not loop:
+                raise ValueError("Give the loop to draft, e.g. loop='LIC-101'")
+            self._e.ask("new", plant=Path(plant).read_text(encoding="utf-8"), loop=loop)
         else:
             self._e.ask("new", **({"example": example} if example else {}))
 
@@ -271,6 +277,14 @@ class Model:
     def save(self, path):
         self._e.ask("save", path=str(Path(path).resolve()))
         return self
+
+    def propose(self, path=None):
+        """A proposal back to Datum Schema from a drafted loop (0.9.16): the controller's tuning,
+        and its action if the P&ID did not give it. Returned as a dict; written to `path` if given."""
+        p = self._e.ask("propose")
+        if path is not None:
+            Path(path).write_text(json.dumps(p, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        return p
 
     def close(self):
         self._e.close()

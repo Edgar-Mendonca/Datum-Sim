@@ -264,4 +264,9 @@ fn plant_snapshots_are_checked() {
     assert!(code == 0 && out.contains("LIC-201") && out.contains("unknown: ") && out.contains("action"), "{out}");
     let (code, out, _) = cli(&["plant", fx.join("bad-hash.dplant").to_str().unwrap()]);
     assert!(code == 1 && out.contains("hash does not match"), "{out}");
+    // 0.9.16: a model not drafted from a plant has nothing to propose.
+    let model = tmp("msd-p.dsim");
+    assert_eq!(cli(&["example", "msd", "--out", model.to_str().unwrap()]).0, 0);
+    let (code, _, err) = cli(&["propose", model.to_str().unwrap(), "--out", tmp("p.dproposal").to_str().unwrap()]);
+    assert!(code == 1 && err.contains("not drafted from a plant snapshot"), "{err}");
 }

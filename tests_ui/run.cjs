@@ -71,6 +71,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           if (c === "plant_open" && window.__plantDiff && !a.key && !a.update) return { path: "C:\\plant\\area730-r4.dplant", file: "area730-r4.dplant", source: { app: "Datum Schema", app_version: "0.12.4", project_uid: "prj-7c1e2a90", project_name: "Test plant", revision: 4 },
             loops: [{ key: "730-L-0101", measured: "level", tags: ["730-LT-0101", "730-LIC-0101A"], action: "reverse", unknown: [] }], draft: "730-L-0101",
             diff: { from: 3, to: 4, same: false, older: false, gone: false, changes: ["The controller's action is now reverse (was direct).", "730-LIC-0101 is now tagged 730-LIC-0101A."] } };
+          if (c === "plant_propose") return { path: "C:\\plant\\LIC-201.dproposal", proposal: { items: [{ tag: "LIC-201", kind: "tuning", values: [{ name: "Kp", value: 3 }, { name: "Ti", value: 300 }] }, { tag: "LIC-201", kind: "action", values: [{ name: "Act", value: 1 }] }] } };
           if (c === "plant_open" && a.update) return { out: f.state, notes: ["Act = 1 (the controller's action from the P&ID)."] };
           if (c === "plant_open" && !a.key) return { path: "C:\\plant\\area730.dplant", file: "area730.dplant", source: { app: "Datum Schema", app_version: "0.12.4", project_uid: "prj-7c1e2a90", project_name: "Test plant", revision: 3 },
             loops: [{ key: "730-L-0101", measured: "level", tags: ["730-LT-0101", "730-LIC-0101", "730-LV-0101"], action: "direct", unknown: [] },
@@ -1043,6 +1044,11 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const pup = await p.evaluate(() => JSON.stringify(window.__calls.filter(c => c[0] === "plant_open").map(c => c[1])));
   check("Update Draft applies the same snapshot to the open model", pup === JSON.stringify([{ path: null, key: null }, { path: "C:\\plant\\area730-r4.dplant", key: null, update: true }]), pup);
   await p.evaluate(() => { window.__plantDiff = false; });
+  // 0.9.16: Propose to Schema saves the proposal and says what it holds.
+  await p.click('.ribbon button:has-text("Propose to Schema")');
+  await p.waitForTimeout(250);
+  const ptoast = await p.textContent("#toast").catch(() => "");
+  check("Propose to Schema saves the proposal and names what it proposes", ptoast.includes("LIC-201.dproposal") && ptoast.includes("Kp = 3") && ptoast.includes("action (Act = 1)"), ptoast);
 
   // 13e. The Results page lists the inputs of the run (0.6.11): every model variable, its value and where it came from.
   await p.evaluate(() => { window.__inSetup = true; });

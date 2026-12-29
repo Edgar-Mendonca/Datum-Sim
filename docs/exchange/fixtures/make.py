@@ -86,6 +86,16 @@ f = copy.deepcopy(flow)
 f["instruments"][0]["range"] = rng(50, 0, "m³/h", "volumetric")
 files["bad-range.dplant"] = seal(plant([f]))
 
+# A proposal back to Schema (docs/exchange/dproposal.md): tuning for 730-LIC-0101, made from
+# revision 3 (stale against revision 4).
+lp = files["level-prefixed.dplant"]
+files["tuning.dproposal"] = seal({"format": "datum-proposal", "version": 1, "hash": "",
+    "source": {"app": "Datum Sim", "app_version": "0.9.16", "written": "2026-12-29T12:00:00Z", "model": "730-L-0101 (draft)"},
+    "plant": {"project_uid": lp["source"]["project_uid"], "revision": lp["source"]["revision"], "hash": lp["hash"]},
+    "items": [{"loop_uid": "lp-730", "key": "730-L-0101", "target_uid": "ob-22", "tag": "730-LIC-0101", "kind": "tuning",
+               "values": [{"name": "Kp", "value": 1.5, "unit": ""}, {"name": "Ti", "value": 240.0, "unit": "s"}],
+               "basis": "PI tuning from the Datum Sim model '730-L-0101 (draft)'. The process values Tvalve, Tmeas are still the draft's typical values, not the plant's."}]})
+
 for name, p in files.items():
     with open(os.path.join(HERE, name), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(p, fh, ensure_ascii=False, indent=2)

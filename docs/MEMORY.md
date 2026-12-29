@@ -287,6 +287,7 @@
 | 0.9.13 | Plant snapshot contract: `docs/exchange/dplant.md` (owned here), `fixtures/` (7 files from `make.py`: 3 good, 4 refused), `plant.rs` (strict serde with `deny_unknown_fields`, own canonical form with sorted keys because the shell's serde_json keeps key order, hash, ids, ranges, units through `units::dim`, `Loop::unknown`), CLI `plant FILE`; `HANDOFF-SCHEMA.md` for Schema's chat | ✅ |
 | 0.9.14 | Draft models from snapshots: `plant::draft` (SP step, Error, Action gain `Act`, PID named by the controller's tag, valve lag, process (TF, or for level In − out → Kproc → integrator with the valve on the inlet or outlet side), transmitter lag, Trend); `plant::Link` kept as `Model.plant` (project, revision, hash, loop uid, assumed values); `still_assumed` → "Not from the plant" warnings; an empty variable with a note says "has no value yet: note"; API `new` with `plant` + `loop`; shell `plant_open(path, key)`; Model › Plant Loop with the preview dialog (`.plantprev`) and a refusal dialog | ✅ |
 | 0.9.15 | Changes between snapshots: `Link.seen` (the loop as drafted) and `Link.blocks` (role → block id); `plant::compare` (`Diff`: from/to revision, same, older, gone, changes in words) and `plant::update` (Act, the tank balance's signs and the other flow's name, blocks renamed to the new tags; tuned values kept; older, other-plant and removed loops refused); `Doc::replace` (a whole-model edit with undo); shell `plant_open(.., update)`; the preview's `.plantdiff` with Update Draft; fixture `level-prefixed-r4.dplant` | ✅ |
+| 0.9.16 | Proposals: `proposal.rs` (`of` builds tuning Kp/Ti for the controller's uid, plus the action when the P&ID lacked it and Act is ±1; `basis` names the process values still assumed; `read` strict with the same canonical hash; `stale` against another snapshot; `utc_now`); API `propose`; CLI `propose MODEL --out`; Python `Model(plant=, loop=)` and `Model.propose(path)`; shell `plant_propose` (save dialog); ribbon group Model › Plant (Plant Loop, Propose to Schema); `docs/exchange/dproposal.md`, fixture `tuning.dproposal`; handover item 7 (Schema's review screen) | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -1054,4 +1055,16 @@
 - **Kept:** every variable except Act; Act changes only when the plant's action changes. If the plant stops giving an action, Act keeps its value and the note says to check it.
 - Seen in the real app: revision 3 → 4 of `level-prefixed` listed five changes, and the update renamed the controller, set Act = 1 and moved the valve to the inlet.
 - Tests: `plant::update_tests::a_later_snapshot_updates_the_draft` (the updated loop still settles at its set point, and a tuned Kp is kept), UI checks for the change list and Update Draft.
+
+### 2026-12-29: 0.9.16 (proposals back to Schema)
+- **A proposal is for review only.** It is tied to the snapshot (project, revision, hash) and to the controller's object `uid`. It is stale against any other snapshot. `basis` says which process values were still typical, so a reviewer knows what the tuning rests on.
+- **An action is proposed only when the P&ID lacked it.** If Act is not set, proposing is refused with the reason.
+- Seen in the real app: a draft of FIC-101, then Propose to Schema, saved a `.dproposal` whose hash verified with the Python canonical form.
+- Tests:
+  - `proposal::tests::proposals_go_back_for_review`;
+  - `api::tests::a_plant_loop_opens_as_a_draft` (now also proposes);
+  - `cli::plant_snapshots_are_checked` (a model without a plant link is refused);
+  - Python `test_plant_draft_and_proposal`;
+  - a UI check for Propose to Schema.
+- **The exchange's Sim side (0.9.13–0.9.16) is done.** Schema's side is in `docs/exchange/HANDOFF-SCHEMA.md`, for Schema's own chat. Next in 0.9.x: the process slice, with its own plan and questions first.
 

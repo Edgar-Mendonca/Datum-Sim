@@ -158,6 +158,11 @@ export const C = {
       toast(a.notes.join(" "), true);
     });
   },
+  plantPropose: async () => {
+    const r = await invoke<{ path: string; proposal: { items: { tag: string; kind: string; values: { name: string; value: number }[] }[] } } | null>("plant_propose").catch(e => { toast(String(e)); return null; });
+    if (!r) return;
+    toast(`Saved ${r.path}: ${r.proposal.items.map(i => `${i.tag} ${i.kind} (${i.values.map(v => `${v.name} = ${v.value}`).join(", ")})`).join("; ")}. Open it in Datum Schema to review.`, true);
+  },
   view: (v: View) => setView(v),
   zoomIn: () => zoomBy(1.2), zoomOut: () => zoomBy(1 / 1.2), fit,
 

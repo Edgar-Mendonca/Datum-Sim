@@ -25,6 +25,10 @@ USAGE
   datum-sim-cli info MODEL                blocks, parameters, variables, signals (JSON)
   datum-sim-cli plant FILE.dplant         check a plant snapshot from Datum Schema: its loops,
                                           what is known and unknown (exit 1 if refused)
+  datum-sim-cli propose MODEL --out FILE.dproposal
+                                          a proposal back to Datum Schema from a loop drafted
+                                          from a snapshot: its tuning, and its action if the
+                                          P&ID did not give it
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
   datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline] [--bundle FILE]
@@ -256,6 +260,17 @@ fn real_main() -> Result<(), (u8, String)> {
             } else {
                 Err((1, "The model has errors.".into()))
             }
+        }
+        Some("propose") => {
+            let out = a.out.as_ref().ok_or((2, "propose needs --out FILE.dproposal".to_string()))?;
+            let mut s = session(&a)?;
+            let v = s.handle(&json!({ "cmd": "propose" })).map_err(|e| (1, e))?;
+            std::fs::write(out, serde_json::to_string_pretty(&v).unwrap_or_default() + "\n").map_err(|e| (1, format!("Could not write {out}: {e}")))?;
+            for i in v["items"].as_array().into_iter().flatten() {
+                let vals: Vec<String> = i["values"].as_array().into_iter().flatten().map(|x| format!("{} = {}", x["name"].as_str().unwrap_or(""), x["value"])).collect();
+                println!("{} {}: {}", i["tag"].as_str().unwrap_or(""), i["kind"].as_str().unwrap_or(""), vals.join(", "));
+            }
+            Ok(())
         }
         Some("plant") => {
             let f = a.pos.get(1).ok_or((2, "Give a plant snapshot (.dplant)".to_string()))?;

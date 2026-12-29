@@ -1,0 +1,38 @@
+{
+  "format": "datum-proposal",
+  "version": 1,
+  "hash": "a50ebafc8e131a77aaf3429b294c600e2815c4993ab0ed826b0e0406cd33501f",
+  "source": {
+    "app": "Datum Sim",
+    "app_version": "0.9.16",
+    "written": "2026-12-29T12:00:00Z",
+    "model": "730-L-0101 (draft)"
+  },
+  "plant": {
+    "project_uid": "prj-7c1e2a90",
+    "revision": 3,
+    "hash": "94f03bbe5ef7227c94def63247dd356c4560349a9dc22499ba540177d91932b8"
+  },
+  "items": [
+    {
+      "loop_uid": "lp-730",
+      "key": "730-L-0101",
+      "target_uid": "ob-22",
+      "tag": "730-LIC-0101",
+      "kind": "tuning",
+      "values": [
+        {
+          "name": "Kp",
+          "value": 1.5,
+          "unit": ""
+        },
+        {
+          "name": "Ti",
+          "value": 240.0,
+          "unit": "s"
+        }
+      ],
+      "basis": "PI tuning from the Datum Sim model '730-L-0101 (draft)'. The process values Tvalve, Tmeas are still the draft's typical values, not the plant's."
+    }
+  ]
+}

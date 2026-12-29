@@ -457,6 +457,20 @@ async fn plant_open(app: AppHandle, st: State<'_, St>, path: Option<String>, key
     Ok(Some(json!({ "out": out(&a), "notes": notes })))
 }
 
+/// Model › Propose to Schema (0.9.16): a proposal from the drafted loop, saved where the user
+/// picks. Datum Schema shows it for review; nothing in Schema changes by itself.
+#[tauri::command]
+async fn plant_propose(app: AppHandle, st: State<'_, St>) -> R<Option<Value>> {
+    let p = {
+        let mut a = st.lock();
+        datum_core::api::app_request(&mut a.doc, &json!({ "cmd": "propose" }))?
+    };
+    let name = format!("{}.dproposal", p["items"][0]["key"].as_str().unwrap_or("loop").replace(['/', '\\', ':'], "-"));
+    let Some(path) = app.dialog().file().add_filter("Proposal for Datum Schema", &["dproposal"]).set_file_name(&name).blocking_save_file().and_then(|f| f.into_path().ok()) else { return Ok(None) };
+    std::fs::write(&path, serde_json::to_string_pretty(&p).unwrap_or_default() + "\n").map_err(|e| format!("Could not save {}: {e}", path.display()))?;
+    Ok(Some(json!({ "path": path.display().to_string(), "proposal": p })))
+}
+
 /// Model › Import Parameters (0.6.9): a parameter file's plain assignments into the model's
 /// variables, as one edit. The file is read, never run. With `preview` (0.6.10) nothing changes and
 /// the answer is what would be imported; then the window applies it with the same path.
@@ -1211,7 +1225,7 @@ fn main() {
             control::trim,
             control::flight_trim,
             state, library, diagram, apply, history, copy, paste, examples_list, new_model, check, rates, find, myblocks, save_myblock, add_myblock, delete_myblock, open, import_params,
-            plant_open, save, save_file,
+            plant_open, plant_propose, save, save_file,
             run, control, results, series, value_at, step_marks, runs, run_series, sweep_series, run_sweep, export_csv, analyze, step_info, engine, console_run, console_stop,
             options, set_options, autosave, recovery, recover, recent, startup_file, open_url, automation, version, quit, check_update, install_update,
             smoke::smoke_target, smoke::smoke_done

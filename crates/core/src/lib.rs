@@ -25,6 +25,7 @@ pub mod model;
 pub mod motors;
 pub mod physical;
 pub mod plant;
+pub mod proposal;
 pub mod pyblock;
 pub mod report;
 pub mod multibody;

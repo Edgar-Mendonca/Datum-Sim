@@ -381,6 +381,11 @@ impl Session {
                 self.open(Path::new(s("path")?))?;
                 Ok(json!({ "name": self.doc.m.name }))
             }
+            "propose" => {
+                // A proposal back to Datum Schema from a drafted loop (0.9.16).
+                let p = crate::proposal::of(&self.doc.m, &crate::proposal::utc_now())?;
+                Ok(serde_json::to_value(p).map_err(|e| e.to_string())?)
+            }
             "new" if q.get("plant").is_some() => {
                 // A draft of one loop of a plant snapshot (0.9.14).
                 let text = q["plant"].as_str().ok_or("plant: the snapshot's text")?;
@@ -640,6 +645,11 @@ mod tests {
         let c = s.handle(&json!({ "cmd": "check" })).unwrap();
         assert_eq!(c["ok"], false);
         assert!(c.to_string().contains("Variable Act has no value yet"), "{c}");
+        assert!(s.handle(&json!({ "cmd": "propose" })).unwrap_err().contains("Act has no single value"));
+        s.handle(&json!({ "cmd": "set_var", "name": "Act", "value": 1 })).unwrap();
+        let pr = s.handle(&json!({ "cmd": "propose" })).unwrap();
+        assert_eq!(pr["format"], "datum-proposal");
+        assert_eq!(pr["items"][1]["kind"], "action");
         let bad = std::fs::read_to_string(fx.join("bad-hash.dplant")).unwrap();
         let e = s.handle(&json!({ "cmd": "new", "plant": bad, "loop": "FIC-101" })).unwrap_err();
         assert!(e.contains("hash does not match"), "{e}");

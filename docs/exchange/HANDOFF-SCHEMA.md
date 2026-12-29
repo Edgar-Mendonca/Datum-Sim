@@ -36,6 +36,12 @@ For Datum Schema's own chat. Decided with the owner on 2026-12-29: Schema's chan
    - To check a file by hand: `datum-sim-cli plant FILE.dplant`.
    - `fixtures/make.py` has the canonical form and the hash in a few lines.
 
+7. **Review proposals** (`.dproposal`, see `dproposal.md` beside `dplant.md`).
+   - Open one and show each item beside its object (`target_uid`), with its `basis`.
+   - The reviewer accepts or rejects each item. Accepting writes the values into the object's data. Nothing is applied without a person.
+   - Mark the proposal stale when its `plant.hash` is not the current snapshot's. Refuse it when its hash does not match.
+   - Test with `fixtures/tuning.dproposal`: it is current against `level-prefixed.dplant` and stale against `level-prefixed-r4.dplant`.
+
 ## What Datum Sim does with it (for context)
 
 | Version | What Datum Sim does |
@@ -43,4 +49,4 @@ For Datum Schema's own chat. Decided with the owner on 2026-12-29: Schema's chan
 | 0.9.13 | Reads and checks snapshots (done) |
 | 0.9.14 | Opens a snapshot as a preview, and builds a draft model that marks every assumed value. A loop whose action is unknown cannot run until the user sets the action (done) |
 | 0.9.15 | Shows what changed when a newer snapshot of the same project arrives (done). Loops and instruments are matched by `uid`, so a re-tag must keep the ids; `level-prefixed-r4.dplant` is revision 4 of the same plant |
-| 0.9.16 | Writes results back to Schema as a `.dproposal` for review (Schema shows it, never applies it by itself) |
+| 0.9.16 | Writes results back to Schema as a `.dproposal` for review (done; Schema shows it, never applies it by itself) |

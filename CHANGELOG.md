@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.16 — 2026-12-29
+
+Proposals back to Datum Schema.
+
+- **Model › Plant › Propose to Schema** saves a draft loop's results as a proposal (`.dproposal`) for Datum Schema to review: the controller's Kp and Ti, and its action if the P&ID did not give it.
+- **A proposal changes nothing by itself.** Each value is tied to the controller on the P&ID and to the snapshot the draft came from, so Schema can show it beside the right object and mark it stale once the plant has changed. It also says which process values were still typical ones, so the reviewer knows what the tuning rests on.
+- From the command line: `datum-sim-cli propose MODEL --out FILE.dproposal`. From Python: `Model(plant=..., loop=...)` drafts a loop, and `propose()` writes the proposal.
+
 ## 0.9.15 — 2026-12-29
 
 A later snapshot of the same plant updates the draft.

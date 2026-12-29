@@ -1,5 +1,6 @@
 """The Python API against the real engine (skipped when datum-sim-cli is not built or installed).
 Run: DATUM_SIM_CLI=target/debug/datum-sim-cli python -m unittest discover -s py/tests"""
+import json
 import math
 import os
 import sys
@@ -7,6 +8,7 @@ import tempfile
 import unittest
 
 import numpy as np
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -64,6 +66,23 @@ class Api(unittest.TestCase):
             self.assertEqual(m.variables["k"], "40")
             r = m.run(stop=20)
             self.assertAlmostEqual(r.final(r.names[0]), 0.25, delta=0.01)
+
+    def test_plant_draft_and_proposal(self):
+        """0.9.14 and 0.9.16: a loop of a plant snapshot as a draft, then a proposal back to Schema."""
+        fx = Path(__file__).resolve().parents[2] / "docs" / "exchange" / "fixtures"
+        with ds.Model(plant=fx / "unknowns.dplant", loop="LIC-201") as m:
+            self.assertFalse(m.check()["ok"])
+            m.set(Act=1, Kp=3)
+            r = m.run(signals="PV")
+            self.assertAlmostEqual(r.final("PV"), 60, delta=0.5)
+            with tempfile.TemporaryDirectory() as d:
+                p = m.propose(Path(d) / "p.dproposal")
+                back = json.loads((Path(d) / "p.dproposal").read_text(encoding="utf-8"))
+            self.assertEqual(back, p)
+            self.assertEqual([i["kind"] for i in p["items"]], ["tuning", "action"])
+            self.assertEqual(p["items"][0]["values"][0]["value"], 3)
+        with self.assertRaises(ds.DatumSimError):
+            ds.Model(plant=fx / "bad-hash.dplant", loop="FIC-101")
 
     def test_examples_list(self):
         ids = [i for i, _ in ds.examples()]
