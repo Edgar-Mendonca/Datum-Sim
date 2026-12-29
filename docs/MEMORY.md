@@ -1023,3 +1023,8 @@
 - **The record** for the review's fixes and phase 2 is written: 206 Rust tests (193 engine, 10 command line, 3 shell) and 31 Python tests, every release's installed smoke test at 11 ok, and five bugs found while checking.
 - **Next, in 0.9.x:** the Schema ↔ Sim exchange (0.9.13 on), then the first process slice, each with its own plan and questions first. Both need the user's answers before building. The exchange also needs Datum Schema added to the session (`add_repo`).
 
+### 2026-12-29: the Schema ↔ Sim exchange plan (`docs/PLAN-0.9.13.md`)
+- Released 0.9.10 (after the Windows licence-step fix), 0.9.11 and 0.9.12: CI green and installed smoke 11 ok for each.
+- Read Datum Schema 0.12.3 (a read-only clone, nothing changed there). All four review findings still hold: `links.rs::to_sim` reads roles with `tags::split`, invents tags and typical values, and writes a `.dsim` with no project id or hash; items and lines have no stable ids.
+- The plan: a `.dplant` plant snapshot written by Schema (only what the drawing says; unknowns marked as unknown); Sim builds a draft model from it in a preview, and the draft never runs on its own; results go back as a `.dproposal` for review, marked stale against a newer snapshot. Five questions are open; **nothing is built until they are answered.**
+
