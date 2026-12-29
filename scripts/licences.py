@@ -91,7 +91,8 @@ def bundled_libs(site):
     out = []
     for libs in sorted(glob.glob(os.path.join(site, "*.libs"))):
         pkg = os.path.basename(libs)[:-5]
-        texts = " ".join(open(f, encoding="utf-8", errors="replace").read() for f in glob.glob(os.path.join(site, f"{pkg}-*.dist-info", "**", "*LICEN*"), recursive=True))
+        # Files only: on Windows the pattern also matches the `licenses` folder itself.
+        texts = " ".join(open(f, encoding="utf-8", errors="replace").read() for f in glob.glob(os.path.join(site, f"{pkg}-*.dist-info", "**", "*"), recursive=True) if os.path.isfile(f) and "LICEN" in os.path.basename(f).upper())
         gcc = "GCC RUNTIME LIBRARY EXCEPTION" in texts.upper()
         for f in sorted(os.listdir(libs)):
             note = "GPL-3.0 with the GCC Runtime Library Exception" if gcc and re.search(r"gfortran|quadmath|gcc", f) else "see the package's licence files"
