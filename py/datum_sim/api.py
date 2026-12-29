@@ -111,6 +111,9 @@ class Results:
         # The run report (0.9.1): solver, steps, rejected steps, events with their blocks and
         # times ("events": [{"t", "block", "kind", "dir"}]), each block's rate, notes.
         self.report = d.get("report", {})
+        # The run manifest (0.9.9): the model's and its input files' SHA-256, engine and Python
+        # versions, the settings and values used.
+        self.manifest = d.get("manifest", {})
 
     def __getitem__(self, name):
         try:

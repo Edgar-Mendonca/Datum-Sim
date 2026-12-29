@@ -242,3 +242,15 @@ fn run_report_lists_the_events() {
     assert!(ev.windows(2).all(|w| w[0]["t"].as_f64() < w[1]["t"].as_f64()));
     assert!(e.contains("Wrote the run report") && v["solver"] == "rk45" && !v["rates"].as_array().unwrap().is_empty());
 }
+
+/// The run manifest (0.9.9): `--manifest` writes the model's SHA-256 and the engine's version.
+#[test]
+fn run_writes_a_manifest() {
+    let dir = tmp("manifest");
+    std::fs::create_dir_all(&dir).unwrap();
+    let f = dir.join("m.json");
+    let (c, _, e) = cli(&["run", "example:msd", "--manifest", f.to_str().unwrap()]);
+    assert_eq!(c, 0, "{e}");
+    let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
+    assert!(v["model_sha256"].as_str().unwrap().len() == 64 && v["engine"] == env!("CARGO_PKG_VERSION") && v["settings"]["solver"] == "rk45" && e.contains("Wrote the manifest"), "{v}");
+}

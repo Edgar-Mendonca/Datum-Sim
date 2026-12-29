@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.9 — 2026-12-29
+
+Run manifests: what each run used.
+
+- **Every run records what it used**: the model's SHA-256 as it ran (and whether it had changes not saved in its file), each input file's SHA-256, the setup script's, the engine's version, the Python and package versions when the model has Python, the settings and every variable's value with where it came from, and every live change with the time it took effect.
+- **Results › Run Report › What the run used** shows it, and **Save Manifest…** writes it as JSON. From the command line: `datum-sim-cli run MODEL --manifest manifest.json`. In Python: `Results.manifest`. Each case of a study records it too, in its summary, its bundle and its report.
+
 ## 0.9.8 — 2026-12-29
 
 Whole-state snapshots for chained study cases.

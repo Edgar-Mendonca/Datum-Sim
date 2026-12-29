@@ -1114,6 +1114,15 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click(".dlg .rby tbody tr:first-child button");
   await p.waitForTimeout(100);
   check("Only these keeps one block's events", (await p.$$(".dlg .rtl tbody tr")).length > 0 && (await p.$$(".dlg .rtl tbody tr")).length <= rows);
+  // The manifest (0.9.9): what the run used, and Save Manifest.
+  await p.click(".dlg .rman summary");
+  await p.waitForTimeout(100);
+  const man = await p.textContent(".dlg .rman");
+  check("Run Report lists what the run used: engine, model hash, live changes", man.includes("Datum Sim") && man.includes("Model") && man.includes("Live changes"), man.slice(0, 200));
+  await p.evaluate(() => { window.__calls.length = 0; });
+  await p.click(".dlg .saveman");
+  await p.waitForTimeout(200);
+  check("Save Manifest writes it as JSON", await p.evaluate(() => window.__calls.some(c => c[0] === "save_file" && c[1].name.endsWith(".json") && JSON.parse(c[1].data).model_sha256.length === 64)));
   await p.click(".dlg .rtl tbody tr:first-child");
   await p.waitForTimeout(300);
   check("an event opens the scopes", !(await p.$(".dlg .runrep")) && !!(await p.$(".scope")));

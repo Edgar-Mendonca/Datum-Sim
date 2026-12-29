@@ -126,6 +126,9 @@ class RunReport(unittest.TestCase):
         self.assertEqual(len(ev), r.report["stats"]["events"])
         self.assertTrue(all(e["kind"] == "Relay" for e in ev))
         self.assertEqual(r.report["solver"], "rk45")
+        # The run manifest (0.9.9).
+        self.assertEqual(len(r.manifest["model_sha256"]), 64)
+        self.assertEqual(r.manifest["settings"]["solver"], "rk45")
 
 
 class Studies(unittest.TestCase):

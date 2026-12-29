@@ -12,11 +12,11 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 
 ## Summary
 
-180 blocks in 18 groups: 136 verified, 13 in a verified example, 1 unit-tested, 30 shipped. 5 solvers, 37 worked examples, 102 verification tests.
+180 blocks in 18 groups: 136 verified, 13 in a verified example, 2 unit-tested, 29 shipped. 5 solvers, 37 worked examples, 102 verification tests.
 
 | Group | Blocks | Verified | In a verified example | Unit-tested | Shipped |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Sources | 14 | 11 | 0 | 0 | 3 |
+| Sources | 14 | 11 | 0 | 1 | 2 |
 | Math | 12 | 8 | 0 | 0 | 4 |
 | Continuous | 7 | 4 | 1 | 0 | 2 |
 | Discontinuities | 5 | 3 | 0 | 0 | 2 |
@@ -48,7 +48,7 @@ Generated from the source by `cargo run -p datum-core --example support`; do not
 | Pulse | `Pulse` | Verified | `verify::electrical_parts`, `verify::fast_pulse_edges`, `verify::integrator_reset` |
 | Clock | `Clock` | Verified | `verify::discrete`, `verify::discrete_integrator_methods`, `verify::discrete_pid_derivative_and_windup` and 3 more |
 | From table | `Table` | Shipped |  |
-| From file (CSV) | `FromFile` | Shipped |  |
+| From file (CSV) | `FromFile` | Unit-tested | `manifest::a_run_records_what_it_used` |
 | Square wave | `Square` | Verified | `verify::fast_pulse_edges`, `verify::periodic_sources` |
 | Triangle wave | `Triangle` | Verified | `verify::periodic_sources` |
 | Chirp (frequency sweep) | `Chirp` | Verified | `verify::periodic_sources` |

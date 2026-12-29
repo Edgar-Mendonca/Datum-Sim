@@ -66,6 +66,8 @@ struct RunState {
     count: u64,
     /// Variable values changed live during the present run (live tuning).
     live: BTreeMap<String, f64>,
+    /// The model as the last run started (its manifest describes this, not later edits; 0.9.9).
+    ran: Option<(Model, Option<String>)>,
 }
 
 /// How many earlier runs are kept for comparing.
@@ -369,10 +371,16 @@ fn find(st: State<St>, q: String) -> Vec<view::Hit> {
     view::find(&st.lock().doc.m, &q)
 }
 
-/// The last run's report (0.9.1): solver, steps, the event timeline, rates, notes.
+/// The last run's report (0.9.1): solver, steps, the event timeline, rates, notes; with its
+/// manifest (0.9.9): what the run used, with hashes and versions.
 #[tauri::command]
-fn run_report(st: State<St>) -> Option<compile::RunReport> {
-    st.lock().run.results.as_ref().map(|r| compile::RunReport::of(r))
+fn run_report(st: State<St>) -> Option<Value> {
+    let a = st.lock();
+    let r = a.run.results.as_ref()?;
+    let mut v = serde_json::to_value(compile::RunReport::of(r)).ok()?;
+    let (m, p) = a.run.ran.clone().unwrap_or_else(|| (a.doc.m.clone(), a.doc.path.clone()));
+    v["manifest"] = serde_json::to_value(datum_core::manifest::of(&m, p.as_deref().map(Path::new), r)).ok()?;
+    Some(v)
 }
 
 /// Each block's sample-time rate, for the sample-time colours (empty while the model has errors).
@@ -566,6 +574,7 @@ fn run(app: AppHandle, st: State<St>, over: Option<BTreeMap<String, f64>>) -> Re
     let base = base_dir(&a);
     py::ensure_for(&app, &a.doc.m, a.trusted).map_err(|e| vec![Issue { id: 0, msg: e, warn: false }])?;
     let sim = compile::compile(&a.doc.m, base.as_deref(), &over.unwrap_or_default())?;
+    a.run.ran = Some((a.doc.m.clone(), a.doc.path.clone()));
     a.run.gen += 1;
     let gen = a.run.gen;
     let ctl = Arc::new(Control::default());
@@ -660,6 +669,7 @@ fn live_set(st: State<St>, name: String, value: f64) -> R<()> {
     // Only a change that keeps each block's states, rate and outputs meaning the same (0.9.4).
     let before = compile::compile(&a.doc.m, base.as_deref(), &old).map_err(|e| e.into_iter().map(|i| i.msg).collect::<Vec<_>>().join("; "))?;
     let rts = sim.take_rts_checked(&ids, &before)?;
+    a.run.ctl.swap_notes.lock().unwrap_or_else(|e| e.into_inner()).extend(new.iter().filter(|(k, v)| old.get(*k) != Some(*v)).map(|(k, v)| (k.clone(), *v)));
     a.run.ctl.swap.lock().unwrap_or_else(|e| e.into_inner()).extend(rts);
     a.run.live = new;
     Ok(())

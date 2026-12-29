@@ -129,6 +129,8 @@ pub struct Results {
     pub events_dropped: u64,
     /// Each block's rate in words (0.9.1): (block, "every 1 ms" / "continuous" / …).
     pub rates: Vec<(String, String)>,
+    /// Variables moved while the model ran, at the simulated time they took effect (0.9.9).
+    pub live: Vec<crate::manifest::LiveChange>,
 }
 
 /// A rate in words, for the run report and the diagram (0.9.1).
@@ -281,6 +283,8 @@ pub struct Control {
     pub pause: AtomicU8,
     /// Blocks rebuilt with new parameters (live tuning): swapped in at the next accepted step.
     pub swap: Mutex<Vec<(u32, Box<dyn Rt>)>>,
+    /// The variable changes behind those swaps (name, value), for the run's manifest (0.9.9).
+    pub swap_notes: Mutex<Vec<(String, f64)>>,
     /// Pace as f64 bits (0 = as fast as possible; 1 = real time); NaN bits = take the model's.
     pub pace: AtomicU64,
 }
@@ -1259,6 +1263,11 @@ impl Hooks for Runner<'_> {
         if let Some(ctl) = self.ctl {
             // Live tuning: rebuilt blocks take over from the next step; states are kept.
             if let Ok(mut sw) = ctl.swap.try_lock() {
+                if !sw.is_empty() {
+                    if let Ok(mut n) = ctl.swap_notes.lock() {
+                        self.res.live.extend(n.drain(..).map(|(name, value)| crate::manifest::LiveChange { t, name, value }));
+                    }
+                }
                 for (id, rt) in sw.drain(..) {
                     if let Some(nd) = self.sim.nodes.iter_mut().find(|n| n.id == id && n.nx == rt.nx() && n.nz == rt.nzc() && n.rt.rate() == rt.rate()) {
                         nd.rt = rt;

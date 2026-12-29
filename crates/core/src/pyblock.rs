@@ -39,6 +39,11 @@ fn python() -> Option<(PathBuf, PathBuf)> {
     PYTHON.get().and_then(|m| m.lock().unwrap_or_else(|e| e.into_inner()).clone())
 }
 
+/// The interpreter Python blocks use, if set (for the run manifest, 0.9.9).
+pub fn python_path() -> Option<PathBuf> {
+    python().map(|p| p.0)
+}
+
 /// Whether a Python is set (compile checks this, so the error comes before Run).
 pub fn available() -> bool {
     python().is_some()

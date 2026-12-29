@@ -130,6 +130,8 @@ pub struct CaseRun {
     pub provenance: Vec<Prov>,
     /// The input files it read, hashed.
     pub files: Vec<UsedFile>,
+    /// What the run used, as an ordinary run records it (0.9.9).
+    pub manifest: Option<crate::manifest::Manifest>,
     end: Option<(f64, Vec<f64>, Option<compile::Snapshot>)>,
 }
 
@@ -340,6 +342,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
     let mut notes = vec![];
     let mut used = vec![];
     let mut units: BTreeMap<String, String> = BTreeMap::new();
+    let mut manifest = None;
     let r = (|| -> Result<(f64, Results, Vec<f64>, compile::Snapshot), String> {
         let mut s = Session::with(base.doc.m.clone(), base.path());
         let mut over = BTreeMap::new();
@@ -425,6 +428,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
         }
         let t0 = sim.settings.start;
         let (res, x, snap) = compile::run_xs(sim, None, None)?;
+        manifest = Some(crate::manifest::of(&s.doc.m, s.path().as_deref(), &res));
         Ok((t0, res, x, snap))
     })();
     match r {
@@ -443,9 +447,9 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
                     set_by: v.from.to_string(),
                 }
             }).collect();
-            CaseRun { name, start: t0, results: Ok(res), notes, checks, provenance, files: used, end }
+            CaseRun { name, start: t0, results: Ok(res), notes, checks, provenance, files: used, end, manifest }
         }
-        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, checks: vec![], provenance: vec![], files: used, end: None },
+        Err(e) => CaseRun { name, start: 0.0, results: Err(e), notes, checks: vec![], provenance: vec![], files: used, end: None, manifest: None },
     }
 }
 
@@ -453,7 +457,7 @@ fn run_case(base: &Session, c: &Case, dir: &Path, before: &[CaseRun], inputs: &B
 pub fn case_json(c: &CaseRun, signals: &[String], points: usize) -> Value {
     match &c.results {
         Ok(r) => match api::results_json(r, signals, points) {
-            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "checks": c.checks, "provenance": c.provenance, "files": c.files, "results": v }),
+            Ok(v) => json!({ "name": c.name, "ok": true, "start": c.start, "notes": c.notes, "checks": c.checks, "provenance": c.provenance, "files": c.files, "manifest": c.manifest, "results": v }),
             Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),
         },
         Err(e) => json!({ "name": c.name, "ok": false, "start": c.start, "notes": c.notes, "error": e }),

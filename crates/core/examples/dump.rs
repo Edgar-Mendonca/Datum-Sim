@@ -47,12 +47,20 @@ fn main() {
     let k = (env.t.len() / 200).max(1);
     let pick = |v: &[f64]| v.iter().step_by(k).cloned().collect::<Vec<_>>();
     let envelope = serde_json::json!({ "t": pick(&env.t), "lo": pick(&env.lo), "hi": pick(&env.hi) });
+    // The run report (0.9.1) of the thermostat, with its manifest (0.9.9).
+    let runreport = {
+        let m = datum_core::examples::get("thermostat").unwrap();
+        let r = datum_core::compile::simulate(&m, None, &Default::default()).unwrap();
+        let mut v = serde_json::to_value(datum_core::compile::RunReport::of(&r)).unwrap();
+        v["manifest"] = serde_json::to_value(datum_core::manifest::of(&m, None, &r)).unwrap();
+        v
+    };
     println!("{}", serde_json::json!({
         "study": summary,
         "envelope": envelope,
         "report": report,
         // The run report (0.9.1) of the thermostat: relay events with times.
-        "runreport": datum_core::compile::RunReport::of(&datum_core::compile::simulate(&datum_core::examples::get("thermostat").unwrap(), None, &Default::default()).unwrap()),
+        "runreport": runreport,
         "state": { "name": m.name, "notes": m.notes, "vars": m.vars, "sim": m.sim, "path": null, "dirty": false, "undo": false, "redo": false, "clip": false, "running": false, "rev": 1, "created": [] },
         "library": { "cats": blocks::CATS, "blocks": blocks::library(), "colours": blocks::COLOURS },
         "examples_list": examples::list(),

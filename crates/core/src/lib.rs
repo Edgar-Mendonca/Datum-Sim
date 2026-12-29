@@ -16,6 +16,7 @@ pub mod examples;
 pub mod expr;
 mod hardening;
 pub mod linalg;
+pub mod manifest;
 pub mod linearise;
 pub mod lti;
 pub mod measure;

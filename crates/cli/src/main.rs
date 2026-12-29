@@ -16,7 +16,9 @@ const HELP: &str = "Datum Sim from the command line
 USAGE
   datum-sim-cli run MODEL [options]       run a model; write results or print a summary;
                                           --run-report FILE.json writes what the solver
-                                          did: steps, events with their blocks, rates
+                                          did: steps, events with their blocks, rates;
+                                          --manifest FILE.json writes what the run used:
+                                          the model's and its files' SHA-256, versions
   datum-sim-cli sweep MODEL --var NAME --values 1,2,3 [options]
                                           run once per value of a model variable
   datum-sim-cli check MODEL               report errors and warnings (exit 1 on errors)
@@ -80,10 +82,11 @@ struct Args {
     bundle: Option<String>,
     report: Option<String>,
     run_report: Option<String>,
+    manifest: Option<String>,
 }
 
 fn parse(argv: &[String]) -> Result<Args, String> {
-    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None, report: None, run_report: None };
+    let mut a = Args { pos: vec![], set: vec![], param: vec![], sim: Default::default(), signals: vec![], points: 0, out: None, save: None, var: None, values: vec![], case: None, save_baseline: false, bundle: None, report: None, run_report: None, manifest: None };
     let mut i = 0;
     let val = |i: &mut usize, flag: &str| -> Result<String, String> {
         *i += 1;
@@ -125,6 +128,7 @@ fn parse(argv: &[String]) -> Result<Args, String> {
             "--bundle" => a.bundle = Some(val(&mut i, f)?),
             "--report" => a.report = Some(val(&mut i, f)?),
             "--run-report" => a.run_report = Some(val(&mut i, f)?),
+            "--manifest" => a.manifest = Some(val(&mut i, f)?),
             "--values" => {
                 a.values = datum_core::sweep::values(&val(&mut i, f)?).map_err(|e| format!("--values: {e}"))?;
             }
@@ -264,6 +268,12 @@ fn real_main() -> Result<(), (u8, String)> {
             if let Some(f) = &a.run_report {
                 std::fs::write(f, serde_json::to_string_pretty(&datum_core::compile::RunReport::of(&r)).unwrap_or_default()).map_err(|e| (1, format!("Could not write {f}: {e}")))?;
                 eprintln!("Wrote the run report {f} ({} events)", r.events.len() as u64 + r.events_dropped);
+            }
+            // The run manifest (0.9.9): what the run used, with hashes and versions.
+            if let Some(f) = &a.manifest {
+                let m = datum_core::manifest::of(&s.doc.m, s.path().as_deref(), &r);
+                std::fs::write(f, serde_json::to_string_pretty(&m).unwrap_or_default()).map_err(|e| (1, format!("Could not write {f}: {e}")))?;
+                eprintln!("Wrote the manifest {f}");
             }
             match &a.out {
                 Some(o) => {
