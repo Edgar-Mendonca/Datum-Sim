@@ -1068,3 +1068,11 @@
   - a UI check for Propose to Schema.
 - **The exchange's Sim side (0.9.13–0.9.16) is done.** Schema's side is in `docs/exchange/HANDOFF-SCHEMA.md`, for Schema's own chat. Next in 0.9.x: the process slice, with its own plan and questions first.
 
+### 2026-12-29: the process slice plan (`docs/PLAN-0.9.17.md`)
+- 0.9.13–0.9.16 released: CI green, installed smoke 11 ok each.
+- The plan:
+  - a new "Process liquid" physical domain on the existing network engine (absolute pressure, volume flow, shown in bar and m³/h), separate from the oil hydraulics;
+  - 0.9.17 boundary and open vessel; 0.9.18 control valve, manual valve and pipe; 0.9.19 centrifugal pump and check valve; 0.9.20 transmitters, two examples and the verification record;
+  - each part checked against the review's closed forms (B01, B02, B04, B05, B06, B08, B10) and a mass audit.
+- Five questions are open. **Nothing is built until they are answered.**
+
