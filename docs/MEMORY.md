@@ -284,6 +284,7 @@
 | 0.9.10 | Licences beyond Rust: `scripts/licences.py` (npm from package-lock.json, non-dev; Python from each `*.dist-info` METADATA; the compiled libraries in `*.libs` with a GCC-runtime note); ALLOWED = the family's list plus MIT-CMU; EXCEPTIONS = the IBM Plex fonts (OFL), CPython, NumPy, SciPy, matplotlib; CI's check job and the release job (on the real Windows runtime) run it; `docs/THIRD-PARTY.md` written by it; NOTICE lists what the runtime carries | ✅ |
 | 0.9.11 | Loose ends: **Live tuning sent nothing while running** (the panel read `out().running`, never refreshed by a run; now `running()`), found by the real-app check and covered by UI check 13k; `Rt::hint` and `NetRt.trial`, so a network failing on trial steps says why when the solver gives up (`no_solution`: the equation and by how much, or that a value feeding it is not a number); `units.rs` (unit strings to SI dimensions, each variable's formula checked against its unit, sums of unlike quantities) as warnings in Check and Model Check; clearer live-change refusal ("would change the rate of 'X' (a → b)") | ✅ |
 | 0.9.12 | The verification record `docs/verification/2026-12-29-diagnostics.md` (0.8.8–0.9.11: every check with its test and result, the bugs found while checking, what was not verified) | ✅ |
+| 0.9.13 | Plant snapshot contract: `docs/exchange/dplant.md` (owned here), `fixtures/` (7 files from `make.py`: 3 good, 4 refused), `plant.rs` (strict serde with `deny_unknown_fields`, own canonical form with sorted keys because the shell's serde_json keeps key order, hash, ids, ranges, units through `units::dim`, `Loop::unknown`), CLI `plant FILE`; `HANDOFF-SCHEMA.md` for Schema's chat | ✅ |
 | 0.9.1–0.10.0 | Stage U, easy to find your way (`docs/PLAN-ease.md`, to be written) | ⬜ |
 | 0.7.8 | The road to 1.0 (`docs/PLAN-roadmap.md`): a study of what block-diagram tools and their modules offer (named version in the chat only), the gaps, fifteen more stages; ROADMAP, COVERAGE, site.json and the planned-features register (35 entries) grown | ✅ |
 | 0.10.1–0.11.0 | Stage K: core blocks complete (logic, conditional and iterated subsystems, matrices, n-D tables, signal editor, dashboard controls) | ⬜ |
@@ -1027,4 +1028,12 @@
 - Released 0.9.10 (after the Windows licence-step fix), 0.9.11 and 0.9.12: CI green and installed smoke 11 ok for each.
 - Read Datum Schema 0.12.3 (a read-only clone, nothing changed there). All four review findings still hold: `links.rs::to_sim` reads roles with `tags::split`, invents tags and typical values, and writes a `.dsim` with no project id or hash; items and lines have no stable ids.
 - The plan: a `.dplant` plant snapshot written by Schema (only what the drawing says; unknowns marked as unknown); Sim builds a draft model from it in a preview, and the draft never runs on its own; results go back as a `.dproposal` for review, marked stale against a newer snapshot. Five questions are open; **nothing is built until they are answered.**
+
+### 2026-12-29: 0.9.13 (the plant snapshot contract)
+- **Answers (the user):** all five recommendations in `PLAN-0.9.13.md`. Schema's changes are made in Schema's own chat from `docs/exchange/HANDOFF-SCHEMA.md`. The `.dplant` snapshot replaces Schema writing whole models. A loop with an unknown action opens as a draft that cannot run. Loops come first. The contract lives in this repository.
+- **Decisions:**
+  - The hash is taken of Sim's own canonical form (keys sorted, compact). `serde_json` cannot be trusted for key order, because schemars turns on `preserve_order` in the shell's build.
+  - Python's `json.dumps(sort_keys)` gives the same bytes for the fixtures: integers stay integers, and the fixtures avoid exponents.
+  - Unknown means `null` or absent; `Loop::unknown` lists what a model would need.
+- Tests: `plant::tests::the_shared_files_read_as_described`, `cli::plant_snapshots_are_checked`.
 

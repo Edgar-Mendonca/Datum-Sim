@@ -24,6 +24,7 @@ pub mod mfile;
 pub mod model;
 pub mod motors;
 pub mod physical;
+pub mod plant;
 pub mod pyblock;
 pub mod report;
 pub mod multibody;

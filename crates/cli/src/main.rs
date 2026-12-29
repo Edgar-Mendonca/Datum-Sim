@@ -23,6 +23,8 @@ USAGE
                                           run once per value of a model variable
   datum-sim-cli check MODEL               report errors and warnings (exit 1 on errors)
   datum-sim-cli info MODEL                blocks, parameters, variables, signals (JSON)
+  datum-sim-cli plant FILE.dplant         check a plant snapshot from Datum Schema: its loops,
+                                          what is known and unknown (exit 1 if refused)
   datum-sim-cli examples                  list the worked examples
   datum-sim-cli example ID --out FILE     save a worked example as a .dsim file
   datum-sim-cli study STUDY [--case NAME] [--out DIR] [--save-baseline] [--bundle FILE]
@@ -253,6 +255,27 @@ fn real_main() -> Result<(), (u8, String)> {
                 Ok(())
             } else {
                 Err((1, "The model has errors.".into()))
+            }
+        }
+        Some("plant") => {
+            let f = a.pos.get(1).ok_or((2, "Give a plant snapshot (.dplant)".to_string()))?;
+            let text = std::fs::read_to_string(f).map_err(|e| (1, format!("Could not read {f}: {e}")))?;
+            match datum_core::plant::read(&text) {
+                Ok(p) => {
+                    println!("{} {} (project {}, revision {}), {} loop(s):", p.source.app, p.source.app_version, p.source.project_uid, p.source.revision, p.loops.len());
+                    for l in &p.loops {
+                        let tags: Vec<&str> = l.instruments.iter().map(|i| i.tag.as_str()).collect();
+                        let u = l.unknown();
+                        println!("  {}: {}; {}", l.key, tags.join(", "), if u.is_empty() { "everything a model needs is known".to_string() } else { format!("unknown: {}", u.join("; ")) });
+                    }
+                    Ok(())
+                }
+                Err(e) => {
+                    for x in &e {
+                        println!("error:   {x}");
+                    }
+                    Err((1, "The snapshot was refused.".into()))
+                }
             }
         }
         Some("info") => {

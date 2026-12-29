@@ -1,6 +1,6 @@
 # Plan 0.9.13 onward: the Schema ↔ Sim exchange
 
-Part of 0.9.x (the user, 2026-12-29). This page is the plan and its questions; nothing is built until they are answered.
+Part of 0.9.x (the user, 2026-12-29). This page is the plan and its questions. **Answered 2026-12-29: all five recommendations taken** (Schema's changes in Schema's own chat, from `docs/exchange/HANDOFF-SCHEMA.md`; the snapshot; a loop with an unknown action opens as a draft; loops first; the contract lives here in `docs/exchange/`).
 
 ## Where things stand (checked against Datum Schema 0.12.3)
 

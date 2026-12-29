@@ -1,0 +1,55 @@
+{
+  "format": "datum-plant",
+  "version": 1,
+  "hash": "9b821a44b3d8c4ed8c4d226380b8166575db673a099010f8392e920a4f91877f",
+  "source": {
+    "app": "Datum Schema",
+    "app_version": "0.12.4",
+    "project_uid": "prj-7c1e2a90",
+    "project_name": "Test plant",
+    "revision": 3,
+    "written": "2026-12-29T12:00:00Z"
+  },
+  "loops": [
+    {
+      "uid": "lp-101",
+      "key": "FIC-101",
+      "measured": "flow",
+      "action": "reverse",
+      "valve": {
+        "fail": "closed",
+        "position": null,
+        "from": "drawing"
+      },
+      "instruments": [
+        {
+          "uid": "ob-11",
+          "tag": "FT-101",
+          "letters": "FT",
+          "role": "transmitter",
+          "range": {
+            "lo": 0,
+            "hi": 50,
+            "unit": "m³/h",
+            "basis": "volumetric",
+            "from": "datasheet"
+          }
+        },
+        {
+          "uid": "ob-12",
+          "tag": "FIC-101",
+          "letters": "FIC",
+          "role": "controller",
+          "range": null
+        },
+        {
+          "uid": "ob-13",
+          "tag": "FV-101",
+          "letters": "FV",
+          "role": "final_element",
+          "range": null
+        }
+      ]
+    }
+  ]
+}

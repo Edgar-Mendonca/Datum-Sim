@@ -1,6 +1,6 @@
 [package]
 name = "datum-sim"
-version = "0.9.12"
+version = "0.9.13"
 edition = "2021"
 description = "Datum Sim: model and simulate dynamic systems."
 license = "MIT"

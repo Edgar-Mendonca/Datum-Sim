@@ -254,3 +254,14 @@ fn run_writes_a_manifest() {
     let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&f).unwrap()).unwrap();
     assert!(v["model_sha256"].as_str().unwrap().len() == 64 && v["engine"] == env!("CARGO_PKG_VERSION") && v["settings"]["solver"] == "rk45" && e.contains("Wrote the manifest"), "{v}");
 }
+
+/// 0.9.13: a plant snapshot is checked: the good one lists its loops and unknowns, a changed one
+/// is refused by its hash.
+#[test]
+fn plant_snapshots_are_checked() {
+    let fx = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/exchange/fixtures");
+    let (code, out, _) = cli(&["plant", fx.join("unknowns.dplant").to_str().unwrap()]);
+    assert!(code == 0 && out.contains("LIC-201") && out.contains("unknown: ") && out.contains("action"), "{out}");
+    let (code, out, _) = cli(&["plant", fx.join("bad-hash.dplant").to_str().unwrap()]);
+    assert!(code == 1 && out.contains("hash does not match"), "{out}");
+}

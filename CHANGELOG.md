@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.13 — 2026-12-29
+
+The plant snapshot: the first step of the link with Datum Schema.
+
+- **A shared format for what a P&ID says about its control loops** (`.dplant`). It carries the project's own id and revision, a stable id for every loop and instrument, and ranges with their units and basis. Anything the drawing does not say is marked unknown, never guessed. A hash shows whether the file was changed after it was written. The format is described in `docs/exchange/dplant.md`, with shared test files that Datum Schema tests against too.
+- **`datum-sim-cli plant FILE.dplant` checks a snapshot.** It lists the loops and what is known and unknown for each. A snapshot that has been edited, has unknown fields, repeats an id or gives an impossible range is refused, with the reason.
+- Opening a snapshot in the app comes next (0.9.14): a preview, and a draft model that marks every assumed value.
+
 ## 0.9.12 — 2026-12-29
 
 The verification record for the review's fixes and diagnostics (0.8.8–0.9.11).

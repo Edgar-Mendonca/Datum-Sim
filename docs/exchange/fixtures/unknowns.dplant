@@ -1,0 +1,38 @@
+{
+  "format": "datum-plant",
+  "version": 1,
+  "hash": "45d9ad4fc2cd0ca2d61f7a64783ec9cf7a3d9e5dede1f0985f9e0bbe989697d5",
+  "source": {
+    "app": "Datum Schema",
+    "app_version": "0.12.4",
+    "project_uid": "prj-7c1e2a90",
+    "project_name": "Test plant",
+    "revision": 3,
+    "written": "2026-12-29T12:00:00Z"
+  },
+  "loops": [
+    {
+      "uid": "lp-201",
+      "key": "LIC-201",
+      "measured": "level",
+      "action": null,
+      "valve": null,
+      "instruments": [
+        {
+          "uid": "ob-41",
+          "tag": "LT-201",
+          "letters": "LT",
+          "role": "transmitter",
+          "range": null
+        },
+        {
+          "uid": "ob-42",
+          "tag": "LIC-201",
+          "letters": "LIC",
+          "role": "controller",
+          "range": null
+        }
+      ]
+    }
+  ]
+}
