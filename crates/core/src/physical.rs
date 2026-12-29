@@ -600,7 +600,8 @@ impl Network {
     }
 
     /// Derivatives and outputs.
-    pub fn eval(&self, t: f64, x: &[f64], u: &[f64], dx: Option<&mut [f64]>, y: Option<&mut [f64]>) {
+    /// Derivatives and outputs; the worst equation when the solve failed.
+    pub fn eval(&self, t: f64, x: &[f64], u: &[f64], dx: Option<&mut [f64]>, y: Option<&mut [f64]>) -> Option<(usize, f64)> {
         let (s, modes) = self.settle(t, x, u);
         let z: Vec<f64> = {
             let mut z = vec![0.0; self.nz];
@@ -618,7 +619,7 @@ impl Network {
             dx.fill(0.0);
             if !s.ok {
                 dx.fill(f64::NAN);
-                return;
+                return s.worst.or(Some((0, f64::NAN)));
             }
             for g in 0..self.gcap.len() {
                 if let Some(k) = self.gstate[g] {
@@ -660,6 +661,7 @@ impl Network {
                 }
             }
         }
+        None
     }
 
     fn diodes(&self) -> Vec<(usize, &Prim)> {
@@ -692,6 +694,16 @@ fn res_flow(law: &Law, d: f64, e: &[f64], a: usize, b: usize, u: &[f64], on: boo
     }
 }
 
+/// Why a network has no solution at `t`, in words: the equation furthest from met and by how
+/// much, or that a value feeding it is not a number.
+fn no_solution(t: f64, eq: &str, v: f64, unit: &str) -> String {
+    if v.is_finite() {
+        format!("it has no solution at t = {} s: {eq} is off by {} {unit} (a closed path with no way for the flow to go, or contradictory sources)", crate::checks::num(t), crate::checks::num(v.abs()))
+    } else {
+        format!("it has no solution at t = {} s: {eq} cannot be evaluated, because a value feeding the network is not a number (look at the signals into its sources)", crate::checks::num(t))
+    }
+}
+
 /// The network as a block of the signal engine.
 #[derive(Clone)]
 pub struct NetRt {
@@ -700,6 +712,9 @@ pub struct NetRt {
     pub feed: bool,
     /// The network could not be solved at an accepted step (0.8.8): the run stops with this.
     pub fail: Option<String>,
+    /// The last failure on a trial step (0.9.11): when the solver then gives up ("the step
+    /// became too small"), this says why.
+    pub trial: std::sync::Arc<std::sync::Mutex<Option<String>>>,
 }
 
 impl Rt for NetRt {
@@ -739,18 +754,26 @@ impl Rt for NetRt {
         self.net.eval(c.t, x, u, None, Some(y));
     }
     fn deriv(&self, c: &Ctx, x: &[f64], u: &[f64], dx: &mut [f64]) {
-        self.net.eval(c.t, x, u, Some(dx), None);
+        if let Some((i, v)) = self.net.eval(c.t, x, u, Some(dx), None) {
+            let (eq, unit) = self.net.equation(i);
+            *self.trial.lock().unwrap_or_else(|e| e.into_inner()) = Some(no_solution(c.t, &eq, v, unit));
+        }
+    }
+    fn hint(&self) -> Option<String> {
+        self.trial.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
     fn update(&mut self, c: &Ctx, x: &mut [f64], u: &[f64]) {
         let (s, modes) = self.net.settle(c.t, x, u);
         // An accepted step whose network has no solution: its outputs are not to be trusted, so
         // the run stops here (0.8.8). A rejected trial step is the solver's business.
         if !s.ok && self.fail.is_none() {
-            let worst = s.worst.map(|(i, v)| {
-                let (eq, unit) = self.net.equation(i);
-                format!(": {eq} is off by {} {unit}", crate::checks::num(v.abs()))
-            }).unwrap_or_default();
-            self.fail = Some(format!("the physical network has no solution at t = {} s{worst} (a closed path with no way for the flow to go, or contradictory sources)", c.t));
+            self.fail = Some(match s.worst {
+                Some((i, v)) => {
+                    let (eq, unit) = self.net.equation(i);
+                    no_solution(c.t, &eq, v, unit)
+                }
+                None => format!("it has no solution at t = {} s (a closed path with no way for the flow to go, or contradictory sources)", c.t),
+            });
         }
         if s.ok {
             let mut z = vec![0.0; self.net.nz];
@@ -1306,7 +1329,7 @@ pub fn build(plan: &Plan, kinds: &[&str], names: &[&str], pvs: &[&crate::rt::Pv]
     let net = Network::new(prims, links, nnodes, nx, nj, nm, nu, ny, xs, labels).map_err(|e| (0, e))?;
     net.check(&vec![0.0; nu]).map_err(|e| (0, e))?;
     let feed = feeds(&net);
-    Ok((NetRt { net, feed, fail: None }, vec![1; ny]))
+    Ok((NetRt { net, feed, fail: None, trial: Default::default() }, vec![1; ny]))
 }
 
 /// Whether any output moves when the inputs change with the states held: a speed sensor on an

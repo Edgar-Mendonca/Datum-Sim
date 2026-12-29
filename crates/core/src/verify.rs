@@ -993,7 +993,7 @@ mod tests {
         let ts = BTreeMap::from([("Ts".to_string(), 0.2)]);
         let ids = crate::compile::changed_blocks(&m.d.m, None, &old, &ts).unwrap();
         let e = compile(&m.d.m, None, &ts).unwrap().take_rts_checked(&ids, &before).err().unwrap();
-        assert!(e.contains("its rate (every 100 ms → every 200 ms)") && e.contains("start it again"), "{e}");
+        assert!(e.contains("would change the rate of 'Zero-order hold' (every 100 ms → every 200 ms)") && e.contains("start it again"), "{e}");
     }
 
     /// Pulse and square-wave edges at a high frequency with a variable-step solver (0.5.3 bug:

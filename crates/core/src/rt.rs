@@ -67,6 +67,11 @@ pub trait Rt: Send + Sync {
     fn fault(&self) -> Option<String> {
         None
     }
+    /// Why the solver may have given up, if this block knows (0.9.11): a physical network that
+    /// could not be solved on the steps the solver tried.
+    fn hint(&self) -> Option<String> {
+        None
+    }
     /// The block's own state besides its continuous states (0.9.8, audit SIM-10): discrete
     /// states, held outputs, switch modes, buffers, generators. A case that starts where another
     /// ended carries it over.

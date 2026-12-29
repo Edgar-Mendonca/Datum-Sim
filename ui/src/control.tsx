@@ -3,7 +3,7 @@
 import { For, Show, createSignal, createEffect, on, JSX } from "solid-js";
 import uPlot from "uplot";
 import { num, invoke } from "./api";
-import { openDialog, closeDialog, act, selWires, selBlocks, dview, toast, results, out } from "./store";
+import { openDialog, closeDialog, act, selWires, selBlocks, dview, toast, results, out, running } from "./store";
 import type { OpPoint } from "./api";
 import { Dialog, Tabs } from "./ui";
 import { OKABE } from "./scope";
@@ -352,7 +352,7 @@ export const LivePanel = () => {
   const val = (v: any) => liveVals()[v.name] ?? +v.expr;
   const move = (v: any, x: number) => {
     setLiveVals({ ...liveVals(), [v.name]: x });
-    if (out()?.running) invoke("live_set", { name: v.name, value: x }).catch(e => toast(String(e)));
+    if (running()) invoke("live_set", { name: v.name, value: x }).catch(e => toast(String(e)));
   };
   const keep = () => {
     const lv = liveVals();
@@ -361,7 +361,7 @@ export const LivePanel = () => {
   const range = (v: any, k: "lo" | "hi", x: string) => { const n = +x; if (isFinite(n)) act({ SetVars: { vars: (out()?.vars ?? []).map(w => w.name === v.name ? { ...w, [k]: n } : w) } }); };
   return <Show when={liveOpen()}>
     <div class="livepanel">
-      <header><b>Live tuning</b><span class="muted small">{out()?.running ? "running: changes apply at once" : "run the model, then move a slider"}</span><button class="x" onClick={() => setLiveOpen(false)}>×</button></header>
+      <header><b>Live tuning</b><span class="muted small">{running() ? "running: changes apply at once" : "run the model, then move a slider"}</span><button class="x" onClick={() => setLiveOpen(false)}>×</button></header>
       <Show when={tun().length} fallback={<p class="muted small">No tunable variables yet: add one below.</p>}>
         <For each={tun()}>{(v: any) => <div class="lrow">
           <label class="mono">{v.name}</label>

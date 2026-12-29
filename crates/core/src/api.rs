@@ -606,6 +606,18 @@ mod tests {
         assert!(e.contains("nothing sets the voltage at VS.p"), "{e}");
     }
 
+    /// 0.9.11: a physical network that loses its solution during a run (its source turns
+    /// undefined at 0.5 s; nothing it measures is logged, so the signal check cannot catch it
+    /// first) stops the run, naming the time and the equation furthest from met.
+    #[test]
+    fn a_network_failing_during_a_run_says_where() {
+        let mut s = built(&[("Clock", "T", json!({})), ("Fcn", "F", json!({ "expr": "sqrt(0.5 - u)" })), ("VoltageSource", "V", json!({})), ("Resistor", "R", json!({})),
+            ("Capacitor", "C", json!({ "C": 1e-3 })), ("Ground", "G", json!({})), ("Scope", "S", json!({}))],
+            &[("T", "F", false), ("F", "V", false), ("V:p", "R:p", true), ("R:n", "C:p", true), ("C:n", "G", true), ("V:n", "G", true), ("T", "S", false)]);
+        let e = s.handle(&json!({ "cmd": "run", "stop": 1 })).unwrap_err();
+        assert!(e.contains("physical network at V") && e.contains("no solution at t = 0.5 s") && e.contains("the equation of 'C'") && e.contains("not a number"), "{e}");
+    }
+
     /// 0.9.2: the diagram's rates and sizes: a hold sampling every 1 ms reads "1 ms"; a three-input
     /// Mux's wire carries 3 values; a continuous block has no words.
     #[test]

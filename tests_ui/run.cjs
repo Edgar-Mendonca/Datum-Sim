@@ -88,6 +88,8 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           // The run ends before its start call returns (a model with no states takes 0.1 ms).
           if (c === "run") {
             const gen = window.__gen = (window.__gen ?? 0) + 1;
+            // A run that goes on until the test ends it (0.9.11: live tuning while running).
+            if (window.__longRun) return { ...f.started, gen };
             window.__emit("sim-done", { gen, ok: true, error: null, issues: [], stats: f.results.stats, truncated: false, files: [] });
             // With Log all signals the run also logs block outputs for the probe.
             if (window.__probeRun) { const pid = f.diagram.blocks.find(b => b.kind === "PID").id; return { ...f.started, gen, chans: [...f.started.chans, { sink: pid, port: 0, elem: 0, name: "PID", probe: true }] }; }
@@ -101,6 +103,7 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
           // Scripts (0.6.3): the model's scripts live in the mock's state.
           if (c === "apply" && a.op?.SetScripts) { window.__scr = a.op.SetScripts.scripts; return { ...f.state, scripts: window.__scr, created: [] }; }
           if (c === "state" && window.__scr) return { ...f.state, scripts: window.__scr };
+          if (c === "apply" && window.__tuneKp) return { ...f.state, vars: f.state.vars.map(v => v.name === "Kp" ? { ...v, tune: true, lo: 0, hi: 200 } : v), created: [] };
           if (c === "apply") return { ...f.state, created: [999] };
           if (c === "value_at") return a.chans.map((_, k) => 0.5 + k);
           if (c === "step_marks") return { y0: 0, yf: 1, t10: 0.2, t90: 0.8, rise: 0.6, peak: 1.1, tpeak: 1.2, overshoot: 10, settle: 2.5 };
@@ -777,10 +780,12 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   await p.click('.ribbon button:has-text("Live Tuning")');
   await p.waitForTimeout(150);
   check("the Live panel opens", (await p.$$(".livepanel")).length === 1);
+  await p.evaluate(() => { window.__tuneKp = true; });
   await p.selectOption(".laddvar", "Kp");
   await p.waitForTimeout(200);
   const lt = (await p.evaluate(() => window.__calls)).filter(c => c[0] === "apply").pop();
   check("adding a variable marks it tunable with a range", JSON.stringify(lt?.[1] ?? {}).includes('"tune":true') && JSON.stringify(lt[1]).includes('"hi":200'), JSON.stringify(lt));
+  await p.evaluate(() => { window.__tuneKp = false; });
   await p.click('.ribbon button:has-text("Live Tuning")');
   await p.click('.tabs > button:text-is("Simulate")');
   await p.selectOption(".pacesel", "1");
@@ -1168,6 +1173,24 @@ const check = (name, ok, info = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${
   const tc = await p.evaluate(() => window.__calls.filter(c => ["trust_hash", "study_run"].includes(c[0])).map(c => c[0] + (c[1].sha ? ":" + c[1].sha.length : "")));
   check("Trust and Run trusts the hash and runs again", JSON.stringify(tc) === JSON.stringify(["study_run", "trust_hash:64", "study_run"]) && (await p.textContent(".dlg .verdict")).includes("1 passed"), JSON.stringify(tc));
   for (let i = 0; i < 4 && (await p.$(".dlg header .x")); i++) { await p.locator(".dlg header .x").last().click(); await p.waitForTimeout(150); }
+  await p.click('.tabs > button:text-is("Model")');
+
+  // 13k. Live tuning while running (0.9.11 bug: the panel read a stale "running" flag, so a slider
+  // moved during a run sent nothing).
+  await p.click('.tabs > button:text-is("Simulate")');
+  if (!(await p.$(".livepanel"))) await p.click('.ribbon button:has-text("Live Tuning")');
+  await p.evaluate(() => { window.__tuneKp = true; });
+  await p.selectOption(".laddvar", "Kp").catch(() => {});
+  await p.waitForTimeout(200);
+  await p.evaluate(() => { window.__longRun = true; window.__calls.length = 0; });
+  await p.keyboard.press("F5");
+  await p.waitForTimeout(300);
+  check("while the model runs, the Live panel says changes apply at once", (await p.textContent(".livepanel header")).includes("running: changes apply at once"));
+  await p.evaluate(() => { const r = document.querySelector(".livepanel .lslider"); r.value = "150"; r.dispatchEvent(new Event("input", { bubbles: true })); });
+  await p.waitForTimeout(200);
+  check("moving a slider while running sends the new value", await p.evaluate(() => window.__calls.some(c => c[0] === "live_set" && c[1].name === "Kp" && c[1].value === 150)));
+  await p.evaluate(() => { window.__longRun = false; window.__tuneKp = false; window.__emit("sim-done", { gen: window.__gen, ok: true, error: null, issues: [], stats: window.__f?.results?.stats ?? { steps: 1, rejected: 0, fevals: 1, zc_checks: 0, events: 0, stopped: false, ms: 1, max_h: 0, nzc: 0 }, truncated: false, files: [] }); });
+  await p.waitForTimeout(300);
   await p.click('.tabs > button:text-is("Model")');
 
   // 14. Every view and File page opens without errors.

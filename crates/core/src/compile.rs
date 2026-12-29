@@ -882,7 +882,9 @@ pub fn compile_with(m: &Model, base: Option<&Path>, over: &BTreeMap<String, f64>
         nz,
         chans,
         settings: m.sim.clone(),
-        warnings: issues.into_iter().chain(m.repaired.iter().map(|r| Issue { id: 0, msg: format!("When the file was read, {r}. Save the model to keep the repair."), warn: true })).collect(),
+        warnings: issues.into_iter().chain(m.repaired.iter().map(|r| Issue { id: 0, msg: format!("When the file was read, {r}. Save the model to keep the repair."), warn: true }))
+            // Variables whose formulas and units disagree (0.9.11).
+            .chain(crate::units::clashes(m).into_iter().map(|(_, msg)| Issue { id: 0, msg: format!("Units: {msg}."), warn: true })).collect(),
         files,
         tseg: m.sim.start,
     })
@@ -1377,20 +1379,20 @@ impl Sim {
                 return Err(format!("'{}' would be a new block: stop the run and start it again to use this value.", n.name));
             };
             let why = if n.kind != o.kind {
-                Some("its kind".to_string())
+                Some(("the kind".to_string(), String::new()))
             } else if n.nx != o.nx {
-                Some(format!("its number of states ({} → {})", o.nx, n.nx))
+                Some(("the number of states".to_string(), format!(" ({} → {})", o.nx, n.nx)))
             } else if n.nz != o.nz {
-                Some(format!("its switching functions ({} → {})", o.nz, n.nz))
+                Some(("the switching functions".to_string(), format!(" ({} → {})", o.nz, n.nz)))
             } else if n.out_w != o.out_w {
-                Some("the size of its outputs".to_string())
+                Some(("the size of the outputs".to_string(), String::new()))
             } else if n.rt.rate() != o.rt.rate() {
-                Some(format!("its rate ({} → {})", rate_words(&o.rt.rate()), rate_words(&n.rt.rate())))
+                Some(("the rate".to_string(), format!(" ({} → {})", rate_words(&o.rt.rate()), rate_words(&n.rt.rate()))))
             } else {
                 None
             };
-            if let Some(w) = why {
-                return Err(format!("Changing this value live would change {w} of '{}': stop the run and start it again to use it.", n.name));
+            if let Some((w, d)) = why {
+                return Err(format!("Changing this value live would change {w} of '{}'{d}: stop the run and start it again to use it.", n.name));
             }
         }
         Ok(self.take_rts(ids))
@@ -1523,7 +1525,14 @@ pub fn run_xs<'a>(sim: Sim, ctl: Option<&'a Control>, on_major: Option<&'a mut d
         let what = if v.is_nan() { "not a number (NaN)" } else { "infinite" };
         return Err(format!("The signal '{name}' became {what} at t = {t} s: look for a division by zero, the root or logarithm of a negative number, or a value that grows without bound."));
     }
-    let st: Stats = st?;
+    // When the solver gave up, a block that failed on the steps it tried says why (0.9.11).
+    let st: Stats = match st {
+        Ok(s) => s,
+        Err(e) => return Err(match r.sim.nodes.iter().find_map(|n| n.rt.hint().map(|h| format!("{}: {h}", n.name))) {
+            Some(h) => format!("{h}. (The solver stopped: {e})"),
+            None => e,
+        }),
+    };
     if let Some(t) = r.sim.alg_fail {
         let names: Vec<String> = r.sim.tears.iter().map(|i| r.sim.nodes[*i].name.clone()).collect();
         return Err(format!("The algebraic loop through {} has no solution near t = {t:.6} s (Newton's method did not converge).", names.join(", ")));

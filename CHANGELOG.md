@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.11 — 2026-12-29
+
+Loose ends, and a live tuning fix.
+
+- **Fixed: live tuning did nothing while the model ran.** The panel didn't notice that a run had started, so moving a slider sent nothing, and the panel kept saying "run the model". It now applies changes at once. A change it cannot make safely, such as a new sample time, says so and asks you to run again.
+- **A physical network that fails during a run says why**, instead of only "the step became too small": the time, the equation that cannot be met, and either by how much or that a value feeding the network is not a number.
+- **Model Check and Check Model report unit clashes** among variables that have units, such as a formula that gives kg²/s² for a damping in N·s/m, or a speed added to a current. A value written as a plain number with a unit is not taken for a clash.
+
 ## 0.9.10 — 2026-12-29
 
 Licences checked beyond Rust.

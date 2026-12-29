@@ -17,7 +17,7 @@ Written 2026-12-29 at 0.9.7. The user: "renumber the versions from 0.9.8 and so 
 | Exchange contract | Schema → Sim plant snapshot, Sim → Schema review-only results | **open, needs both repositories** |
 | Process track | tanks, valves, pipes, pumps, then gas, screens, alarms | **open, a direction to decide** |
 
-Also left from the overnight phase (0.9.1–0.9.7), not verified: the live-tuning refusal in the real app, a test of a physical network failing during a run, and Model Check's "unit clashes" (not built).
+Also left from the overnight phase (0.9.1–0.9.7), not verified: the live-tuning refusal in the real app, a test of a physical network failing during a run, and Model Check's "unit clashes" (not built). **Done in 0.9.11**, and the real-app check found that live tuning sent nothing while running (fixed).
 
 ## Releases (proposed)
 

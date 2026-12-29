@@ -38,5 +38,6 @@ pub mod solve;
 pub mod study;
 pub mod support;
 pub mod sweep;
+pub mod units;
 mod verify;
 pub mod view;
