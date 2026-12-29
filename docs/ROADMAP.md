@@ -168,7 +168,8 @@ Plan: `docs/PLAN-0.9.md` (built overnight with its defaults, the user 2026-12-28
 | 0.9.5 ✅ | **Discrete linearisation** at one sample rate (z-domain), next to the continuous one |
 | 0.9.6 ✅ | **Python reliability**: a staged runtime install; a Python block cache keyed by its inputs |
 | 0.9.7 ✅ | **Reference cases** published with data and scripts |
-| **0.10.0** | Close of the phase after the user's check |
+| 0.9.8 → | The rest of the outside review (`docs/PLAN-0.9.8.md`): whole-state snapshots, run manifests, licences beyond Rust, loose ends, the phase record; numbered 0.9.x until the user moves on (the user, 2026-12-29) |
+| **0.10.0** | When the user says so |
 
 ### Phase 3: the bridge (0.10.1 → 0.11.0)
 | Release | What it adds |

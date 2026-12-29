@@ -1,0 +1,38 @@
+# Plan: the rest of the outside review, 0.9.8 onward
+
+Written 2026-12-29 at 0.9.7. The user: "renumber the versions from 0.9.8 and so on as these are all fixes and features from the audit; I will let you know when we can move to the next numbers." So 0.10.0 waits for the user's word, and the outside review's remaining items ship as 0.9.8, 0.9.9, 0.9.10, …, one at a time, each after the last one's CI is green.
+
+## Where the review stands
+
+| Item | What | State |
+| --- | --- | --- |
+| SIM-01 … SIM-05 | invalid results, trust, Python deadlines, the log limit | done (0.8.8, 0.8.9) |
+| SIM-06 … SIM-09 | loop tolerances, starting values, events, live tuning | done (0.9.3, 0.9.4) |
+| SIM-11, SIM-12, SIM-15 | ids, strict settings, To File | done (0.8.9, 0.8.10) |
+| SIM-13, SIM-14 | runtime install, Python block cache | done (0.9.6) |
+| **SIM-10** | a case that starts where another ended restarts discrete blocks, modes and delays | **open** |
+| **SIM-16** | an ordinary run does not record the model's hash, its files' hashes, Python's versions or live changes | **open** |
+| §7 licences | `cargo deny` checks Rust only; the Python wheels and npm packages are not checked in CI | **open** |
+| SCH-01 … SCH-04 | Datum Schema's loop export: tag parsing, invented values, ids | **open, in Datum Schema** |
+| Exchange contract | Schema → Sim plant snapshot, Sim → Schema review-only results | **open, needs both repositories** |
+| Process track | tanks, valves, pipes, pumps, then gas, screens, alarms | **open, a direction to decide** |
+
+Also left from the overnight phase (0.9.1–0.9.7), not verified: the live-tuning refusal in the real app, a test of a physical network failing during a run, and Model Check's "unit clashes" (not built).
+
+## Releases (proposed)
+
+| Release | What | Review item |
+| --- | --- | --- |
+| 0.9.8 | **Whole-state snapshots**: a case started from another carries every block's state (discrete states, held outputs, delay buffers, PID memory, switch modes), not only the continuous states; the snapshot is tied to the model's structure and refused if the structure changed; the "discrete blocks restart" note goes | SIM-10 |
+| 0.9.9 | **Run manifests**: every run records the model's SHA-256, each input file's SHA-256, the engine's version, Python's and its packages' versions when Python ran, the resolved settings and every live change; shown in the run report, saved beside exported CSVs, `--manifest` on the command line | SIM-16 |
+| 0.9.10 | **Licences beyond Rust**: CI lists and checks the licences of the bundled Python packages and the npm packages against the family's allowed list; NOTICE generated from it | §7 |
+| 0.9.11 | **Loose ends of phase 2**: a test of a physical network failing during a run; the live-tuning refusal checked in the real app; Model Check reports variables used with clashing units where the model's units say so | overnight leftovers |
+| 0.9.12 | **The phase 2 verification record** (what 0.10.0 was to bring), ready for the user's check | |
+| later 0.9.x | **Schema exchange** (contract, plant snapshot preview in Sim, review-only results back) and the **first process slice** (a liquid tank, valve, pipe, pump and transmitter) — only if the user chooses to include them before 0.10.0 (questions below) | SCH-01 … 04, contract, process |
+
+## Questions
+
+1. **Schema exchange and the process track:** include them in this 0.9.x series, or keep 0.9.x to Datum Sim's own fixes (0.9.8–0.9.12) and plan them as their own phases after 0.10.0? The exchange needs a session with Datum Schema added (its four findings are fixed there).
+2. **Snapshots (0.9.8):** a Python block's own state (its globals) cannot be captured; the default is that a case starting from another with a sampled Python block says so in its notes. Agreed?
+3. **Manifests (0.9.9):** the default is to show them in the run report and write `NAME.manifest.json` beside every CSV the app exports. Or only on request?
+4. **Licences (0.9.10):** if a bundled Python or npm package turns out to be outside MIT/BSD/Apache/MPL (CPython itself is PSF), the default is to list it in NOTICE as an exception for you to decide, not to remove it. Agreed?

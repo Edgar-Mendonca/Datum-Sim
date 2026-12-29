@@ -986,3 +986,6 @@
 - **Phase 2 is built (0.9.1–0.9.7).** 0.10.0 closes it after the user's check (the verification record).
 - **Overnight run results:** 0.9.0 to 0.9.7 each published only after the previous one's CI was green. Each release had CI green (Linux checks, Windows, deny) and its installed Windows smoke test at 11 ok. The 0.9.6 smoke ran the new staged Python install for real. Next: the user's check of phase 2, then 0.10.0 (the verification record).
 
+### 2026-12-29: plan for 0.9.8 onward
+- The user: the review's fixes and features continue as 0.9.8, 0.9.9, … ; **0.10.0 only when the user says so**. Plan: `docs/PLAN-0.9.8.md` (0.9.8 snapshots SIM-10, 0.9.9 manifests SIM-16, 0.9.10 licences beyond Rust, 0.9.11 loose ends, 0.9.12 phase record; Schema exchange and process track pending the user's choice). Four questions asked; nothing built yet.
+
